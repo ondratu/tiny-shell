@@ -18,6 +18,9 @@ How to write your own is in [Writing plugins](developers/plugins.md).
 
 ## The battery
 
+![The battery in the panel and its window, the light style](static/screenshots/plugin-battery-light.png)
+![The battery in the panel and its window, the dark style](static/screenshots/plugin-battery-dark.png)
+
 The icon shows how full the battery is (full, good, low, empty) and the
 percentage can be shown next to it. While the computer is on mains, whether it
 charges or the battery is full, the icon has a bolt. A click opens a window with
@@ -37,6 +40,9 @@ program except on OpenBSD and NetBSD:
 | NetBSD | `envstat` (the sensors of `acpibat` and `acpiacad`; the charge is a share of the last full capacity, so a worn battery is shown as full when it holds all that it can) |
 
 ## The network
+
+![The network in the panel and its window, the light style](static/screenshots/plugin-network-light.png)
+![The network in the panel and its window, the dark style](static/screenshots/plugin-network-dark.png)
 
 The icon in the panel shows the connection that the computer uses: a cable, or
 the Wi-Fi as a symbol of waves that fill up with the strength of the signal (the
@@ -97,6 +103,9 @@ between the checks** (10; the window checks every 3 seconds while it is open).
 
 ## The system monitor
 
+![The system monitor in the panel and the window of the processor, the light style](static/screenshots/plugin-system-monitor-light.png)
+![The system monitor in the panel and the window of the processor, the dark style](static/screenshots/plugin-system-monitor-dark.png)
+
 Four things of the computer, each one is a button in the panel with an icon and
 a number, and each one can be switched off in the settings of the plugin:
 
@@ -139,6 +148,18 @@ Every system calls "used memory" something a little different, so the number
 may differ from the one that another program shows by a few percent. DragonFly
 BSD and macOS are not supported yet; the plugin says so in the log and shows
 nothing.
+
+## The weather
+
+![The weather in the panel and its window, the light style](static/screenshots/plugin-weather-light.png)
+![The weather in the panel and its window, the dark style](static/screenshots/plugin-weather-dark.png)
+
+The panel shows the symbol of the weather and the temperature. A click opens the
+window with the town, the weather now (the feeling, the humidity, the wind, the
+pressure, the rain, the lowest and the highest temperature of today) and the
+forecast for the next five days. The data come from
+[open-meteo.com](https://open-meteo.com/) with `curl`; the plugin is off until
+you give it a town. The settings are in [the next part](#the-settings-of-a-plugin).
 
 ## Switching plugins on and off
 

@@ -17,6 +17,7 @@
 #   FAVORITES  the ids of the desktop files in the dock, from the left
 #   TERMINAL   the program in the window of the screenshots (default kitty)
 #   SIZE       the size of the screen (default 1440x900)
+#   OUT        the directory of the pictures (default doc/static/screenshots)
 
 set -e
 cd "$(dirname "$0")/.."
@@ -26,7 +27,7 @@ FAVORITES=${FAVORITES:-"firefox-esr.desktop;kitty.desktop;cz.zeropage.Formiko.de
 TERMINAL=${TERMINAL:-kitty}
 SIZE=${SIZE:-1440x900}
 DISPLAY_NUMBER=${DISPLAY_NUMBER:-97}
-OUT=$ROOT/doc/static/screenshots
+OUT=${OUT:-$ROOT/doc/static/screenshots}
 
 for tool in Xvfb xdotool convert import; do
     command -v "$tool" >/dev/null || { echo "$tool is needed" >&2; exit 1; }
@@ -52,7 +53,91 @@ export XDG_CONFIG_HOME="$WORK/config"
 export XDG_DATA_DIRS="$ROOT/data:${XDG_DATA_HOME:-$HOME/.local/share}:/usr/local/share:/usr/share"
 export PATH="$ROOT/build:$PATH"
 # kitty and other terminals that draw with OpenGL
-export LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11
+export LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb
+# the programs must not find the Wayland session of the user, or they open there
+unset WAYLAND_DISPLAY
+
+# The plugins show the same data on every machine: the battery plugin of the
+# repository is copied to the plugins of the user (they come first), with the
+# place of the batteries moved to a fake one
+FAKE=$WORK/power_supply
+mkdir -p "$FAKE/BAT0" "$WORK/data/tiny-shell/plugins"
+printf 'Battery\n' >"$FAKE/BAT0/type"
+printf '67\n' >"$FAKE/BAT0/capacity"
+printf 'Charging\n' >"$FAKE/BAT0/status"
+cp -r data/tiny-shell/plugins/battery "$WORK/data/tiny-shell/plugins/"
+sed -i "s|/sys/class/power_supply/|$FAKE/|" "$WORK/data/tiny-shell/plugins/battery/plugin.lua"
+# The network plugin: two adapters made in a fake /sys, and `ip` and `nmcli`
+# that answer the same everywhere (a Wi-Fi and a cable that is out)
+NET=$WORK/net
+for card in eth0 wlan0; do
+    mkdir -p "$NET/$card/device"
+    printf '1\n' >"$NET/$card/type"
+    printf '0x1003\n' >"$NET/$card/flags"
+done
+mkdir -p "$NET/wlan0/wireless" "$WORK/bin" "$WORK/data/tiny-shell/plugins"
+printf '0\n' >"$NET/eth0/carrier"
+printf '1\n' >"$NET/wlan0/carrier"
+printf 'Inter-| sta-|   Quality\n face | tus | link level noise\n wlan0: 0000   57.  -53.  -256\n' >"$WORK/wireless"
+cat >"$WORK/bin/ip" <<'FAKE'
+#!/bin/sh
+case "$*" in
+"-j addr")
+    echo '[{"ifname":"eth0","addr_info":[]},{"ifname":"wlan0","addr_info":[{"family":"inet","local":"192.168.1.23","prefixlen":24},{"family":"inet6","local":"fd12:3456:789a::23","prefixlen":64}]}]' ;;
+"-j route show default")
+    echo '[{"dst":"default","dev":"wlan0","metric":600}]' ;;
+esac
+FAKE
+cat >"$WORK/bin/nmcli" <<'FAKE'
+#!/bin/sh
+case "$*" in
+*"DEVICE,TYPE,STATE,CONNECTION"*)
+    echo 'eth0:ethernet:disconnected:'
+    echo 'wlan0:wifi:connected:Home' ;;
+*"PERMISSION,VALUE"*) ;;
+*"NAME,TYPE"*)
+    echo 'Home:802-11-wireless'
+    echo 'Cafe Mimosa:802-11-wireless' ;;
+*"IN-USE,SSID"*)
+    echo '*:Home:82:5180 MHz:540 Mbit/s:WPA2:wlan0'
+    echo ' :Cafe Mimosa:64:2437 MHz:130 Mbit/s:WPA2:wlan0'
+    echo ' :Neighbours:41:2462 MHz:54 Mbit/s:WPA2:wlan0'
+    echo ' :Library Guest:28:2412 MHz:54 Mbit/s::wlan0' ;;
+*"radio wifi"*) echo enabled ;;
+esac
+FAKE
+chmod +x "$WORK/bin/ip" "$WORK/bin/nmcli"
+cp -r data/tiny-shell/plugins/network "$WORK/data/tiny-shell/plugins/"
+sed -i -e "s|\"/sys/class/net/\"|\"$NET/\"|" -e "s|\"/proc/net/wireless\"|\"$WORK/wireless\"|" \
+    "$WORK/data/tiny-shell/plugins/network/sys.lua"
+export PATH="$WORK/bin:$PATH"
+
+# The system monitor: a fake /proc whose counters move every second (the
+# plugin shows the change between two looks), a loaded processor, 2/3 of the
+# memory, a little swap and some traffic
+PROC=$WORK/proc
+mkdir -p "$PROC/net"
+printf 'MemTotal: 16384000 kB\nMemAvailable: 5400000 kB\nSwapTotal: 4096000 kB\nSwapFree: 3700000 kB\n' >"$PROC/meminfo"
+(
+    tick=0
+    while :; do
+        tick=$((tick + 1))
+        printf 'cpu  %d 0 %d %d 0 0 0 0 0 0\n' $((tick * 300)) $((tick * 100)) $((tick * 600)) >"$PROC/stat.new"
+        printf 'Inter-|   Receive\n face |bytes packets errs drop fifo frame compressed multicast|Transmit\n  wlan0: %d 1 0 0 0 0 0 0 %d 1 0 0 0 0 0 0\n' \
+            $((tick * 1800000)) $((tick * 240000)) >"$PROC/net/dev.new"
+        mv "$PROC/stat.new" "$PROC/stat"
+        mv "$PROC/net/dev.new" "$PROC/net/dev"
+        sleep 1
+    done
+) >/dev/null 2>&1 &
+PIDS="$PIDS $!"
+sleep 1
+cp -r data/tiny-shell/plugins/system-monitor "$WORK/data/tiny-shell/plugins/"
+sed -i -e "s|\"/proc/\"|\"$PROC/\"|" -e "s|\"/sys/class/net/\"|\"$NET/\"|" \
+    "$WORK/data/tiny-shell/plugins/system-monitor/linux.lua"
+
+# the data of the user move, the system and the repository stay for the icons
+export XDG_DATA_HOME="$WORK/data"
 
 Xvfb "$DISPLAY" -screen 0 "${SIZE}x24" >/dev/null 2>&1 &
 PIDS="$PIDS $!"
@@ -62,8 +147,10 @@ sleep 1
 # and the looks of the panel and the dock (auto, light or dark), and the
 # terminal window
 session() {
-    printf '[theme]\nstyle = %s\n\n[panel]\nstyle = %s\n\n[dock]\nmode = on\nstyle = %s\nfavorites = %s\n' \
-        "$1" "${2:-auto}" "${3:-auto}" "$FAVORITES" >"$XDG_CONFIG_HOME/tiny-shell.ini"
+    printf '[theme]\nstyle = %s\n\n[panel]\nstyle = %s\n%s\n[dock]\nmode = on\nstyle = %s\nfavorites = %s\n' \
+        "$1" "${2:-auto}" "$PANEL_EXTRA" "${3:-auto}" "$FAVORITES" >"$XDG_CONFIG_HOME/tiny-shell.ini"
+    # more sections of the configuration, for the plugins
+    printf '%s' "$EXTRA" >>"$XDG_CONFIG_HOME/tiny-shell.ini"
     build/tiny-shell &
     SHELL_PID=$!
     sleep 2
@@ -71,7 +158,7 @@ session() {
     kitty)
         # the inner shell expands the version, so the quotes are right
         # shellcheck disable=SC2016
-        kitty -o remember_window_size=no -o initial_window_width=80c \
+        kitty -o linux_display_server=x11 -o remember_window_size=no -o initial_window_width=80c \
             -o initial_window_height=22c -o background=#1e1f22 \
             -o foreground=#d8d8d8 -o font_size=11 -o hide_window_decorations=no \
             sh -c 'printf "$ tiny-shell --version\n$(build/tiny-shell --version)\n$ uname -sm\nLinux x86_64\n$ "; exec sh' \
@@ -95,6 +182,13 @@ finish() {
 shoot() {
     import -window root "$WORK/shots/$1.png"
     convert "$WORK/shots/$1.png" -colors 160 -strip "PNG8:$OUT/$1.png"
+    echo "$OUT/$1.png"
+}
+
+# crop NAME GEOMETRY: a part of the screen (WIDTHxHEIGHT+X+Y), like shoot
+crop() {
+    import -window root -crop "$2" +repage "$WORK/shots/$1.png"
+    convert "$WORK/shots/$1.png" -colors 64 -strip "PNG8:$OUT/$1.png"
     echo "$OUT/$1.png"
 }
 
@@ -149,3 +243,73 @@ sleep 1
 shoot switcher
 xdotool keyup alt
 finish
+
+# The plugins: the right end of the panel with the window of a click. The
+# plugin is alone in the panel, without the clock, so the picture does not
+# depend on the day.
+PANEL_EXTRA='clock_format ='
+
+# plugin_shots NAME GEOMETRY: the button and its window, in the light and the
+# dark style. EXTRA (set by the caller) is the configuration of the plugins.
+plugin_shots() {
+    for style in light dark; do
+        session $style
+        xdotool mousemove "${3:-1395}" 14 click 1
+        sleep 2
+        crop "plugin-$1-$style" "$2"
+        finish
+    done
+}
+
+EXTRA='
+[plugin.network]
+enabled = no
+
+[plugin.battery]
+percent = yes
+'
+plugin_shots battery 300x114+1140+0
+
+EXTRA='
+[plugin.battery]
+enabled = no
+'
+plugin_shots network 360x606+1080+0 1425
+
+EXTRA='
+[plugin.network]
+enabled = no
+
+[plugin.battery]
+enabled = no
+
+[plugin.system-monitor]
+enabled = yes
+'
+plugin_shots system-monitor 510x240+930+0 1135
+
+# The weather plugin: a `curl` that answers the same everywhere (Prague, a
+# cloudy day, and fixed dates so that the names of the days do not change)
+cat >"$WORK/bin/curl" <<'FAKE'
+#!/bin/sh
+case "$*" in
+*geocoding*)
+    echo '{"results":[{"name":"Prague","latitude":50.08,"longitude":14.44}]}' ;;
+*)
+    echo '{"current":{"temperature_2m":7.4,"apparent_temperature":4.9,"relative_humidity_2m":81,"precipitation":0.2,"weather_code":3,"pressure_msl":1014.6,"wind_speed_10m":13.2,"is_day":1},"daily":{"time":["2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-05","2026-12-06"],"weather_code":[3,61,63,2,0,1],"temperature_2m_max":[8.1,9.4,6.2,5.0,3.8,4.6],"temperature_2m_min":[2.3,4.8,3.1,0.4,-1.9,-0.6]}}' ;;
+esac
+FAKE
+chmod +x "$WORK/bin/curl"
+
+EXTRA='
+[plugin.network]
+enabled = no
+
+[plugin.battery]
+enabled = no
+
+[plugin.weather]
+enabled = yes
+location = Prague
+'
+plugin_shots weather 360x490+1080+0 1425
