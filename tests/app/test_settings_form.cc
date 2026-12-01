@@ -3027,3 +3027,66 @@ TEST(SettingsFormPluginsTest, a_plugin_without_settings_does_not_open_them)
     EXPECT_FALSE(form.key(Key::Right));
     EXPECT_EQ(form.view(), View::Plugins);
 }
+
+TEST(SettingsFormTest, a_low_window_scrolls_the_form_with_the_wheel)
+{
+    SettingsForm form = make();
+    form.set_section(SettingsForm::Section::Appearance);
+    form.resize(500, form.min_height());
+    const int top = form.field_rect(Field::Theme).y;
+    EXPECT_GT(form.form_thumb().height, 0);
+
+    EXPECT_TRUE(form.wheel(1));
+    EXPECT_LT(form.field_rect(Field::Theme).y, top);
+
+    while (form.wheel(1)) {}
+    // the last field is over the message and the buttons
+    const Rect last = form.field_rect(Field::CursorSize);
+    EXPECT_LE(last.y + last.height, form.footer_rect().y);
+
+    while (form.wheel(-1)) {}
+    EXPECT_EQ(form.field_rect(Field::Theme).y, top);
+    EXPECT_FALSE(form.wheel(-1));
+}
+
+TEST(SettingsFormTest, a_window_that_shows_everything_does_not_scroll)
+{
+    SettingsForm form = make();
+    form.set_section(SettingsForm::Section::Appearance);
+    form.resize(500, form.form_height());
+    EXPECT_EQ(form.form_thumb().height, 0);
+    EXPECT_FALSE(form.wheel(1));
+}
+
+TEST(SettingsFormTest, tab_scrolls_to_the_field_that_has_the_focus)
+{
+    SettingsForm form = make();
+    form.set_section(SettingsForm::Section::Appearance);
+    form.resize(500, form.min_height());
+    focus_on(form, Field::CursorSize);
+    const Rect r = form.field_rect(Field::CursorSize);
+    EXPECT_GE(r.y, 0);
+    EXPECT_LE(r.y + r.height, form.footer_rect().y);
+    form.key(Key::BackTab);
+    form.key(Key::BackTab);
+    EXPECT_GE(form.field_rect(form.focus()).y, 0);
+}
+
+TEST(SettingsFormTest, a_field_under_the_buttons_cannot_be_pressed)
+{
+    SettingsForm form = make();
+    form.set_section(SettingsForm::Section::Appearance);
+    form.resize(500, form.min_height());
+    const Rect r = form.field_rect(Field::CursorSize);
+    ASSERT_GT(r.y + r.height, form.footer_rect().y);
+    form.press(center_x(r), form.footer_rect().y + 1);
+    EXPECT_FALSE(form.release(center_x(r), form.footer_rect().y + 1));
+}
+
+TEST(SettingsFormTest, the_smallest_window_has_room_for_the_sections)
+{
+    const SettingsForm form = make();
+    EXPECT_LE(form.min_height(), form.form_height());
+    EXPECT_GE(form.min_height(), static_cast<int>(SettingsForm::section_count) *
+                                         SettingsForm::Metrics().row_height);
+}

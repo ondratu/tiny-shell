@@ -222,12 +222,15 @@ class SettingsApp : public tiny::XftWindow {
 
         const int w = std::min(tiny::scaled(start_width, scale),
                                DisplayWidth(display, screen));
+        // a screen that is lower than the form: the rest scrolls (with room
+        // for the title bar and the panel)
         const int h = std::min(
                 std::max(tiny::scaled(start_height, scale), form.form_height()),
-                DisplayHeight(display, screen));
+                std::max(form.min_height(),
+                         DisplayHeight(display, screen) * 80 / 100));
         form.resize(w, h);
         create({title, "tiny-settings", "TinySettings", w, h,
-                tiny::scaled(start_width, scale) * 3 / 4, form.form_height(), 0,
+                tiny::scaled(start_width, scale) * 3 / 4, form.min_height(), 0,
                 true});
     }
 
@@ -1239,6 +1242,12 @@ class SettingsApp : public tiny::XftWindow {
         paint_notes();
         if (form.section() == SettingsForm::Section::Fonts) {
             paint_button(form.choose_rect(), "Choose…", true);
+        }
+        // what scrolled under the message and the buttons is covered
+        fill(background, form.footer_rect());
+        const tiny::Rect thumb = form.form_thumb();
+        if (thumb.height > 0) {
+            fill(dim, thumb);
         }
 
         std::string wrong = form.problem();
