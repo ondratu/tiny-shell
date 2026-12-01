@@ -22,6 +22,9 @@ and the fields of the chosen section. Every section has an icon before its name,
 so it is easy to find. The sections go from what you see to what the system
 does: Appearance, Fonts, Desktop, Displays, Keyboard, Power, Applications,
 Session, Security and Plugins. Ctrl+Page Down and Ctrl+Page Up go through them.
+When the window is lower than the fields of a section (a small screen), the
+fields scroll with the wheel, a thin bar at the right edge shows where you are,
+and Tab brings the focused field into view; Cancel and Save stay in place.
 
 - **Appearance:** the style of the theme (Dark or Light), the style of the panel,
   of the dock and of the launcher (Follow the theme, Light or Dark: each of them can keep its

@@ -351,6 +351,10 @@ class SettingsForm {
     /// The height that shows the form without scrolling.
     int form_height() const;
 
+    /// The least height of the window: the sections and one row with the
+    /// buttons; what is higher than the window scrolls.
+    int min_height() const;
+
     View view() const { return view_; }
 
     Result result() const { return result_; }
@@ -452,6 +456,14 @@ class SettingsForm {
 
     /// Where the problem, and under it the hint, are written.
     Rect message_rect() const;
+
+    /// The strip over the message and the buttons: the fields that are taller
+    /// than the window scroll under it, so it is painted over them.
+    Rect footer_rect() const;
+
+    /// The thumb of the scroll bar of the form at the right edge (zero size
+    /// when everything is visible).
+    Rect form_thumb() const;
 
     // The list of fonts
 
@@ -654,7 +666,15 @@ class SettingsForm {
     void reveal();
     size_t max_first() const;
     int rows_top() const;
-    int row_pitch(Section section) const; //!< a row, the gap and the note
+    int row_pitch(Section section) const;
+    //! The height of the rows of the section that shows
+    int content_height() const;
+    int max_scroll() const;
+    //! The top of a row of the form when it is not scrolled
+    int row_top(Field field) const;
+    //! Scroll the form so that the focused field is seen
+    void follow_focus();
+    bool key_in_view(Key pressed); //!< a row, the gap and the note
     int controls_top() const;
 
     std::array<TextField, 34> fields_;
@@ -692,6 +712,7 @@ class SettingsForm {
     Pane pane_ = Pane::Search;
     int width_ = 1;
     int height_ = 1;
+    int scroll_ = 0; //!< pixels of the form that are scrolled away at the top
     size_t selected_ = 0;
     size_t first_ = 0;
     size_t pressed_ = NoTarget;

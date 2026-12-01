@@ -173,6 +173,51 @@ void SettingsForm::resize(int width, int height)
     height_ = std::max(1, height);
     first_ = std::min(first_, max_first());
     reveal();
+    scroll_ = std::clamp(scroll_, 0, max_scroll());
+    follow_focus();
+}
+
+int SettingsForm::min_height() const
+{
+    // the sections, or one row with its note over the message and the buttons
+    const int sections = 2 * metrics_.margin +
+                         static_cast<int>(section_count) * metrics_.row_height;
+    const int one_row = metrics_.margin + metrics_.row_height +
+                        metrics_.note_height + metrics_.row_gap;
+    const int footer =
+            metrics_.margin + 3 * metrics_.row_height + 2 * metrics_.row_gap;
+    return std::max(sections, one_row + footer);
+}
+
+int SettingsForm::content_height() const
+{
+    const auto rows = static_cast<int>(
+            section_fields(section_).size() +
+            (section_ == Section::Appearance ? thumbnail_rows : 0));
+    return metrics_.margin + rows * row_pitch(section_) - metrics_.row_gap;
+}
+
+int SettingsForm::max_scroll() const
+{
+    if (view_ != View::Form) {
+        return 0;
+    }
+    return std::max(0, content_height() - footer_rect().y);
+}
+
+void SettingsForm::follow_focus()
+{
+    if (view_ != View::Form) {
+        return;
+    }
+    const int top = row_top(focus_);
+    const int bottom = top + metrics_.row_height + metrics_.note_height;
+    if (top - scroll_ < metrics_.margin) {
+        scroll_ = std::max(0, top - metrics_.margin);
+    } else if (bottom - scroll_ > footer_rect().y) {
+        scroll_ = bottom - footer_rect().y;
+    }
+    scroll_ = std::clamp(scroll_, 0, max_scroll());
 }
 
 int SettingsForm::form_height() const
@@ -360,6 +405,7 @@ void SettingsForm::set_section(Section section)
     section_ = section;
     focus_ = section_fields(section).front();
     pressed_ = NoTarget;
+    scroll_ = 0;
 }
 
 const char* SettingsForm::hint(Field field)
@@ -842,10 +888,14 @@ Rect SettingsForm::section_rect(Section section) const
             metrics_.sidebar_width, metrics_.row_height};
 }
 
+int SettingsForm::row_top(Field field) const
+{
+    return metrics_.margin + row_of(field) * row_pitch(section_of(field));
+}
+
 Rect SettingsForm::label_rect(Field field) const
 {
-    const int y =
-            metrics_.margin + row_of(field) * row_pitch(section_of(field));
+    const int y = row_top(field) - scroll_;
     return {metrics_.sidebar_width + metrics_.margin, y, metrics_.label_width,
             metrics_.row_height};
 }
@@ -891,6 +941,28 @@ Rect SettingsForm::message_rect() const
     const int x = metrics_.sidebar_width + metrics_.margin;
     return {x, save_rect().y - metrics_.row_gap - 2 * metrics_.row_height,
             std::max(1, width_ - x - metrics_.margin), 2 * metrics_.row_height};
+}
+
+Rect SettingsForm::footer_rect() const
+{
+    const int top = message_rect().y - metrics_.row_gap;
+    return {metrics_.sidebar_width, top,
+            std::max(1, width_ - metrics_.sidebar_width),
+            std::max(1, height_ - top)};
+}
+
+Rect SettingsForm::form_thumb() const
+{
+    const int most = max_scroll();
+    if (most <= 0) {
+        return {0, 0, 0, 0};
+    }
+    const int shown = footer_rect().y;
+    const int total = shown + most;
+    const int bar = std::max(metrics_.row_height / 2, shown * shown / total);
+    const int y = (shown - bar) * scroll_ / most;
+    const int w = std::max(2, metrics_.row_height / 10);
+    return {width_ - w - 1, y, w, bar};
 }
 
 Rect SettingsForm::save_rect() const
@@ -1691,12 +1763,14 @@ size_t SettingsForm::target_at(int x, int y) const
             return SectionAppearance + i;
         }
     }
+    const bool in_footer = y >= footer_rect().y;
     for (const Field f : section_fields(section_)) {
-        if (inside(field_rect(f), x, y)) {
+        if (!in_footer && inside(field_rect(f), x, y)) {
             return FontField + static_cast<size_t>(f);
         }
     }
-    if (section_ == Section::Fonts && inside(choose_rect(), x, y)) {
+    if (section_ == Section::Fonts && !in_footer &&
+        inside(choose_rect(), x, y)) {
         return ChooseButton;
     }
     if (inside(cancel_rect(), x, y)) {
@@ -1715,7 +1789,10 @@ bool SettingsForm::release(int x, int y)
     const size_t target = target_at(x, y);
     const size_t pressed = pressed_;
     pressed_ = NoTarget;
-    return target != NoTarget && target == pressed && act(target, x);
+    const bool changed =
+            target != NoTarget && target == pressed && act(target, x);
+    follow_focus();
+    return changed;
 }
 
 void SettingsForm::put_cursor(TextField& field, const Rect& rect, int x)
@@ -1877,7 +1954,11 @@ bool SettingsForm::request_save()
 bool SettingsForm::wheel(int notches)
 {
     if (view_ == View::Form) {
-        return false;
+        const int target = std::clamp(scroll_ + notches * metrics_.row_height,
+                                      0, max_scroll());
+        const bool moved = target != scroll_;
+        scroll_ = target;
+        return moved;
     }
     const auto step = static_cast<long>(notches) * metrics_.scroll_step;
     const auto target = std::clamp(static_cast<long>(first_) + step, 0L,
@@ -1934,6 +2015,13 @@ void SettingsForm::step_choice(Field field, int direction)
 }
 
 bool SettingsForm::key(Key pressed)
+{
+    const bool changed = key_in_view(pressed);
+    follow_focus(); // a closed list or a new focus may be out of the window
+    return changed;
+}
+
+bool SettingsForm::key_in_view(Key pressed)
 {
     switch (view_) {
         case View::Picker:
