@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "contrast.h"
 #include "helpers.h"
 #include "wm_helpers.h"
 #include "plugin/widgets.h"
@@ -24,6 +25,22 @@ PopupLayout layout_of(const PopupContent& content, int limit = 1000)
 }
 
 } // namespace
+
+TEST(Muted, stays_readable_on_the_light_and_dark_popups)
+{
+    // the panel and the widgets, light and dark: text color, background
+    const uint32_t pairs[][2] = {{0x2E3436, 0xF6F5F4},
+                                 {0xA8A8A8, 0x000000},
+                                 {0x2E3436, 0xFFFFFF},
+                                 {0xF3F3F3, 0x2E3436}};
+    for (const auto& pair : pairs) {
+        const uint32_t weak = muted(pair[0], pair[1]);
+        const uint32_t lit = mixed(pair[1], pair[0], 16); // under the pointer
+        EXPECT_GE(contrast(weak, pair[1]), 4.5);
+        EXPECT_GE(contrast(weak, lit), 4.5);
+        EXPECT_LT(contrast(weak, pair[1]), contrast(pair[0], pair[1]));
+    }
+}
 
 TEST(Dimmed, is_halfway_between_the_two_colors)
 {

@@ -191,6 +191,11 @@ uint32_t dimmed(uint32_t foreground, uint32_t background)
     return out;
 }
 
+uint32_t muted(uint32_t foreground, uint32_t background)
+{
+    return mixed(foreground, background, 22);
+}
+
 void paint_item(::Display* display, ::Window window, const Style& style,
                 uint8_t state, int width, int height, XftFont* font,
                 const std::string& text, const ItemIcon& icon, int padding,
@@ -635,7 +640,7 @@ void PluginPopup::paint(int from, int to)
             static_cast<unsigned short>(std::max(to - from, 0))};
     XftDrawSetClipRectangles(draw, 0, 0, &clip, 1);
     const Ink ink(display, fg);
-    const Ink faint(display, soft);
+    const Ink faint(display, muted(fg, bg));
     const Ink lit(display, mixed(bg, fg, 16));
 
     if (whole && layout.header_height > 0) {

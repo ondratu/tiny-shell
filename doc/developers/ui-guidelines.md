@@ -22,6 +22,12 @@ reference when we are not sure how something should behave. Take from them:
 - **Do not rely on color alone** to tell a state: the focused window has a
   brighter dot and a lighter background, a window that wants attention has a
   bar.
+- **Readable text.** Every text, also the weaker one (a hint, a subtitle, a
+  value), keeps a contrast of at least 4.5:1 to its background in both
+  variants (WCAG AA). Only a disabled text and the accents that are not text
+  (the unfilled part of a symbol) may be weaker. `muted()` makes the weaker
+  text of a popup and `AppColors::dim` that of the small programs; unit tests
+  check both. A change of the colors must keep that.
 - **Pointer behavior.** Everything that the pointer does must be undoable or
   harmless: a click outside of a popup only closes it, a drag shorter than a
   few pixels is a click, a dragged thing shows where it will land and what it
