@@ -42,8 +42,14 @@ struct ItemIcon {
     int width_for(int height) const;
 };
 
-//! The colors of a text that is not the main one: halfway to the background
+//! The color of a part that is only an accent (the unfilled part of a symbol):
+//! halfway to the background
 uint32_t dimmed(uint32_t foreground, uint32_t background);
+
+//! The color of a text that is not the main one: 22 % towards the background,
+//! which keeps a contrast of 4.5:1 (WCAG AA) on the background and on the row
+//! under the pointer, in both variants
+uint32_t muted(uint32_t foreground, uint32_t background);
 
 //! `percent` of `towards` and the rest of `base`: the color of a row that the
 //! pointer or the keyboard is on
