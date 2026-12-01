@@ -1245,9 +1245,9 @@ class SettingsApp : public tiny::XftWindow {
         }
         // what scrolled under the message and the buttons is covered
         fill(background, form.footer_rect());
-        const tiny::Rect thumb = form.form_thumb();
-        if (thumb.height > 0) {
-            fill(dim, thumb);
+        const tiny::Rect scroll_bar = form.form_thumb();
+        if (scroll_bar.height > 0) {
+            fill(dim, scroll_bar);
         }
 
         std::string wrong = form.problem();
