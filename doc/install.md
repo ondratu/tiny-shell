@@ -128,21 +128,42 @@ the `PATH` (the script `tools/run-xephyr.sh` does it).
 None of them is needed to build or to start the shell. A missing one only takes
 away what is in the second column.
 
-| Program | What needs it | Debian and Ubuntu package |
-| ------- | ------------- | ------------------------- |
-| `xterm`, or what `[commands] terminal` names | Terminal in the main menu, Super + T, applications with `Terminal=true` | `xterm` |
-| `xkill` | Force Quit in the main menu | `x11-utils` |
-| `setxkbmap` | the layouts of `[keyboard]` | `x11-xkb-utils` |
-| `xrandr` | the position of the secondary monitor | `x11-xserver-utils` |
-| `systemctl`, `shutdown`, `zzz` | restart, shutdown and sleep where logind does not do it, see [Configuration](configuration.md#restart-shutdown-and-sleep) | part of the system |
-| `dbus-run-session` | a session bus where the system has none | `dbus` |
-| `unix_chkpwd` | checking the password of the screen lock without PAM, see [Screen lock](lock.md) | `libpam-modules-bin` |
-| `curl` | the weather plugin | `curl` |
-| `nmcli` | the network plugin on Linux: connecting and the Wi-Fi networks | `network-manager` |
-| `ip`, `iw` | the network plugin on Linux without NetworkManager | `iproute2`, `iw` |
-| `ifconfig`, `netstat` | the network and system monitor plugins on the BSD systems | part of the system |
-| `sysctl`, `apm`, `envstat`, `top`, `vmstat`, `swapctl`, `swapinfo` | the battery and system monitor plugins on the BSD systems | part of the system |
-| `gtk-update-icon-cache`, `update-desktop-database` | `make install` refreshes the caches when they are there | `libgtk-3-bin`, `desktop-file-utils` |
+| Program | What needs it |
+| ------- | ------------- |
+| `xterm`, or what `[commands] terminal` names | Terminal in the main menu, Super + T, applications with `Terminal=true` |
+| `xkill` | Force Quit in the main menu |
+| `setxkbmap` | the layouts of `[keyboard]` |
+| `xrandr` | the position of the secondary monitor |
+| `systemctl`, `shutdown`, `zzz` | restart, shutdown and sleep where logind does not do it, see [Configuration](configuration.md#restart-shutdown-and-sleep) |
+| `dbus-run-session` | a session bus where the system has none |
+| `unix_chkpwd` | checking the password of the screen lock on Linux without PAM, see [Screen lock](lock.md) |
+| `curl` | the weather plugin |
+| `nmcli` | the network plugin on Linux: connecting and the Wi-Fi networks |
+| `ip`, `iw` | the network plugin on Linux without NetworkManager |
+| `ifconfig`, `netstat` | the network and system monitor plugins on the BSD systems |
+| `sysctl`, `apm`, `envstat`, `top`, `vmstat`, `swapctl`, `swapinfo` | the battery and system monitor plugins on the BSD systems (each uses those that it has) |
+| `gtk-update-icon-cache` | `make install` refreshes the cache of the icons when it is there |
+| `update-desktop-database` | `make install` refreshes the cache of the desktop files when it is there |
+
+Where to get them. For the BSD systems a cell has the name of the package and, in
+brackets, its place in the ports (pkgsrc on NetBSD). **base** is a part of the
+system (on OpenBSD and NetBSD with the X sets), so there is nothing to install;
+so are all the programs of the BSD plugins above.
+
+| Program | Debian and Ubuntu | FreeBSD | OpenBSD | NetBSD |
+| ------- | ----------------- | ------- | ------- | ------ |
+| `xterm` | `xterm` | `xterm` (`x11/xterm`) | base | base |
+| `xkill` | `x11-utils` | `xkill` (`x11/xkill`) | base | base |
+| `setxkbmap` | `x11-xkb-utils` | `setxkbmap` (`x11/setxkbmap`) | base | base |
+| `xrandr` | `x11-xserver-utils` | `xrandr` (`x11/xrandr`) | base | base |
+| `shutdown`, `zzz` | part of the system | base | base | base, no `zzz` |
+| `dbus-run-session` | `dbus` | `dbus` (`devel/dbus`) | `dbus` (`x11/dbus`) | `dbus` (`sysutils/dbus`) |
+| `curl` | `curl` | `curl` (`ftp/curl`) | `curl` (`net/curl`) | `curl` (`www/curl`) |
+| `unix_chkpwd` | `libpam-modules-bin` | not used | not used | not used |
+| `nmcli` | `network-manager` | not used | not used | not used |
+| `ip`, `iw` | `iproute2`, `iw` | not used | not used | not used |
+| `gtk-update-icon-cache` | `libgtk-3-bin` | `gtk-update-icon-cache` (`graphics/gtk-update-icon-cache`) | `gtk4-update-icon-cache` (`x11/gtk+4,-guic`) | `gtk3+` (`x11/gtk3`) |
+| `update-desktop-database` | `desktop-file-utils` | `desktop-file-utils` (`devel/desktop-file-utils`) | `desktop-file-utils` (`devel/desktop-file-utils`) | `desktop-file-utils` (`sysutils/desktop-file-utils`) |
 
 ## Trying it
 
