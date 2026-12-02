@@ -226,8 +226,11 @@ sleep 2
 shoot fonts
 xdotool key ctrl+q
 sleep 1
-# (the plugins of the repository, not the patched copies of the user)
-XDG_DATA_HOME="$WORK/settings-data" tiny-settings >/dev/null 2>&1 &
+# (the plugins of the repository: neither the patched copies nor the ones of
+# the user who runs this)
+XDG_DATA_HOME="$WORK/settings-data" \
+    XDG_DATA_DIRS="$ROOT/data:/usr/local/share:/usr/share" \
+    tiny-settings >/dev/null 2>&1 &
 SETTINGS=$!
 sleep 2
 shoot settings
