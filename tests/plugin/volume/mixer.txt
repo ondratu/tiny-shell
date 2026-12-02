@@ -1,0 +1,7 @@
+pcm0:mixer: <Generic (0x1af40022) (Analog)> on hdaa0 (play/rec) (default)
+    vol       = 0.50:0.25     pbk
+    pcm       = 1.00:1.00     pbk
+    line      = 1.00:1.00     rec src
+    rec       = 0.80:0.80     pbk mute
+pcm1:mixer: <USB audio (HDMI)> on uaudio0 (play)
+    vol       = 1.00:1.00     pbk

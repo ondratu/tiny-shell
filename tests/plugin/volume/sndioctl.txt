@@ -1,0 +1,10 @@
+input[0].level=0.504
+input[1].level=0.504
+input.mute=1
+output[0].level=0.500
+output[1].level=0.250
+output.mute=0
+app/mpv0.level=1.000
+app/firefox0.level=0.500
+server.device=1(USB Headset)
+hw/spkr.level=0.700

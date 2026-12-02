@@ -1,0 +1,6 @@
+0: [*] audio0 @ hdafg0: vendor 1af4 product 0022
+       playback: 2ch, 48000Hz
+       record:   2ch, 48000Hz
+       (PR) slinear_le 16/16, 2ch, { 16000, 22050, 32000, 44100, 48000, 88200, 96000 }
+1: [ ] audio1 @ uaudio0: USB audio
+       playback: 2ch, 48000Hz

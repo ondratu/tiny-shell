@@ -139,6 +139,7 @@ away what is in the second column.
 | `unix_chkpwd` | checking the password of the screen lock on Linux without PAM, see [Screen lock](lock.md) |
 | `curl` | the weather plugin |
 | `pactl`, or `wpctl` with `pw-dump` and `pw-cli`, or `amixer` | the volume plugin on Linux |
+| `mixer` (or `pactl`), `sndioctl`, `mixerctl` and `audiocfg` | the volume plugin on FreeBSD, OpenBSD and NetBSD |
 | `nmcli` | the network plugin on Linux: connecting and the Wi-Fi networks |
 | `ip`, `iw` | the network plugin on Linux without NetworkManager |
 | `ifconfig`, `netstat` | the network and system monitor plugins on the BSD systems |
@@ -149,7 +150,8 @@ away what is in the second column.
 Where to get them. For the BSD systems a cell has the name of the package and, in
 brackets, its place in the ports (pkgsrc on NetBSD). **base** is a part of the
 system (on OpenBSD and NetBSD with the X sets), so there is nothing to install;
-so are all the programs of the BSD plugins above.
+so are all the programs of the BSD plugins above (`pactl` on FreeBSD comes with
+the package `pulseaudio`).
 
 | Program | Debian and Ubuntu | FreeBSD | OpenBSD | NetBSD |
 | ------- | ----------------- | ------- | ------- | ------ |
@@ -161,7 +163,7 @@ so are all the programs of the BSD plugins above.
 | `dbus-run-session` | `dbus` | `dbus` (`devel/dbus`) | `dbus` (`x11/dbus`) | `dbus` (`sysutils/dbus`) |
 | `curl` | `curl` | `curl` (`ftp/curl`) | `curl` (`net/curl`) | `curl` (`www/curl`) |
 | `unix_chkpwd` | `libpam-modules-bin` | not used | not used | not used |
-| `pactl` | `pulseaudio-utils` | not used | not used | not used |
+| `pactl` | `pulseaudio-utils` | `pulseaudio` (`audio/pulseaudio`), optional | not used | not used |
 | `wpctl`, `pw-dump`, `pw-cli` | `wireplumber`, `pipewire-bin` | not used | not used | not used |
 | `amixer` | `alsa-utils` | not used | not used | not used |
 | `nmcli` | `network-manager` | not used | not used | not used |

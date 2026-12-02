@@ -9,6 +9,9 @@
 --   pactl.lua  PulseAudio and PipeWire (the program pactl)
 --   wp.lua     PipeWire without pactl (wpctl, pw-dump, pw-cli)
 --   alsa.lua   Linux without a sound server (amixer)
+--   mixer.lua  FreeBSD (mixer)
+--   sndio.lua  OpenBSD (sndioctl)
+--   netbsd.lua NetBSD (mixerctl, audiocfg)
 -- The first one that answers is used; when it stops to answer they are all
 -- asked again. view.lua makes the icon and the window. Nothing is linked: the
 -- plugin only runs programs, so the shell does not need a library for it.
@@ -18,6 +21,9 @@ local view = require("view")
 
 local NAMES = {
     linux = {"pactl", "wp", "alsa"},
+    freebsd = {"pactl", "mixer"},
+    openbsd = {"sndio"},
+    netbsd = {"netbsd"},
 }
 
 local candidates = {}

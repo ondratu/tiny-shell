@@ -399,6 +399,195 @@ done()
 )LUA"));
 }
 
+TEST_F(VolumeTest, the_mixer_of_freebsd_is_read)
+{
+    EXPECT_TRUE(run(R"LUA(
+local mixer = require("mixer")
+local state = mixer.parse(fixture("mixer.txt"))
+eq(#state.outputs, 2, "two cards")
+eq(state.outputs[1].default, true, "the one in use")
+eq(state.outputs[2].label, "USB audio (HDMI)", "a name with brackets")
+eq(state.output.label, "Generic (0x1af40022) (Analog)", "its name")
+eq(state.output.id, "pcm0.vol", "the main control")
+near(state.output.volumes[2], 0.25, "right")
+eq(state.output.muted, false, "on")
+eq(state.input.control, "rec", "the recording level")
+eq(state.input.muted, true, "muted")
+eq(#state.controls, 2, "pcm and line")
+eq(state.can_select, true, "the card can be chosen")
+local mic = mixer.parse("pcm3:mixer: <A> on x (play)\n    mic = 0.10:0.10 pbk\n")
+eq(mic.input, nil, "the playback of the microphone is not the recording")
+eq(mic.controls[1].control, "mic", "it is another control")
+eq(mixer.parse("").output, nil, "no card")
+done()
+)LUA"));
+}
+
+TEST_F(VolumeTest, the_mixer_of_netbsd_is_read)
+{
+    EXPECT_TRUE(run(R"LUA(
+local netbsd = require("netbsd")
+local state = netbsd.parse(fixture("mixerctl.txt"), fixture("audiocfg.txt"))
+near(state.output.volumes[1], 222 / 255, "left")
+near(state.output.volumes[2], 111 / 255, "right")
+eq(state.output.muted, false, "on")
+eq(state.output.label, "audio0 @ hdafg0: vendor 1af4 product 0022", "the card in use")
+eq(state.input, nil, "the playback of the microphone is not the recording")
+eq(#state.controls, 2, "the line and the microphone; a choice is no volume")
+eq(state.controls[1].muted, true, "muted")
+eq(state.controls[2].can_mute, false, "no switch")
+eq(state.output.delta, 3, "the steps of the card")
+local old = netbsd.parse("inputs.dac=192 volume delta=32\nrecord.record=128 volume\n")
+eq(old.output.id, "inputs.dac", "a card without outputs")
+eq(old.input.id, "record.record", "what records")
+eq(#state.outputs, 2, "two cards")
+eq(state.can_select, false, "only listed")
+eq(netbsd.parse("", nil).output, nil, "nothing")
+done()
+)LUA"));
+}
+
+TEST_F(VolumeTest, the_mixer_of_openbsd_is_read)
+{
+    EXPECT_TRUE(run(R"LUA(
+local sndio = require("sndio")
+local state = sndio.parse(fixture("sndioctl.txt"), fixture("sndioctl-devices.txt"))
+near(state.output.volumes[1], 0.5, "left")
+near(state.output.volumes[2], 0.25, "right")
+eq(state.output.muted, false, "on")
+eq(state.output.label, "USB Headset", "the device in use")
+eq(state.input.muted, true, "muted microphone")
+eq(#state.streams, 2, "programs")
+eq(state.streams[1].label, "mpv0", "their names")
+eq(state.streams[1].can_mute, false, "no switch")
+eq(#state.controls, 1, "another control")
+eq(#state.outputs, 2, "two devices")
+eq(state.outputs[2].default, true, "the second one")
+eq(#sndio.parse("output.level=0.5\n").outputs, 0, "no choice")
+local bare = sndio.parse_choices("server.device=0,1(USB)\n")
+eq(#bare, 2, "one without a name")
+eq(bare[1].label, "Device 0", "it gets one")
+eq(bare[2].label, "USB", "the other keeps it")
+done()
+)LUA"));
+}
+
+TEST_F(VolumeTest, the_changes_on_the_bsd_systems)
+{
+    program("mixer", "case \"$*\" in\n"
+                     "  *pcm9*) echo 'cannot set default unit' >&2 ;;\n"
+                     "  *) echo 'x: 0 -> 1' ;;\n"
+                     "esac\n");
+    program("mixerctl", "case \"$*\" in\n"
+                        "  *bogus*) echo 'Bad enum value' >&2 ;;\n"
+                        "  *) echo 'x: 0 -> 1' ;;\n"
+                        "esac\n");
+    program("sndioctl", "");
+    const EnvVar path("PATH", with_first(bin));
+    EXPECT_TRUE(run(R"LUA(
+local mixer, sndio, netbsd = require("mixer"), require("sndio"), require("netbsd")
+local card = {card = "pcm1", control = "vol", id = "pcm1.vol"}
+local out = {id = "output", units = {"0", "1"}}
+local master = {id = "outputs.master"}
+local steps = {
+    function(d) mixer.set_volume(card, {0.5, 0.25}, d) end,
+    function(d) mixer.set_volume(card, {1.4}, d) end,
+    function(d) mixer.set_mute(card, true, d) end,
+    function(d) mixer.set_default({id = "pcm1"}, nil, d) end,
+    function(d) sndio.set_volume(out, {0.5, 0.25}, d) end,
+    function(d) sndio.set_volume(out, {0.5, 0.5}, d) end,
+    function(d) sndio.set_mute(out, false, d) end,
+    function(d) sndio.set_default({id = "1"}, nil, d) end,
+    function(d) netbsd.set_volume(master, {1, 0.5}, d) end,
+    function(d) netbsd.set_mute(master, true, d) end,
+    -- a step of the wheel that is smaller than the one of the card
+    function(d) netbsd.set_volume({id = "coarse", raw = {192}, delta = 32}, {205 / 255}, d) end,
+    function(d) netbsd.set_volume({id = "coarse", raw = {192}, delta = 32}, {180 / 255}, d) end,
+    -- both programs end with the status 0 when they fail
+    function(d)
+        mixer.set_default({id = "pcm9"}, nil, function(why)
+            eq(why, "Only the administrator may change the device", "not the administrator")
+            netbsd.set_mute({id = "bogus"}, true, function(problem)
+                eq(problem, "mixerctl did not change it", "a refused value")
+                d()
+            end)
+        end)
+    end,
+}
+local index = 0
+local function nexts(problem)
+    eq(problem, nil, "step " .. index)
+    index = index + 1
+    if steps[index] then
+        return steps[index](nexts)
+    end
+    done()
+end
+nexts()
+)LUA"));
+    const std::string log = written();
+    for (const char* wanted :
+         {"mixer -f /dev/mixer1 vol.volume=0.50:0.25\n",
+          "mixer -f /dev/mixer1 vol.volume=1.00:1.00\n",
+          "mixer -f /dev/mixer1 vol.mute=on\n", "mixer -d pcm1\n",
+          "sndioctl -q output[0].level=0.500 output[1].level=0.250\n",
+          "sndioctl -q output.level=0.500\n", "sndioctl -q output.mute=0\n",
+          "sndioctl -q server.device=1\n",
+          "mixerctl -w outputs.master=255,128\n",
+          "mixerctl -w outputs.master.mute=on\n", "mixerctl -w coarse=224\n",
+          "mixerctl -w coarse=160\n"}) {
+        EXPECT_NE(log.find(wanted), std::string::npos) << wanted << log;
+    }
+}
+
+#ifdef __FreeBSD__
+TEST_F(VolumeTest, the_wheel_changes_the_volume_of_freebsd)
+{
+    program("pactl", "exit 1\n");
+    program("mixer", "case \"$*\" in\n"
+                     "  -a) /bin/cat \"$F/mixer.txt\" ;;\n"
+                     "esac\n");
+    const EnvVar path("PATH", with_first(bin));
+    const ::Window button = start();
+    ASSERT_TRUE(wait_for("mixer -a"));
+    wait(100ms);
+    wheel(button, Button4);
+    EXPECT_TRUE(wait_for("mixer -f /dev/mixer0 vol.volume=0.55:"));
+}
+#endif
+
+#ifdef __OpenBSD__
+TEST_F(VolumeTest, the_wheel_changes_the_volume_of_openbsd)
+{
+    program("sndioctl", "case \"$*\" in\n"
+                        "  -v) /bin/cat \"$F/sndioctl.txt\" ;;\n"
+                        "  -i*) /bin/cat \"$F/sndioctl-devices.txt\" ;;\n"
+                        "esac\n");
+    const EnvVar path("PATH", with_first(bin));
+    const ::Window button = start();
+    ASSERT_TRUE(wait_for("sndioctl -i server.device"));
+    wait(100ms);
+    wheel(button, Button4);
+    EXPECT_TRUE(wait_for("output[0].level=0.550 output[1].level=0.275"));
+}
+#endif
+
+#ifdef __NetBSD__
+TEST_F(VolumeTest, the_wheel_changes_the_volume_of_netbsd)
+{
+    program("mixerctl", "case \"$*\" in\n"
+                        "  *-v) /bin/cat \"$F/mixerctl.txt\" ;;\n"
+                        "esac\n");
+    program("audiocfg", "/bin/cat \"$F/audiocfg.txt\"\n");
+    const EnvVar path("PATH", with_first(bin));
+    const ::Window button = start();
+    ASSERT_TRUE(wait_for("audiocfg list"));
+    wait(100ms);
+    wheel(button, Button4);
+    EXPECT_TRUE(wait_for("mixerctl -w outputs.master=235,117"));
+}
+#endif
+
 #ifdef __linux__
 
 TEST_F(VolumeTest, the_wheel_over_the_icon_changes_the_volume_and_shows_it)

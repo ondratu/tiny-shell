@@ -122,8 +122,21 @@ function pactl.parse(info, sinks, sources, inputs)
     return state
 end
 
--- Only the output in use, for the icon
-function pactl.quick(done)
+-- On FreeBSD the sound is often the one of the system, and asking pactl would
+-- start a PulseAudio server that nobody wanted: it is asked only when one runs
+local function when_served(done, run)
+    if tiny.platform ~= "freebsd" then
+        return run()
+    end
+    model.run({"pgrep", "-x", "pulseaudio|pipewire-pulse"}, function(output)
+        if not output then
+            return done(nil, "No PulseAudio server runs")
+        end
+        run()
+    end)
+end
+
+local function ask_quick(done)
     json("info", function(info, why)
         if not info then
             return done(nil, why)
@@ -136,6 +149,11 @@ function pactl.quick(done)
             done(used)
         end)
     end)
+end
+
+-- Only the output in use, for the icon
+function pactl.quick(done)
+    when_served(done, function() ask_quick(done) end)
 end
 
 function pactl.master(done)

@@ -1,0 +1,7 @@
+outputs.master=222,111 volume delta=3
+outputs.master.mute=off  [ off on ]
+inputs.line=222,222 volume delta=3
+inputs.line.mute=on  [ off on ]
+inputs.mic=102 volume
+outputs.dacsel=DAC00  { DAC00 }
+record.source=ADC01  { ADC01 }
