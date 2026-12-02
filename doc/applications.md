@@ -101,8 +101,9 @@ its number over all windows.
 #### Keyboard
 
 - **Layouts, Choose…**: all the layouts and variants of the system, like
-  `Czech (QWERTY)`. Space or a click chooses one, typing finds a name. Up to
-  four, numbered in the order of switching; the first is used at the start.
+  `Czech (QWERTY)`. Space or a click chooses one, and the letters that you
+  type jump to the first name that begins with them. Up to four, numbered in
+  the order of switching; the first is used at the start.
 - **Switch**: the keys that switch the layout (Caps Lock, Win+Space,
   Ctrl+Shift, Alt+Shift and others, or None).
 - **In panel**: show the layout in use next to the clock; with more layouts a
