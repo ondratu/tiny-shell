@@ -62,8 +62,8 @@ keys are ignored by the reader, so keys can be added without a new format.
   Still missing: applying a setting at once when it can (the monitors and the
   wallpaper are applied at once, a running shell is told over X: a
   `ClientMessage` or a property on the root window; the dock mode and the
-  clock are the first candidates) and the other keys (`reboot`, `poweroff`) in
-  the form.
+  clock are the first candidates) and the other keys (`reboot`, `poweroff`,
+  `suspend`, `hibernate`) in the form.
 
 ### Watching files
 

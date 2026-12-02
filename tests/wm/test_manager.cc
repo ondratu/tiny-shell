@@ -332,9 +332,9 @@ TEST_F(ManagerTest, the_frames_of_the_windows_follow_the_variant)
 namespace {
 
 template <class Done>
-bool wait_for(Done done)
+bool wait_for(Done done, int tries = 300)
 {
-    for (int i = 0; i < 300; ++i) {
+    for (int i = 0; i < tries; ++i) {
         if (done()) {
             return true;
         }
@@ -973,6 +973,245 @@ TEST_F(ManagerTest, a_lock_that_can_not_be_started_is_reported_and_not_watched)
     manager->get_actions().run("lock");
 
     EXPECT_EQ(manager->lock_timer, 0u);
+}
+
+namespace {
+
+//! A locker as slock or i3lock is: a window over the whole screen that nobody
+//! manages, and the keyboard
+struct FakeLocker {
+    FakeLocker()
+    {
+        XSetWindowAttributes attributes = {};
+        attributes.override_redirect = True;
+        const int screen = XDefaultScreen(client.display);
+        window = XCreateWindow(
+                client.display, XDefaultRootWindow(client.display), 0, 0,
+                static_cast<unsigned>(DisplayWidth(client.display, screen)),
+                static_cast<unsigned>(DisplayHeight(client.display, screen)), 0,
+                CopyFromParent, InputOutput, CopyFromParent, CWOverrideRedirect,
+                &attributes);
+    }
+
+    void cover()
+    {
+        XMapRaised(client.display, window);
+        XSync(client.display, False);
+    }
+
+    bool grab()
+    {
+        const int rv = XGrabKeyboard(client.display, window, False,
+                                     GrabModeAsync, GrabModeAsync, CurrentTime);
+        XSync(client.display, False);
+        return rv == GrabSuccess;
+    }
+
+    FakeClient client;
+    ::Window window = None;
+};
+
+} // namespace
+
+TEST_F(ManagerTest, the_screen_is_locked_when_a_locker_covers_it_with_the_grab)
+{
+    start();
+    EXPECT_FALSE(manager->screen_locked());
+
+    FakeLocker locker;
+    locker.cover();
+    EXPECT_FALSE(manager->screen_locked()); // a window without the keyboard
+
+    ASSERT_TRUE(locker.grab());
+    EXPECT_TRUE(manager->screen_locked());
+}
+
+TEST_F(ManagerTest, the_cover_of_the_shell_is_not_a_lock)
+{
+    start();
+    manager->screen_blank =
+            std::make_unique<tiny::wm::ScreenBlank>(tiny::get_display());
+    manager->screen_blank->show();
+    XSync(dsp(), False);
+    // somebody holds the keyboard, but the only cover is our own
+    const FakeLocker other; // its window stays unmapped
+    ASSERT_EQ(XGrabKeyboard(other.client.display,
+                            XDefaultRootWindow(other.client.display), False,
+                            GrabModeAsync, GrabModeAsync, CurrentTime),
+              GrabSuccess);
+    XSync(other.client.display, False);
+
+    EXPECT_FALSE(manager->screen_locked());
+}
+
+TEST_F(ManagerTest, the_main_menu_has_suspend_and_hibernate_only_with_a_command)
+{
+    start();
+    auto& menu = manager->wm_panel.menu_main;
+    menu.popup(100, 100);
+    XSync(dsp(), False);
+    EXPECT_EQ(attributes_of(menu.suspend).map_state, IsUnmapped);
+    EXPECT_EQ(attributes_of(menu.hibernate).map_state, IsUnmapped);
+    const int without = attributes_of(menu).height;
+    const int restart_at = attributes_of(menu.restart).y;
+
+    manager->set_sleep_commands("true", "");
+    XSync(dsp(), False);
+    EXPECT_EQ(attributes_of(menu.suspend).map_state, IsViewable);
+    EXPECT_EQ(attributes_of(menu.hibernate).map_state, IsUnmapped);
+    EXPECT_EQ(attributes_of(menu.suspend).y, restart_at);
+    const int item = attributes_of(menu.suspend).height;
+    EXPECT_EQ(attributes_of(menu).height, without + item);
+    EXPECT_EQ(attributes_of(menu.restart).y, restart_at + item);
+
+    manager->set_sleep_commands("true", "true");
+    menu.unmap();
+    menu.map_all();
+    XSync(dsp(), False);
+    EXPECT_EQ(attributes_of(menu.hibernate).map_state, IsViewable);
+    EXPECT_EQ(attributes_of(menu).height, without + 2 * item);
+
+    manager->set_sleep_commands("", "");
+    XSync(dsp(), False);
+    EXPECT_EQ(attributes_of(menu.suspend).map_state, IsUnmapped);
+    EXPECT_EQ(attributes_of(menu).height, without);
+}
+
+TEST_F(ManagerTest, suspend_of_the_main_menu_waits_for_the_locked_screen)
+{
+    start();
+    const auto marker = marker_file("tiny-manager-suspend-");
+    manager->set_sleep_commands("touch " + marker.string(), "");
+    manager->set_lock_command("sleep 5");
+    FakeLocker locker;
+
+    auto& suspend = manager->wm_panel.menu_main.suspend;
+    suspend.on_click(&suspend, make_event(ButtonRelease));
+    ASSERT_TRUE(manager->sleep_request.pending());
+    manager->check_sleep();
+    usleep(700000);
+    manager->check_sleep();
+    EXPECT_FALSE(std::filesystem::exists(marker)); // nothing covers the screen
+
+    locker.cover();
+    ASSERT_TRUE(locker.grab());
+    manager->check_sleep();
+    std::this_thread::sleep_for(tiny::wm::SleepRequest::settle);
+    manager->check_sleep();
+
+    EXPECT_TRUE(wait_for([&] { return std::filesystem::exists(marker); }));
+    EXPECT_FALSE(manager->sleep_request.pending());
+    EXPECT_EQ(manager->sleep_timer, 0u);
+    std::filesystem::remove(marker);
+}
+
+TEST_F(ManagerTest, the_computer_stays_awake_when_the_keyboard_is_held_already)
+{
+    start();
+    const auto marker = marker_file("tiny-manager-held-");
+    manager->set_sleep_commands("touch " + marker.string(), "");
+    manager->set_lock_command("sleep 5");
+    // as a prompt for a password does: the lock could not take the keyboard
+    const FakeClient other;
+    ASSERT_EQ(XGrabKeyboard(other.display, XDefaultRootWindow(other.display),
+                            False, GrabModeAsync, GrabModeAsync, CurrentTime),
+              GrabSuccess);
+    XSync(other.display, False);
+
+    ::testing::internal::CaptureStderr();
+    manager->get_actions().run("suspend");
+    const std::string said = ::testing::internal::GetCapturedStderr();
+
+    EXPECT_NE(said.find("holds the keyboard"), std::string::npos);
+    EXPECT_FALSE(manager->sleep_request.pending());
+    EXPECT_EQ(manager->lock_timer, 0u);
+    EXPECT_EQ(attributes_of(manager->wm_session).map_state, IsViewable);
+    EXPECT_FALSE(std::filesystem::exists(marker));
+}
+
+TEST_F(ManagerTest, hibernate_does_not_run_when_the_screen_can_not_be_locked)
+{
+    start();
+    const auto marker = marker_file("tiny-manager-hibernate-");
+    manager->set_sleep_commands("", "touch " + marker.string());
+    manager->set_lock_command("/nonexistent/tiny-lock");
+
+    ::testing::internal::CaptureStderr();
+    manager->get_actions().run("hibernate");
+    manager->check_sleep();
+    const std::string said = ::testing::internal::GetCapturedStderr();
+
+    EXPECT_NE(said.find("stays awake"), std::string::npos);
+    EXPECT_FALSE(manager->sleep_request.pending());
+    EXPECT_EQ(attributes_of(manager->wm_session).map_state, IsViewable);
+    usleep(100000);
+    EXPECT_FALSE(std::filesystem::exists(marker));
+}
+
+TEST_F(ManagerTest,
+       a_lock_that_returns_when_it_has_locked_lets_the_computer_sleep)
+{
+    start();
+    tiny::reap_children();
+    const auto marker = marker_file("tiny-manager-returned-");
+    manager->set_sleep_commands("touch " + marker.string(), "");
+    manager->set_lock_command("true");
+
+    manager->get_actions().run("suspend");
+
+    EXPECT_TRUE(wait_for(
+            [&] {
+                manager->lock_guard->check();
+                if (manager->sleep_request.pending()) {
+                    manager->check_sleep();
+                }
+                return std::filesystem::exists(marker);
+            },
+            800));
+    std::filesystem::remove(marker);
+}
+
+TEST_F(ManagerTest, an_action_to_sleep_without_a_command_does_nothing)
+{
+    start();
+    manager->get_actions().run("suspend");
+    manager->get_actions().run("hibernate");
+    EXPECT_FALSE(manager->sleep_request.pending());
+    EXPECT_FALSE(manager->wm_session.get_maped());
+}
+
+TEST_F(ManagerTest, a_restart_ends_the_wait_for_the_lock)
+{
+    start();
+    manager->set_sleep_commands("true", "");
+    manager->set_lock_command("sleep 5");
+    manager->get_actions().run("suspend");
+    ASSERT_TRUE(manager->sleep_request.pending());
+
+    manager->get_actions().run("restart");
+
+    EXPECT_FALSE(manager->sleep_request.pending());
+    EXPECT_EQ(manager->sleep_timer, 0u);
+    manager->get_actions().run("suspend"); // not while the session ends
+    EXPECT_FALSE(manager->sleep_request.pending());
+}
+
+TEST_F(ManagerTest,
+       a_command_the_user_may_not_run_is_said_before_the_windows_close)
+{
+    start();
+    manager->restart_command = "/nonexistent/shutdown -r now";
+    manager->set_sleep_commands("/nonexistent/zzz", "");
+
+    manager->get_actions().run("restart");
+    EXPECT_TRUE(manager->session.idle());
+    EXPECT_EQ(attributes_of(manager->wm_session).map_state, IsViewable);
+
+    manager->wm_session.unmap();
+    manager->get_actions().run("suspend");
+    EXPECT_FALSE(manager->sleep_request.pending());
+    EXPECT_EQ(manager->lock_timer, 0u); // nothing to lock for
+    EXPECT_EQ(attributes_of(manager->wm_session).map_state, IsViewable);
 }
 
 TEST_F(ManagerTest, settings_of_the_main_menu_starts_the_settings_program)
@@ -6389,8 +6628,12 @@ TEST_F(ManagerTest,
     // not start(): it replaces the defaults to keep the tests harmless
     const tiny::wm::Manager fresh(tiny::get_display(), root_window());
     EXPECT_FALSE(fresh.session_confirm);
-    EXPECT_EQ(fresh.restart_command, "systemctl reboot");
-    EXPECT_EQ(fresh.shutdown_command, "systemctl poweroff");
+    const auto usual =
+            tiny::wm::default_power_commands(tiny::wm::build_system());
+    EXPECT_EQ(fresh.restart_command, usual.reboot);
+    EXPECT_EQ(fresh.shutdown_command, usual.poweroff);
+    EXPECT_TRUE(fresh.suspend_command.empty()); // set by set_sleep_commands()
+    EXPECT_TRUE(fresh.hibernate_command.empty());
 }
 
 TEST_F(ManagerTest, the_terminal_goes_to_the_launcher)

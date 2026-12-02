@@ -29,8 +29,9 @@ what was left out on purpose, with the reason, is in
   and plugins for bluetooth and volume. The plugins of the battery, the network,
   the load of the computer and the weather are done, see [Plugins](plugins.md)
 - Window snapping to the screen edges and half-screen maximize
-- Screen lock: lock before the computer sleeps (needs logind, see
-  TODO-DBUS.md), a switch of the user from the lock screen
+- Screen lock: lock before a sleep that the main menu did not start, such as a
+  closed lid (needs logind, see TODO-DBUS.md), a switch of the user from the
+  lock screen
 - More in the settings: the repeat of keys and the mouse, default applications
 - A simple animation of minimizing, which can be turned off in the settings
 

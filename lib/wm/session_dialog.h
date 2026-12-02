@@ -42,6 +42,15 @@ class SessionDialog : public tiny::Container {
     void show_failure(SessionKind kind, const std::string& command,
                       const std::string& reason);
 
+    //! The same for what is not an end of the session: `what` is what was
+    //! asked ("Suspend"), `reason` why it failed
+    void show_failure(const std::string& what, const std::string& command,
+                      const std::string& reason);
+
+    //! A title (`what`) and two lines, and only the button that closes
+    void show_message(const std::string& what, const std::string& line1,
+                      const std::string& line2);
+
     //! The user wants to go on (also "... Anyway"), or to cancel (also Close)
     tiny::Signal on_proceed;
     tiny::Signal on_cancel;

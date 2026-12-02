@@ -247,3 +247,41 @@ TEST(LockGuardTest, a_lock_that_ran_for_a_while_has_its_crashes_counted_anew)
     EXPECT_TRUE(guard.running());
     EXPECT_EQ(fake.starts, 1 + LockGuard::max_restarts + 1);
 }
+
+TEST(LockGuardTest, it_knows_whether_the_last_lock_gave_up)
+{
+    FakeLock fake;
+    LockGuard guard = fake.make();
+    guard.lock();
+    EXPECT_FALSE(guard.failed());
+
+    fake.end_with_exit(LockGuard::cant_lock_status);
+    guard.check();
+    EXPECT_TRUE(guard.failed());
+
+    fake.has_ended = false;
+    guard.lock();
+    EXPECT_FALSE(guard.failed()); // a new try
+    fake.end_with_exit(0);
+    guard.check();
+    EXPECT_FALSE(guard.failed());
+
+    fake.can_start = false;
+    guard.lock();
+    EXPECT_TRUE(guard.failed());
+}
+
+TEST(LockGuardTest, a_lock_that_keeps_crashing_has_given_up)
+{
+    FakeLock fake;
+    LockGuard guard = fake.make();
+    guard.lock();
+    fake.end_with_signal(SIGSEGV);
+
+    for (int i = 0; i <= LockGuard::max_restarts; ++i) {
+        guard.check();
+    }
+
+    EXPECT_FALSE(guard.running());
+    EXPECT_TRUE(guard.failed());
+}

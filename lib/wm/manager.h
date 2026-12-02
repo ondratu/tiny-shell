@@ -35,6 +35,7 @@
 #include "wm/switcher.h"
 #include "wm/session_dialog.h"
 #include "wm/session_end.h"
+#include "wm/sleep_request.h"
 #include "wm/unresponsive_dialog.h"
 #include "wm/symbolic_icons.h"
 #include "wm/dock.h"
@@ -70,6 +71,10 @@ class Manager : public tiny::Object {
     //! the current command
     void set_power_commands(const std::string& restart,
                             const std::string& shutdown);
+
+    //! Commands of Suspend and Hibernate in the main menu; an empty one takes
+    //! the item off the menu. The screen is locked before the command runs.
+    void set_sleep_commands(std::string suspend, std::string hibernate);
 
     //! Ask before the logout, the restart and the shutdown (`[session]
     //! confirm`); the applications are asked to close either way
@@ -477,6 +482,9 @@ class Manager : public tiny::Object {
     //! empty one does nothing. Returns the pid, -1 when nothing was started.
     pid_t run_system_command(const std::string& command);
 
+    //! Run a command that ends or pauses the system and watch whether it fails
+    void run_power_command(const std::string& title,
+                           const std::string& command);
     //! Logout, restart and shutdown: see doc/session.md#ending-the-session
     void end_session(SessionKind kind);
     //! The user agreed (or did not answer): ask the windows to close
@@ -498,7 +506,7 @@ class Manager : public tiny::Object {
     std::vector<std::string> session_open_applications();
     //! Return agrees and Escape cancels, while the question is shown
     void session_key(const XKeyEvent& e);
-    //! Watch the command of a restart or a shutdown: a failure is shown
+    //! Watch the command of `run_power_command()`: a failure is shown
     void session_watch_command();
     void session_release_keyboard();
     //! Stop the timer of the countdown or of the wait
@@ -509,6 +517,16 @@ class Manager : public tiny::Object {
 
     //! Lock the screen and watch the lock (see `LockGuard`)
     void lock_screen();
+    //! Lock the screen and then run the command of Suspend or Hibernate
+    void sleep_computer(const std::string& title, const std::string& command);
+    //! Look whether the screen is locked, then run the command or give up
+    void check_sleep();
+    //! Is there a window over the whole screen of a program that holds the
+    //! keyboard, as a screen lock has?
+    bool screen_locked();
+    //! Whether another client holds the keyboard; the shell tries to grab it
+    //! and lets it go, so it must not hold it itself
+    bool keyboard_held();
     //! Look at the idle time and set the timer for the next look
     void check_idle_lock();
     void update_idle_lock();
@@ -720,7 +738,7 @@ class Manager : public tiny::Object {
     //! The command of the restart or the shutdown that runs, to see if it fails
     pid_t session_command_pid = -1;
     std::string session_command_line;
-    SessionKind session_command_kind = SessionKind::Restart;
+    std::string session_command_title; //!< what was asked, "Restart"
     //! How long a failure of the command is watched for: it ends the session
     //! of the user, or it fails at once (no right, no such program)
     static constexpr std::chrono::seconds session_command_wait{10};
@@ -833,6 +851,12 @@ class Manager : public tiny::Object {
     std::vector<std::string> terminal_program = {"xterm"};
     std::string restart_command = Config().reboot_command;
     std::string shutdown_command = Config().poweroff_command;
+    std::string suspend_command; //!< empty: no Suspend
+    std::string hibernate_command;
+    SleepRequest sleep_request; //!< waits for the lock
+    tiny::Timers::Id sleep_timer = 0;
+    std::string sleep_title; //!< of the request that waits
+    std::string sleep_command;
 };
 
 } // namespace tiny::wm

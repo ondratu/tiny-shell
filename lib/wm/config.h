@@ -10,6 +10,7 @@
 #include "style.h"
 #include "wm/dock_mode.h"
 #include "wm/monitors.h"
+#include "wm/power.h"
 
 namespace tiny::wm {
 
@@ -103,10 +104,16 @@ struct PluginConfig {
 bool valid_plugin_id(const std::string& text);
 
 struct Config {
-    double scale = 1;                                //!< [theme] scale, (0, 16]
-    std::string reboot_command = "systemctl reboot"; //!< [commands]
-    std::string poweroff_command = "systemctl poweroff"; //!< [commands]
-    std::string lock_command = "tiny-lock";              //!< [commands] lock
+    double scale = 1; //!< [theme] scale, (0, 16]
+    std::string reboot_command =
+            default_power_commands(build_system()).reboot; //!< [commands]
+    std::string poweroff_command =
+            default_power_commands(build_system()).poweroff; //!< [commands]
+    //! [commands] suspend and hibernate: without the key the one of the system
+    //! (`system_power_commands()`), "" takes the item off the main menu
+    std::optional<std::string> suspend_command;
+    std::optional<std::string> hibernate_command;
+    std::string lock_command = "tiny-lock"; //!< [commands] lock
     std::string lock_auth =
             "auto"; //!< [lock] auth: auto, pam, checker, pwcheck
     std::string lock_pam_service = "tiny-lock"; //!< [lock] pam_service

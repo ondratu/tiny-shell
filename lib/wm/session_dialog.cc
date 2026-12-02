@@ -165,9 +165,23 @@ void SessionDialog::show_waiting(SessionKind kind,
 void SessionDialog::show_failure(SessionKind kind, const std::string& command,
                                  const std::string& reason)
 {
+    show_failure(session_title(kind), command, reason);
+}
+
+void SessionDialog::show_failure(const std::string& what,
+                                 const std::string& command,
+                                 const std::string& reason)
+{
+    show_message(what + " failed", "\"" + command + "\" " + reason,
+                 "Check [commands] in the configuration file.");
+}
+
+void SessionDialog::show_message(const std::string& what,
+                                 const std::string& line1,
+                                 const std::string& line2)
+{
     // the dialog maps all its buttons, so the one that is not needed goes after
-    set_lines(session_title(kind) + " failed", "\"" + command + "\" " + reason,
-              "Check [commands] in the configuration file.");
+    set_lines(what, line1, line2);
     set_buttons("Close", "");
 }
 

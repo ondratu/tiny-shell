@@ -12,8 +12,8 @@ as it can give.
 
 > **Status:** a working prototype. It manages, decorates, moves, resizes,
 > minimizes, maximizes and closes windows, and has a panel, a dock, a run
-> dialog, an application launcher, a clock, a screen lock, the power saving
-> of the display and Lua plugins of the panel (a battery, a weather, a network
+> dialog, an application launcher, a clock, a screen lock, suspend and
+> hibernate, the power saving of the display and Lua plugins of the panel (a battery, a weather, a network
 > with Wi-Fi and a monitor of the processor, memory, swap and network come with it). More pictures are in the [screenshots](doc/screenshots.md).
 
 ![The desktop of tiny-shell](doc/static/screenshots/desktop-day.png)

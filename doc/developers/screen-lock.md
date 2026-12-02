@@ -14,7 +14,7 @@ tiny-shell ──spawn──► tiny-lock ──pipe──► tiny-lock-auth ─
 
 | Program | Source | Logic | Rights | Links |
 | ------- | ------ | ----- | ------ | ----- |
-| `tiny-shell` | `src/main.cc` | `lib/wm/lock_guard.*`, the action `lock` in `lib/wm/manager.cc` | none | X |
+| `tiny-shell` | `src/main.cc` | `lib/wm/lock_guard.*`, `lib/wm/sleep_request.*`, the action `lock` in `lib/wm/manager.cc` | none | X |
 | `tiny-lock` | `src/lock.cc` | `lib/app/lock_screen.*`, `lib/app/lock_session.*` | none | X, no libpam |
 | `tiny-lock-auth` | `src/lock_auth.cc` | `lib/app/lock_auth.*`, `lib/app/lock_pam.*`, `lib/app/lock_protocol.*`, `lib/app/lock_check.*` | none | libpam (optional) |
 | `tiny-lock-pwcheck` | `src/lock_pwcheck.cc` | `lib/app/pwcheck.*`, `lib/app/lock_check.*` | set-group-ID `shadow` or set-user-ID root | libcrypt |
@@ -55,6 +55,25 @@ tiny-shell ──spawn──► tiny-lock ──pipe──► tiny-lock-auth ─
    (0 right, 1 wrong, 2 can't be checked). It reads the hash, drops the rights
    for good (and verifies it), switches off core dumps, and wipes the password
    and the hash. A wrong password waits two seconds.
+
+### The lock before the computer sleeps
+
+The actions `suspend` and `hibernate` start the lock and wait until the screen is
+locked before they run their command (`SleepRequest`, `lib/wm/sleep_request.*`,
+`Manager::check_sleep()`). Nothing is added to the lock for it, so a locker of
+another project works too: the screen counts as locked when a window that no
+window manager manages covers the whole screen and another client holds the
+keyboard (`Manager::screen_locked()`). The shell tries to grab the keyboard to
+find out and lets it go at once; `tiny-lock` tries for two seconds, so it can't
+lose to that. A lock command that ends with 0 while nothing covers the screen
+counts as a locker that goes on alone, but only in the first 5 seconds and when
+the screen was not seen locked: later, or after that, it is a lock that the user
+has unlocked. The screen has to stay locked for 3 seconds before the command
+runs, longer than `tiny-lock` tries for the keyboard, because it maps its window
+before it has the grab: the grab of another program could pass for its own. For
+the same reason nothing is started when the keyboard is held already. A lock
+that gave up (`LockGuard::failed()`), that was unlocked again or that does not
+cover the screen in 15 seconds leaves the computer awake.
 
 ### The lock after the display goes off
 

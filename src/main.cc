@@ -209,6 +209,10 @@ void apply_config(tiny::wm::Manager& manager, tiny::plugin::PluginHost& plugins,
                           config.launcher_style);
     }
     manager.set_power_commands(config.reboot_command, config.poweroff_command);
+    const tiny::wm::PowerCommands system = tiny::wm::system_power_commands();
+    manager.set_sleep_commands(
+            config.suspend_command.value_or(system.suspend),
+            config.hibernate_command.value_or(system.hibernate));
     manager.set_terminal(config.terminal);
     manager.set_lock_command(config.lock_command);
     manager.set_session_confirm(config.session_confirm);

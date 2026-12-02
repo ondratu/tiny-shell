@@ -105,8 +105,12 @@ programs; they ask them to close, so a program can ask whether to save:
    program and it closes. **Cancel** stops the logout (what is closed stays
    closed), **Log Out Anyway** does not wait for what is left.
 3. When nothing is left, a logout ends the shell and with it the session; Restart
-   and Shutdown run `[commands] reboot` and `poweroff`. If the command fails, the
-   dialog says so.
+   and Shutdown run `[commands] reboot` and `poweroff` (see
+   [their defaults](configuration.md#restart-shutdown-and-sleep)). If the command
+   fails, the dialog says so.
+
+**Suspend** and **Hibernate** do not end the session and close nothing: they lock
+the screen and then run their command.
 
 Windows that cannot take the request, the bars of other programs and tooltips are
 not waited for. A program without a window ends with the X server.

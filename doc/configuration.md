@@ -59,9 +59,12 @@ file = ~/Pictures/mountains.jpg
 mode = fill
 
 [commands]
-# Restart and Shutdown in the main menu (these are the defaults)
+# Restart, Shutdown, Suspend and Hibernate in the main menu; the defaults
+# depend on the system, see Restart, shutdown and sleep below
 reboot = systemctl reboot
 poweroff = systemctl poweroff
+suspend = systemctl suspend
+hibernate = systemctl hibernate
 # Runs the applications with Terminal=true, the command follows it; the
 # Terminal item of the main menu and Super + T start the program alone (xterm)
 terminal = xterm -e
@@ -158,8 +161,44 @@ mode = autohide
 favorites = firefox.desktop;org.gnome.Nautilus.desktop
 ```
 
-[examples/tiny-shell.ini](https://github.com/ondratu/tiny-shell/blob/master/examples/tiny-shell.ini) is a file to start with. Use
-`sudo reboot`, `doas poweroff` or similar where there is no systemd.
+[examples/tiny-shell.ini](https://github.com/ondratu/tiny-shell/blob/master/examples/tiny-shell.ini) is a file to start with.
+
+### Restart, shutdown and sleep
+
+Without the keys the commands of `[commands]` are these, chosen when tiny-shell
+is built:
+
+| System | `reboot`, `poweroff` | `suspend` | `hibernate` |
+| ------ | -------------------- | --------- | ----------- |
+| Linux with systemd | `systemctl reboot`, `systemctl poweroff` | `systemctl suspend` | `systemctl hibernate` |
+| FreeBSD | `/sbin/shutdown -r now`, `/sbin/shutdown -p now` | `/usr/sbin/zzz` | none |
+| OpenBSD | the same | `/usr/sbin/zzz` | `/usr/sbin/ZZZ` |
+| NetBSD, DragonFly | the same | none | none |
+
+- On **FreeBSD** and **NetBSD** the user has to be in the group `operator` to run
+  `shutdown` (and on FreeBSD to suspend): `pw groupmod operator -m anna` on
+  FreeBSD, `usermod -G operator anna` on NetBSD; log in again then.
+- On **OpenBSD** the group of `shutdown` is `_shutdown` (`usermod -G _shutdown
+  anna`). `zzz` and `ZZZ` ask `apmd` (`rcctl enable apmd && rcctl start apmd`),
+  whose socket the group `wheel` may use.
+- On **NetBSD** only root may put the computer to sleep, so there is no default;
+  with a rule of `sudo` or `doas` for it set for example
+  `suspend = sudo -n /sbin/sysctl -w hw.acpi.sleep.state=3`.
+- On **Linux without systemd** set `reboot` and `poweroff` (for example
+  `doas reboot`), and `suspend` and `hibernate` if you want the items.
+
+**Suspend** and **Hibernate** are in the main menu only when they have a command;
+an empty value (`suspend =`) takes the item off. On Linux the defaults are there
+only when the kernel offers the state (`/sys/power/state`). The screen is locked
+first (`[commands] lock`) and the command runs when the lock has covered the
+screen for 3 seconds, or after a lock command that only asks another program to
+lock and ends with success at once. If the screen can't be locked (for example
+while another program holds the keyboard), or you unlock it in the meantime, the
+computer is not put to sleep and a dialog says so. Closing the lid or pressing the sleep key does not
+go through the shell, so it does not lock the screen.
+
+If the program of a command is given with its path and you may not run it, the
+dialog says so before any window is asked to close.
 
 tiny-shell writes the file of the user (never the global one) when you change
 the favorites of the dock, and so does `tiny-settings` (see [Applications](applications.md#settings)). It makes the
