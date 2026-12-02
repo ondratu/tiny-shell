@@ -553,6 +553,8 @@ class Manager : public tiny::Object {
 
     //! Lock the screen and watch the lock (see `LockGuard`)
     void lock_screen();
+    //! See whether the lock has ended, without waiting for its watch
+    void check_lock();
     //! Let go of the keyboard and the pointer, so the lock can have them
     void release_input();
     //! logind: the computer goes to sleep (true) or woke up

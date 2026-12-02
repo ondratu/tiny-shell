@@ -88,6 +88,9 @@ the lock too; `Unlock` is ignored on purpose, a message on the bus must not open
 the screen. The signals are believed only from the owner of the name of logind.
 A request to lock that comes within 3 seconds after a lock that has ended is
 not followed, so a `[commands] lock` that asks logind can't go round for ever.
+Whether the lock has ended is looked at before every such decision
+(`Manager::check_lock()`), not only by the watch every half second: the lid may
+be closed right after the unlock.
 
 ### The lock after the display goes off
 

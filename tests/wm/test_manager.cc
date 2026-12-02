@@ -8555,6 +8555,17 @@ class LogindManagerTest : public ManagerTest {
         return attributes_of(manager->wm_session).map_state == IsViewable;
     }
 
+    //! Whether a program makes the file, while the shell does nothing: its
+    //! watch of the lock must not run
+    static bool wait_without_loop(const std::filesystem::path& file)
+    {
+        for (int i = 0; i < 500 && !std::filesystem::exists(file); ++i) {
+            usleep(10000);
+        }
+        usleep(100000); // and ends
+        return std::filesystem::exists(file);
+    }
+
     FakeDaemon daemon;
     FakeLogind login{daemon};
 };
@@ -8785,6 +8796,39 @@ TEST_F(LogindManagerTest,
     const XWindowAttributes frame = attributes_of(window->frame());
     EXPECT_EQ(notify.x, frame.x + frame.border_width + c.attrs().x);
     EXPECT_EQ(notify.y, frame.y + frame.border_width + c.attrs().y);
+}
+
+TEST_F(LogindManagerTest, a_sleep_right_after_an_unlock_locks_again)
+{
+    tiny::reap_children();
+    start_with_logind();
+    const auto marker = marker_file("tiny-manager-relock-");
+    manager->set_lock_command("touch " + marker.string());
+    manager->get_actions().run("lock");
+    ASSERT_TRUE(wait_without_loop(marker));
+    std::filesystem::remove(marker); // unlocked, the watch has not seen it
+
+    login.sleep(true);
+
+    EXPECT_TRUE(wait_without_loop(marker));
+    std::filesystem::remove(marker);
+}
+
+TEST_F(LogindManagerTest, loginctl_lock_session_right_after_an_unlock_locks)
+{
+    tiny::reap_children();
+    start_with_logind();
+    const auto marker = marker_file("tiny-manager-relock-session-");
+    manager->set_lock_command("touch " + marker.string());
+    manager->get_actions().run("lock");
+    ASSERT_TRUE(wait_without_loop(marker));
+    std::filesystem::remove(marker);
+    manager->lock_asked_at.reset(); // the password took its time
+
+    login.lock_session();
+
+    EXPECT_TRUE(wait_without_loop(marker));
+    std::filesystem::remove(marker);
 }
 
 TEST_F(LogindManagerTest, a_lost_system_bus_is_said)
