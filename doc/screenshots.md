@@ -39,6 +39,13 @@ Alt+Tab shows an icon and the name of every running application.
 
 ![tiny-settings](static/screenshots/settings.png)
 
+What has a page of its own shows a summary and a button; the section Plugins is
+the list of the plugins itself.
+
+![tiny-settings, the section Keyboard](static/screenshots/settings-keyboard.png)
+
+![tiny-settings, the section Plugins](static/screenshots/settings-plugins.png)
+
 ## Fonts
 
 ![tiny-fonts](static/screenshots/fonts.png)

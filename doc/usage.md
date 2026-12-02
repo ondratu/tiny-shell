@@ -28,7 +28,8 @@ its code (`cz`) is left of the clock, and a click on it opens a menu of the layo
 | F11 | fullscreen |
 | Alt + left button, or Super + left button | move a window by any point of it |
 
-The same list is in `tiny-settings`, in the section Keyboard, where the layouts
+The same list is in `tiny-settings` (Shortcuts, **Show**, in the section
+Keyboard), where the layouts
 of the keyboard and the keys that switch them are set too (see
 [The keyboard](configuration.md#the-keyboard)). The shortcuts of the shell
 follow a change of the keyboard layout (Super + L and Super + T need a Latin

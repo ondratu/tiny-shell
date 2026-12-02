@@ -19,6 +19,11 @@ reference when we are not sure how something should behave. Take from them:
   that ends something (Close) is last. Related items are together. Do not nest
   submenus deeper than one level and keep them short. A context menu is shown
   only when it has something to offer.
+- **A control looks like what it does.** A value that is changed in place is a
+  box (typed text, or a choice between `‹` and `›`). What opens a page of its
+  own is not drawn as a value: it is a summary in plain text and a button with a
+  verb after it ("Edit…", "Choose…", "Show"). A section whose only content is a
+  list shows the list itself.
 - **Do not rely on color alone** to tell a state: the focused window has a
   brighter dot and a lighter background, a window that wants attention has a
   bar.

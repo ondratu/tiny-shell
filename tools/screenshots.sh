@@ -193,7 +193,7 @@ shoot() {
 # crop NAME GEOMETRY: a part of the screen (WIDTHxHEIGHT+X+Y), like shoot
 crop() {
     import -window root -crop "$2" +repage "$WORK/shots/$1.png"
-    convert "$WORK/shots/$1.png" -colors 64 -strip "PNG8:$OUT/$1.png"
+    convert "$WORK/shots/$1.png" +dither -colors 64 -strip "PNG8:$OUT/$1.png"
     echo "$OUT/$1.png"
 }
 
@@ -226,10 +226,19 @@ sleep 2
 shoot fonts
 xdotool key ctrl+q
 sleep 1
-tiny-settings >/dev/null 2>&1 &
+# (the plugins of the repository, not the patched copies of the user)
+XDG_DATA_HOME="$WORK/settings-data" tiny-settings >/dev/null 2>&1 &
 SETTINGS=$!
 sleep 2
 shoot settings
+# Ctrl+Page Down goes through the sections: the fifth is Keyboard, the tenth
+# Plugins
+xdotool key ctrl+Next ctrl+Next ctrl+Next ctrl+Next
+sleep 1
+crop settings-keyboard 555x741+447+96
+xdotool key ctrl+Next ctrl+Next ctrl+Next ctrl+Next ctrl+Next
+sleep 1
+crop settings-plugins 555x741+447+96
 xdotool key Escape
 sleep 1
 APP_PIDS="$APP_PIDS $FONTS $SETTINGS"
