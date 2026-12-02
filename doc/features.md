@@ -142,16 +142,26 @@ comparison with other window managers is in the [comparison](comparison.md).
   `~/.local/share/tiny-shell/plugins` and in the data directories of the
   system, a plugin of the user replaces a system one), each one is switched on
   and off alone and can have settings, which `tiny-settings` shows in the
-  section Plugins. A battery (Linux, FreeBSD, OpenBSD, NetBSD; an icon that follows the
-  charge, with a bolt while it is on mains), a network (a cable or the Wi-Fi with the
-  strength of the signal; a click lists the adapters with their addresses and
-  the Wi-Fi networks in range and connects to one, with NetworkManager) and a
-  weather (the symbol and the temperature, a click opens the details and the
-  forecast) and a system monitor (the load of the processor, the memory, the
-  swap and the speed of the network, each of them can be switched off; Linux,
-  FreeBSD, OpenBSD and NetBSD) are included; see [Plugins](plugins.md). The window of a plugin can
-  have rows that are clicked, a field for a password and a scrolled list. Optional at
-  build time (`make LUA=no`).
+  section Plugins. Optional at build time (`make LUA=no`).
+- **The window of a plugin** can have rows that are clicked, a field for a
+  password, the faders of a mixer (a level, a balance and a mute button, used
+  with the mouse, the wheel and the keyboard) and a scrolled list. A plugin can
+  also react to the wheel over its button and show an on-screen display at the
+  bottom of the screen.
+- **Plugins that come with the shell** (Linux, FreeBSD, OpenBSD and NetBSD; see
+  [Plugins](plugins.md)):
+  - the battery: an icon that follows the charge, with a bolt while it is on
+    mains;
+  - the network: a cable or the Wi-Fi with the strength of the signal; a click
+    lists the adapters with their addresses and the Wi-Fi networks in range and
+    connects to one (with NetworkManager);
+  - the volume: the wheel over the speaker changes it, a click opens a mixer
+    with the balance, the microphone, the programs that play and the choice of
+    the device;
+  - the weather: the symbol and the temperature, a click opens the details and
+    the forecast;
+  - the system monitor: the load of the processor, the memory, the swap and the
+    speed of the network, each of them can be switched off.
 - **Other:** one `poll()` event loop for X events, signals and timers (finished
   children are collected by a `SIGCHLD` handler), commands of Restart,
   Shutdown, Suspend and Hibernate (by logind where it runs), a configuration file

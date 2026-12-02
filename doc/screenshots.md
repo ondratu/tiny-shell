@@ -46,6 +46,16 @@ the list of the plugins itself.
 
 ![tiny-settings, the section Plugins](static/screenshots/settings-plugins.png)
 
+## Plugins
+
+The mixer of the volume plugin and what the wheel over its icon shows at the
+bottom of the screen; the other plugins have their pictures in
+[Plugins](plugins.md).
+
+![The mixer of the volume plugin](static/screenshots/plugin-volume-dark.png)
+
+![The on-screen display of the volume](static/screenshots/osd-volume-dark.png)
+
 ## Fonts
 
 ![tiny-fonts](static/screenshots/fonts.png)
