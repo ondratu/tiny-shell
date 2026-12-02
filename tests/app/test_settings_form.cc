@@ -3206,6 +3206,8 @@ TEST(SettingsFormCommandsTest, the_field_of_power_opens_the_page)
     }
     EXPECT_EQ(keys, (Strings{"lock", "reboot", "poweroff", "suspend_item",
                              "suspend", "hibernate_item", "hibernate"}));
+    EXPECT_STRNE(SettingsForm::hint(Field::Commands), "");
+    EXPECT_STRNE(SettingsForm::note(Field::Commands), "");
     EXPECT_TRUE(form.page_typed());
 }
 
