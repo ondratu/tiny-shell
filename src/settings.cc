@@ -748,16 +748,17 @@ class SettingsApp : public tiny::XftWindow {
                 std::max(0, (r.width - text_width(ui_font, label)) / 2), label);
     }
 
-    //! The two rows of the message: what is wrong, then the hint
+    //! The row of the message: what is wrong, else the hint
     void paint_message(const std::string& wrong, const char* note)
     {
         const tiny::Rect message = form.message_rect();
-        const tiny::Rect first = {message.x, message.y, message.width,
-                                  message.height / 2};
-        const tiny::Rect second = {message.x, message.y + message.height / 2,
-                                   message.width, message.height / 2};
-        text_in(ui_font, error, first, 0, fit(ui_font, wrong, message.width));
-        text_in(ui_font, dim, second, 0, fit(ui_font, note, message.width));
+        if (!wrong.empty()) {
+            text_in(ui_font, error, message, 0,
+                    fit(ui_font, wrong, message.width));
+        } else {
+            text_in(ui_font, dim, message, 0,
+                    fit(ui_font, note, message.width));
+        }
     }
 
     //! A choice: the name of its value, an arrow at each end (a click on the
