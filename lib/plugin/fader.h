@@ -20,6 +20,8 @@ namespace tiny::plugin {
 struct PopupFader {
     std::string id; //!< what the window knows it by; the label when empty
     std::string label;
+    //! Said in a small window over the name while the pointer is on it
+    std::string tooltip;
     double level = 0; //!< from 0 to 1
     //! From -1 (only the left) over 0 to 1 (only the right); none: no slider
     std::optional<double> balance;
@@ -35,13 +37,14 @@ struct PopupFader {
     int on_level = -1;
     int on_balance = -1;
     int on_mute = -1;
+    int on_label = -1; //!< a click on the name; the name has an arrow then
 
     const std::string& key() const { return id.empty() ? label : id; }
 };
 
 //! The parts of a fader that the pointer and the keys can come to; `Row` is
 //! none of them (a row of text)
-enum class FaderPart { Row, Level, Balance, Mute };
+enum class FaderPart { Row, Level, Balance, Mute, Label };
 
 //! Where the parts of a fader are in the content of a window; a part that it
 //! does not have is empty

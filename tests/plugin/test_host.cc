@@ -822,7 +822,10 @@ TEST_F(HostTest, the_faders_of_a_window_tell_the_changes_to_the_plugin)
              "    {id = 'o', label = 'Out', level = 0.5, balance = 0,\n"
              "     on_level = function(v) tiny.log('level', v) end,\n"
              "     on_balance = function(v) tiny.log('balance', v) end,\n"
-             "     on_mute = function(m) tiny.log('mute', m) end},\n"
+             "     on_mute = function(m) tiny.log('mute', m) end,\n"
+             "     tooltip = 'Speakers',\n"
+             "     on_label = function(...) tiny.log('name', select('#', ...)) "
+             "end},\n"
              "    {label = 'odd', level = 0/0, balance = -9, muted = true},\n"
              "  }}}}\n"
              "end}\n");
@@ -841,6 +844,9 @@ TEST_F(HostTest, the_faders_of_a_window_tell_the_changes_to_the_plugin)
         }
     }
     ASSERT_NE(window, static_cast<::Window>(None));
+    type_key(window, XK_Tab);
+    type_key(window, XK_Return);
+    EXPECT_TRUE(logged("plugin mix: name 0"));
     type_key(window, XK_Tab);
     type_key(window, XK_Up);
     EXPECT_TRUE(logged("plugin mix: level 0.55"));
@@ -880,6 +886,9 @@ TEST_F(HostTest, a_wrong_fader_is_an_error_of_the_plugin)
             {"faders = {{muted = 1}}", "muted must be true or false"},
             {"faders = {{on_level = 1}}", "on_level must be a function"},
             {"faders = {{on_mute = 1}}", "on_mute must be a function"},
+            {"faders = {{on_label = 1}}", "on_label must be a function"},
+            {"faders = {{tooltip = {}}}", "tooltip must be a text"},
+            {"rows = {{marked = 1}}", "marked must be true or false"},
     };
     std::string script = "b = tiny.panel.button{text = 'x'}\n";
     for (const auto& one : wrong) {

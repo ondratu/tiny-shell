@@ -939,6 +939,7 @@ bool read_row(lua_State* L, int index, PopupRow& row, std::vector<int>& refs)
            field_flag(L, index, "entry", row.entry) &&
            field_flag(L, index, "secret", row.secret) &&
            field_flag(L, index, "dim", row.dim) &&
+           field_flag(L, index, "marked", row.marked) &&
            row_action(L, index, row, refs);
 }
 
@@ -953,6 +954,7 @@ bool read_fader(lua_State* L, int index, PopupFader& fader,
     std::optional<double> balance;
     if (!field_string(L, index, "label", fader.label) ||
         !field_string(L, index, "id", fader.id) ||
+        !field_string(L, index, "tooltip", fader.tooltip) ||
         !field_string(L, index, "icon", fader.icon) ||
         !field_string(L, index, "muted_icon", fader.muted_icon) ||
         !field_number(L, index, "level", level) ||
@@ -961,7 +963,8 @@ bool read_fader(lua_State* L, int index, PopupFader& fader,
         !field_flag(L, index, "dim", fader.dim) ||
         !field_action(L, index, "on_level", fader.on_level, refs) ||
         !field_action(L, index, "on_balance", fader.on_balance, refs) ||
-        !field_action(L, index, "on_mute", fader.on_mute, refs)) {
+        !field_action(L, index, "on_mute", fader.on_mute, refs) ||
+        !field_action(L, index, "on_label", fader.on_label, refs)) {
         return false;
     }
     // what is not a number is zero; a level over 1 is kept, it is shown full
@@ -1130,12 +1133,17 @@ int l_widget_popup_impl(lua_State* L)
                 static_cast<size_t>(number) >= raw->action_refs.size()) {
                 return;
             }
+            const int ref = raw->action_refs[static_cast<size_t>(number)];
+            if (part == FaderPart::Label) { // a click, with nothing to tell
+                call_ref(*p, ref, 0);
+                return;
+            }
             if (part == FaderPart::Mute) {
                 lua_pushboolean(p->L, value != 0 ? 1 : 0);
             } else {
                 lua_pushnumber(p->L, value);
             }
-            call_ref(*p, raw->action_refs[static_cast<size_t>(number)], 1);
+            call_ref(*p, ref, 1);
         });
         entry->popup->set_action([p, raw](int number, const std::string& text) {
             if (number < 0 ||

@@ -169,6 +169,7 @@ struct PopupRow {
     bool entry = false;  //!< a field to type in, in place of the value
     bool secret = false; //!< the field shows dots, as for a password
     bool dim = false;    //!< shown weaker, and nothing happens on it
+    bool marked = false; //!< the one in use of a list: lit, with a bar
     //! What the window knows the row by when the plugin shows it again (the
     //! selection and the text typed stay); the label when empty
     std::string id;
@@ -267,6 +268,12 @@ RowRef popup_row_at(const PopupLayout& layout, const PopupContent& content,
 RowRef popup_fader_at(const PopupLayout& layout, const PopupContent& content,
                       int x, int y);
 
+//! The text in lines not wider than `width`, broken at the spaces; a word that
+//! is wider has a line of its own
+std::vector<std::string>
+wrap_text(const std::string& text, int width,
+          const std::function<int(const std::string&)>& text_width);
+
 //! `scroll` kept between the top and the last place that is worth showing
 int clamp_scroll(int scroll, int content_height, int view_height);
 
@@ -334,6 +341,9 @@ class PluginPopup : public tiny::Popover {
     //! Where the rows of the content are (the content is moved up by `scrolled()`)
     const PopupLayout& placed() const { return layout; }
 
+    //! The fader whose tooltip is shown (its key), empty for none
+    std::string hinted() const;
+
     //! The text in the field, as it is typed
     const std::string& typed() const { return field.text(); }
 
@@ -352,6 +362,16 @@ class PluginPopup : public tiny::Popover {
   private:
     void close_font();
     void on_key(const XEvent& e);
+    void handle_key(const XEvent& e);
+    void click_name(RowRef row);
+    void set_hint(RowRef row);
+    //! The fader at the place if it has one with a tooltip, else invalid
+    const PopupFader* tipped(RowRef row) const;
+    //! The name of a fader with a tooltip at the place of the content, or an
+    //! invalid one
+    RowRef hint_at(int x, int y) const;
+    void paint_hint(XftDraw* draw, XftFont* font, uint32_t fg,
+                    uint32_t bg) const;
     void on_press(const XEvent& e);
     void on_motion(const XEvent& e);
     void on_release(const XEvent& e);
@@ -371,6 +391,8 @@ class PluginPopup : public tiny::Popover {
     RowRef find_key(const std::string& key) const;
     //! The top and the height of a target in the content
     PopupLayout::Line line_of(RowRef row) const;
+    //! The name of a fader that `name_of()` calls so, or an invalid one
+    RowRef find_name(const std::string& wanted) const;
     bool has_target(RowRef row) const;
     void set_fader(RowRef row, double value);
     void nudge_fader(RowRef row, int steps);
@@ -389,6 +411,10 @@ class PluginPopup : public tiny::Popover {
     Action action;
     FaderAction fader_action;
     RowRef dragged; //!< the slider that the pointer holds
+    RowRef hint;    //!< the name whose tooltip is shown
+    //! What the name that was clicked last is known by: it is lit again when
+    //! what was lit is not there any more (a list that it opened)
+    std::string opener;
     TextField field;
     std::string field_key; //!< the row that the text in the field was typed in
     std::unique_ptr<InputMethod> input;
