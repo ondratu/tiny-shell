@@ -124,6 +124,10 @@ class Popover : public Box {
   protected:
     void on_focus_out(const XEvent& e, void*);
 
+    //! A step of the wheel outside of the popover (it does not close it); the
+    //! popover that wants it, e.g. over the widget it belongs to, takes it
+    virtual void on_wheel_outside(const XButtonEvent&) {}
+
   private:
     bool has_focus_inside() const;
     bool is_inside(::Window focus) const;

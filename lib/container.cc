@@ -213,8 +213,10 @@ Popover::Popover(Box::Type type_arg, int w, int h): Box(type_arg, w, h)
 {
     name = "popover";
     catcher.on_press.connect([this](const XEvent& e) {
-        if (e.xbutton.button <= Button3) { // the wheel does not close it
+        if (e.xbutton.button <= Button3) {
             unmap();
+        } else { // the wheel does not close it
+            on_wheel_outside(e.xbutton);
         }
     });
 }

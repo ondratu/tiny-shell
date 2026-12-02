@@ -4,8 +4,13 @@ A plugin adds something to the panel of tiny-shell, in Lua. This page is the
 reference of what a plugin can do, and two small plugins to start from. How the
 user installs and switches plugins is in [Plugins](../plugins.md).
 
-The interface has a **level**, now 1 (`tiny.api`). A plugin says which level it
+The interface has a **level**, now 2 (`tiny.api`). A plugin says which level it
 needs (`api` in `plugin.ini`); a shell that has an older level does not run it.
+
+| Level | What it added |
+| ----- | ------------- |
+| 1 | the interface of this page |
+| 2 | the wheel over a button (`on_scroll`) |
 
 ## A plugin is a directory
 
@@ -78,7 +83,7 @@ Lua state, so globals are not shared between plugins.
 
 | | |
 | --- | --- |
-| `tiny.api` | the level of the interface, 1 |
+| `tiny.api` | the level of the interface, 2 |
 | `tiny.version` | the version of tiny-shell |
 | `tiny.platform` | `"linux"`, `"freebsd"`, `"openbsd"`, `"netbsd"`, `"dragonfly"`, `"macos"` or `"unknown"` |
 | `tiny.plugin` | a table with `id`, `name`, `version` and `dir` of this plugin |
@@ -146,6 +151,7 @@ local label = tiny.panel.label{text = "12:00", sample = "00:00 AM"}
 local button = tiny.panel.button{
     icon = "battery-good", text = "85%", sample = "100%",
     on_click = function() ... end,
+    on_scroll = function(step) ... end,
 }
 ```
 
@@ -156,11 +162,13 @@ local button = tiny.panel.button{
 | `icon` | the name of a symbolic icon that is drawn before the text in the color of the text, see Icons below. The widget keeps room for an icon when it is made with one, so changing it later does not move the others. |
 | `icon_under` | an icon that is drawn first and dimmed, see Icons below |
 | `on_click` | a function called on a click (a button only) |
+| `on_scroll` | a function called for every step of the wheel over the button, with `1` for up and `-1` for down, also while the window of the button is open (a button only) |
 | `w:set_text(text)` | changes the text |
 | `w:text()` | the text now |
 | `w:set_icon(name, under)` | changes the icons; `nil` for none. Only for a widget that was made with an `icon` (it may be `""`), because only then the widget has room for it; else it is an error |
 | `w:set_visible(bool)` | hides and shows it; a hidden widget leaves its place empty, so create a widget only when there is something to show |
 | `w:on_click(fn)` | replaces the function of the click (a button only) |
+| `w:on_scroll(fn)` | replaces the function of the wheel; `nil` removes it (a button only) |
 | `w:popup(window)` | opens a window under the widget, see Windows below |
 | `w:popup_open()` | `true` while the window of this widget is open |
 | `w:close_popup()` | closes it |

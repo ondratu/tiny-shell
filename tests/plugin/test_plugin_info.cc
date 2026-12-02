@@ -127,8 +127,10 @@ TEST(PluginInfoTest, the_defaults_of_a_plugin_that_says_little)
 TEST(PluginInfoTest, a_newer_interface_is_a_problem)
 {
     const PluginInfo info = parse_plugin_info(
-            "x", "/nonexistent", Origin::System, "[plugin]\napi = 2\n");
-    EXPECT_NE(info.problem.find("interface 2"), std::string::npos);
+            "x", "/nonexistent", Origin::System,
+            "[plugin]\napi = " + std::to_string(api_level + 1) + "\n");
+    EXPECT_NE(info.problem.find("interface " + std::to_string(api_level + 1)),
+              std::string::npos);
     EXPECT_NE(parse_plugin_info("x", "/nonexistent", Origin::System,
                                 "[plugin]\napi = one\n")
                       .problem.find("api must be"),

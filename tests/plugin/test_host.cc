@@ -15,7 +15,7 @@ TEST_F(HostTest, runs_an_enabled_plugin_and_gives_it_the_module_tiny)
     PluginHost host(services);
     host.apply(tree.find(), config);
     EXPECT_EQ(host.running(), std::vector<std::string>{"hello"});
-    EXPECT_TRUE(logged("plugin hello: 1 9.8 hello hello  dark"));
+    EXPECT_TRUE(logged("plugin hello: 2 9.8 hello hello  dark"));
     EXPECT_TRUE(logged("plugin hello: printed"));
 }
 
@@ -424,10 +424,134 @@ TEST_F(HostTest, a_button_tells_its_click_to_the_plugin)
     host.apply(tree.find(), config);
     const auto after = children_of(panel.get_window());
     ASSERT_EQ(after.size(), before.size() + 1);
+    XEvent release = make_event(ButtonRelease);
+    release.xbutton.button = Button1;
     send(after.back(), make_event(EnterNotify));
-    send(after.back(), make_event(ButtonRelease));
+    send(after.back(), release);
     EXPECT_TRUE(logged("plugin button: replaced"));
     EXPECT_FALSE(logged("clicked"));
+}
+
+TEST_F(HostTest, a_button_tells_the_wheel_over_it_to_the_plugin)
+{
+    tree.add("wheel",
+             "b = tiny.panel.button{text = 'go', on_scroll = function(step)\n"
+             "  tiny.log('scrolled', step)\n"
+             "end, on_click = function() tiny.log('clicked') end}\n");
+    const auto before = children_of(panel.get_window());
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    const auto after = children_of(panel.get_window());
+    ASSERT_EQ(after.size(), before.size() + 1);
+    // the events of the test go to the handler, so look that the server would
+    // send them
+    EXPECT_NE(attributes_of(after.back()).your_event_mask & ButtonPressMask, 0);
+    XEvent wheel = make_event(ButtonPress);
+    wheel.xbutton.button = Button4;
+    send(after.back(), wheel);
+    EXPECT_TRUE(logged("plugin wheel: scrolled 1"));
+    wheel.xbutton.button = Button5;
+    send(after.back(), wheel);
+    EXPECT_TRUE(logged("plugin wheel: scrolled -1"));
+    lines.clear();
+    wheel.xbutton.button = Button1; // a click is not a step of the wheel
+    send(after.back(), wheel);
+    wheel.xbutton.button = 6; // nor is the wheel to a side
+    send(after.back(), wheel);
+    EXPECT_TRUE(lines.empty());
+    // the release of a wheel that is turned while the left button is held
+    XEvent release = make_event(ButtonRelease);
+    release.xbutton.button = Button4;
+    send(after.back(), make_event(EnterNotify));
+    send(after.back(), release);
+    EXPECT_TRUE(lines.empty());
+    release.xbutton.button = Button1;
+    send(after.back(), release);
+    EXPECT_TRUE(logged("plugin wheel: clicked"));
+}
+
+TEST_F(HostTest, a_wrong_function_of_a_button_is_an_error_of_the_plugin)
+{
+    tree.add("a", "tiny.panel.button{text = 'x', on_click = 5}");
+    tree.add("b", "tiny.panel.button{text = 'x', on_scroll = 'step'}");
+    tree.add("c", "b = tiny.panel.button{text = 'x'}\n"
+                  "b:destroy()\n"
+                  "b:on_scroll(nil)\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_NE(host.error_of("a").find("on_click must be a function"),
+              std::string::npos);
+    EXPECT_NE(host.error_of("b").find("on_scroll must be a function"),
+              std::string::npos);
+    EXPECT_NE(host.error_of("c").find("was destroyed"), std::string::npos);
+}
+
+TEST_F(HostTest, the_wheel_over_a_button_is_told_while_its_window_is_open)
+{
+    tree.add("open", "b = tiny.panel.button{text = 'go'}\n"
+                     "b:on_scroll(function(step) tiny.log('step', step) end)\n"
+                     "b:on_click(function() b:popup{title = 'T'} end)\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    panel.map_all();
+    const ::Window button = children_of(panel.get_window()).back();
+    send(button, make_event(EnterNotify));
+    send(button, make_event(ButtonRelease));
+    // the window that catches the clicks outside covers the panel
+    ::Window catcher = None;
+    for (const ::Window w : children_of(root_window())) {
+        const XWindowAttributes a = attributes_of(w);
+        if (a.c_class == InputOnly && a.map_state != IsUnmapped) {
+            catcher = w;
+        }
+    }
+    ASSERT_NE(catcher, static_cast<::Window>(None));
+    int x = 0;
+    int y = 0;
+    ::Window ignored = None;
+    XTranslateCoordinates(tiny::get_display(), button, root_window(), 1, 1, &x,
+                          &y, &ignored);
+    XEvent wheel = make_event(ButtonPress);
+    wheel.xbutton.button = Button5;
+    wheel.xbutton.root = root_window();
+    wheel.xbutton.x_root = x;
+    wheel.xbutton.y_root = y;
+    send(catcher, wheel);
+    EXPECT_TRUE(logged("plugin open: step -1"));
+    lines.clear();
+    wheel.xbutton.y_root = y + 500; // somewhere else on the screen
+    send(catcher, wheel);
+    EXPECT_TRUE(lines.empty());
+}
+
+TEST_F(HostTest, the_function_of_the_wheel_can_be_replaced_and_dropped)
+{
+    tree.add("wheel", "b = tiny.panel.button{text = 'go'}\n"
+                      "b:on_scroll(function(step)\n"
+                      "  tiny.log('once', step)\n"
+                      "  b:on_scroll(nil)\n"
+                      "end)\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    XEvent wheel = make_event(ButtonPress);
+    wheel.xbutton.button = Button4;
+    const ::Window button = children_of(panel.get_window()).back();
+    send(button, wheel);
+    send(button, wheel);
+    EXPECT_EQ(std::count_if(lines.begin(), lines.end(),
+                            [](const std::string& line) {
+                                return line.find("once") != std::string::npos;
+                            }),
+              1);
+}
+
+TEST_F(HostTest, a_label_cannot_be_scrolled)
+{
+    tree.add("label", "tiny.panel.label{text = 'x'}:on_scroll(function() end)");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_NE(host.error_of("label").find("can't be scrolled"),
+              std::string::npos);
 }
 
 TEST_F(HostTest, a_widget_with_an_icon_is_wider_and_can_change_it)

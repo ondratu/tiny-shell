@@ -79,6 +79,7 @@ struct Entry {
     std::vector<int> action_refs;
     bool icon_room = false; //!< made with an icon
     int click_ref = LUA_NOREF;
+    int scroll_ref = LUA_NOREF;
 };
 
 struct Plugin {
@@ -630,6 +631,31 @@ Entry* check_entry(lua_State* L, int index)
     return *static_cast<Entry**>(luaL_checkudata(L, index, widget_meta));
 }
 
+//! Whether the field `name` of the table at `index` is a function or is not
+//! there; the error pushed when it is something else
+bool field_optional_function(lua_State* L, int index, const char* name)
+{
+    lua_getfield(L, index, name);
+    const bool good = lua_isnil(L, -1) || lua_isfunction(L, -1);
+    lua_pop(L, 1);
+    if (!good) {
+        lua_pushfstring(L, "%s must be a function", name);
+    }
+    return good;
+}
+
+//! The function in the field `name` of the table at `index`, kept in the
+//! registry; `LUA_NOREF` when there is none
+int field_function(lua_State* L, int index, const char* name)
+{
+    lua_getfield(L, index, name);
+    if (lua_isfunction(L, -1)) {
+        return luaL_ref(L, LUA_REGISTRYINDEX);
+    }
+    lua_pop(L, 1);
+    return LUA_NOREF;
+}
+
 int make_widget_impl(lua_State* L, bool button)
 {
     Plugin& plugin = self(L);
@@ -648,7 +674,9 @@ int make_widget_impl(lua_State* L, bool button)
     if (!field_string(L, 1, "text", text) ||
         !field_string(L, 1, "sample", sample) ||
         !field_string(L, 1, "icon", icon.name) ||
-        !field_string(L, 1, "icon_under", icon.under)) {
+        !field_string(L, 1, "icon_under", icon.under) ||
+        (button && (!field_optional_function(L, 1, "on_click") ||
+                    !field_optional_function(L, 1, "on_scroll")))) {
         return -1;
     }
     icon.icons = plugin.host->services.icons;
@@ -669,6 +697,12 @@ int make_widget_impl(lua_State* L, bool button)
                 call_ref(*p, raw->click_ref);
             }
         });
+        raw->button->on_wheel = [p, raw](int step) {
+            if (raw->scroll_ref != LUA_NOREF) {
+                lua_pushinteger(p->L, step);
+                call_ref(*p, raw->scroll_ref, 1);
+            }
+        };
     } else {
         auto widget = std::make_unique<PluginLabel>(text, sample, icon);
         raw->label = widget.get();
@@ -679,12 +713,8 @@ int make_widget_impl(lua_State* L, bool button)
     plugin.entries.push_back(std::move(entry));
 
     if (button) {
-        lua_getfield(L, 1, "on_click");
-        if (lua_isfunction(L, -1)) {
-            raw->click_ref = luaL_ref(L, LUA_REGISTRYINDEX);
-        } else {
-            lua_pop(L, 1);
-        }
+        raw->click_ref = field_function(L, 1, "on_click");
+        raw->scroll_ref = field_function(L, 1, "on_scroll");
     }
     auto** handle = static_cast<Entry**>(lua_newuserdata(L, sizeof(Entry*)));
     *handle = raw;
@@ -741,22 +771,38 @@ int l_widget_set_visible(lua_State* L)
     return 0;
 }
 
-int l_widget_on_click(lua_State* L)
+//! Replace the function of the button that `ref` points to with the second
+//! argument; nil only removes it
+int set_handler(lua_State* L, int Entry::* ref, const char* of_label)
 {
     Entry* entry = check_entry(L, 1);
+    if (entry->widget == nullptr) {
+        return luaL_error(L, "the widget was destroyed");
+    }
     if (entry->button == nullptr) {
-        return luaL_error(L, "a label can't be clicked, use tiny.panel.button");
+        return luaL_error(L, "a label can't be %s, use tiny.panel.button",
+                          of_label);
     }
     if (!lua_isnil(L, 2)) {
         luaL_checktype(L, 2, LUA_TFUNCTION);
     }
-    luaL_unref(L, LUA_REGISTRYINDEX, entry->click_ref);
-    entry->click_ref = LUA_NOREF;
+    luaL_unref(L, LUA_REGISTRYINDEX, entry->*ref);
+    entry->*ref = LUA_NOREF;
     if (!lua_isnil(L, 2)) {
         lua_pushvalue(L, 2);
-        entry->click_ref = luaL_ref(L, LUA_REGISTRYINDEX);
+        entry->*ref = luaL_ref(L, LUA_REGISTRYINDEX);
     }
     return 0;
+}
+
+int l_widget_on_click(lua_State* L)
+{
+    return set_handler(L, &Entry::click_ref, "clicked");
+}
+
+int l_widget_on_scroll(lua_State* L)
+{
+    return set_handler(L, &Entry::scroll_ref, "scrolled");
 }
 
 int l_widget_set_icon_impl(lua_State* L)
@@ -975,6 +1021,11 @@ int l_widget_popup_impl(lua_State* L)
         entry->popup->set_events();
         Plugin* const p = &self(L);
         Entry* const raw = entry;
+        entry->popup->on_anchor_wheel = [raw](int step) {
+            if (raw->button != nullptr && raw->button->on_wheel) {
+                raw->button->on_wheel(step);
+            }
+        };
         entry->popup->set_action([p, raw](int number, const std::string& text) {
             if (number < 0 ||
                 static_cast<size_t>(number) >= raw->action_refs.size()) {
@@ -1021,6 +1072,8 @@ void remove_widget(Plugin& plugin, Entry& entry)
     entry.widget->unmap();
     luaL_unref(plugin.L, LUA_REGISTRYINDEX, entry.click_ref);
     entry.click_ref = LUA_NOREF;
+    luaL_unref(plugin.L, LUA_REGISTRYINDEX, entry.scroll_ref);
+    entry.scroll_ref = LUA_NOREF;
     entry.label = nullptr;
     entry.button = nullptr;
     for (const int ref : entry.action_refs) {
@@ -1234,6 +1287,7 @@ const luaL_Reg widget_methods[] = {{"set_text", l_widget_set_text},
                                    {"text", l_widget_get_text},
                                    {"set_visible", l_widget_set_visible},
                                    {"on_click", l_widget_on_click},
+                                   {"on_scroll", l_widget_on_scroll},
                                    {"set_icon", l_widget_set_icon},
                                    {"popup", l_widget_popup},
                                    {"close_popup", l_widget_close_popup},
