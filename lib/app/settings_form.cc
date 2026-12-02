@@ -1172,6 +1172,23 @@ Rect SettingsForm::plugin_button_rect(size_t index) const
             row.y + gap, metrics_.button_width, row.height - 2 * gap};
 }
 
+int SettingsForm::plugin_origin_width(int room, int name, int origin)
+{
+    return std::max(0, std::min(origin, std::max(room / 3, room - name)));
+}
+
+std::string SettingsForm::plugins_problem() const
+{
+    if (!status_.empty()) {
+        return status_;
+    }
+    if (selected_ < plugins_.size() && !plugins_[selected_].reason.empty()) {
+        return plugins_[selected_].reason;
+    }
+    return shows_sidebar() ? problem()
+                           : "This build has no Lua: the plugins do not run.";
+}
+
 size_t SettingsForm::max_first() const
 {
     const size_t rows = visible_rows();

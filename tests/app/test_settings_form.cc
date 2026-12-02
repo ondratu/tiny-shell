@@ -3563,3 +3563,48 @@ TEST(SettingsFormPageFieldTest, the_summary_is_the_one_of_the_field)
     EXPECT_EQ(form.summary(Field::Commands), form.commands_summary());
     EXPECT_EQ(form.summary(Field::KeyboardShortcuts), "11 shortcuts");
 }
+
+TEST(SettingsFormPluginsTest, a_failed_save_is_told_over_a_broken_plugin)
+{
+    SettingsForm form = make_plugins();
+    std::vector<SettingsForm::PluginRow> rows = form.plugins();
+    rows[0].reason = "broken";
+    form.set_plugins(rows);
+    form.open_plugins();
+    EXPECT_EQ(form.plugins_problem(), "broken");
+    form.reject("Not saved");
+    EXPECT_EQ(form.plugins_problem(), "Not saved");
+}
+
+TEST(SettingsFormPluginsTest, the_problem_of_another_section_is_told)
+{
+    SettingsForm form = make_plugins();
+    form.open_plugins();
+    EXPECT_EQ(form.plugins_problem(), "");
+
+    focus_on(form, Field::Scale);
+    while (form.key(Key::Back)) {}
+    form.open_plugins();
+    EXPECT_EQ(form.plugins_problem(), form.problem(Field::Scale));
+}
+
+TEST(SettingsFormPluginsTest, a_build_without_plugins_says_so_under_the_list)
+{
+    SettingsForm form = make_plugins();
+    form.set_plugins_supported(false);
+    form.open_plugins();
+    EXPECT_EQ(form.plugins_problem(),
+              "This build has no Lua: the plugins do not run.");
+}
+
+TEST(SettingsFormPluginsTest, a_long_origin_does_not_push_the_name_out)
+{
+    // both fit
+    EXPECT_EQ(SettingsForm::plugin_origin_width(300, 100, 150), 150);
+    // the name comes first
+    EXPECT_EQ(SettingsForm::plugin_origin_width(300, 160, 200), 140);
+    // but the origin keeps a third of the room
+    EXPECT_EQ(SettingsForm::plugin_origin_width(300, 290, 200), 100);
+    EXPECT_EQ(SettingsForm::plugin_origin_width(300, 290, 50), 50);
+    EXPECT_EQ(SettingsForm::plugin_origin_width(-5, 100, 50), 0);
+}

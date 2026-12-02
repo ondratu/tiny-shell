@@ -244,9 +244,10 @@ class SettingsApp : public tiny::XftWindow {
                 std::max(form.min_height(),
                          DisplayHeight(display, screen) * 80 / 100));
         form.resize(w, h);
+        // (the least width is never more than the screen lets the window be)
         create({title, "tiny-settings", "TinySettings", w, h,
-                tiny::scaled(start_width, scale) * 9 / 10, form.min_height(), 0,
-                true});
+                std::min(w, tiny::scaled(start_width, scale) * 9 / 10),
+                form.min_height(), 0, true});
     }
 
   protected:
@@ -1007,41 +1008,34 @@ class SettingsApp : public tiny::XftWindow {
             // the buttons have a column of their own, so the origins line up
             const tiny::Rect button = form.plugin_button_rect(i);
             const int where_end = button.x - row.x - metrics.padding;
-            const int where_width = text_width(ui_font, where);
             const int name_x = metrics.margin + box + metrics.padding;
             std::string name = plugin.name;
             if (!plugin.version.empty()) {
                 name += " " + plugin.version;
             }
+            // a narrow row: a long origin must not push the name out
+            const int room = where_end - name_x - metrics.padding;
+            where = fit(ui_font, where,
+                        std::max(1, SettingsForm::plugin_origin_width(
+                                            room, text_width(ui_font, name),
+                                            text_width(ui_font, where))));
+            const int where_width = text_width(ui_font, where);
             text_in(ui_font, fixed ? dim : text_color, row, name_x,
-                    fit(ui_font, name,
-                        std::max(1, where_end - where_width - name_x -
-                                            metrics.padding)));
+                    fit(ui_font, name, std::max(1, room - where_width)));
             text_in(ui_font, plugin.remove ? error : dim, row,
                     where_end - where_width, where);
             if (!plugin.specs.empty()) {
                 paint_button(button, "Settings…", true);
             }
         }
-        std::string wrong = form.status();
         std::string note =
                 "Space switches, Right opens the settings, Delete removes "
                 "yours.";
-        if (form.selected() < plugins.size()) {
-            const auto& plugin = plugins[form.selected()];
-            if (!plugin.reason.empty()) {
-                wrong = plugin.reason;
-            } else if (!plugin.description.empty()) {
-                note = plugin.description;
-            }
+        if (form.selected() < plugins.size() &&
+            !plugins[form.selected()].description.empty()) {
+            note = plugins[form.selected()].description;
         }
-        if (wrong.empty() && section) {
-            wrong = form.problem(); // of a field of another section
-        }
-        if (wrong.empty() && !section) {
-            wrong = "This build has no Lua: the plugins do not run.";
-        }
-        paint_wrapped_message(wrong, note);
+        paint_wrapped_message(form.plugins_problem(), note);
         paint_button(form.cancel_rect(), "Cancel", true);
         paint_button(form.save_rect(), section ? "Save" : "Done",
                      !section || form.problem().empty());
