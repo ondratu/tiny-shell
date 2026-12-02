@@ -772,9 +772,12 @@ int l_widget_set_visible(lua_State* L)
     return 0;
 }
 
+//! Which of the references of an entry to a function of Lua
+using HandlerRef = int Entry::*;
+
 //! Replace the function of the button that `ref` points to with the second
 //! argument; nil only removes it
-int set_handler(lua_State* L, int Entry::* ref, const char* of_label)
+int set_handler(lua_State* L, HandlerRef ref, const char* of_label)
 {
     Entry* entry = check_entry(L, 1);
     if (entry->widget == nullptr) {
