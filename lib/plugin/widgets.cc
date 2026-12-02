@@ -452,6 +452,9 @@ std::vector<RowRef> popup_targets(const PopupContent& content)
             if (fader.dim) {
                 continue;
             }
+            if (fader.on_label >= 0) {
+                found.push_back({section, index, FaderPart::Label});
+            }
             if (fader.on_level >= 0) {
                 found.push_back({section, index, FaderPart::Level});
             }
@@ -509,6 +512,35 @@ RowRef popup_fader_at(const PopupLayout& layout, const PopupContent& content,
     return {};
 }
 
+std::vector<std::string>
+wrap_text(const std::string& text, int width,
+          const std::function<int(const std::string&)>& text_width)
+{
+    std::vector<std::string> lines;
+    std::string line;
+    size_t from = 0;
+    while (from < text.size()) {
+        const size_t space = std::min(text.find(' ', from), text.size());
+        const std::string word = text.substr(from, space - from);
+        from = space + 1;
+        if (word.empty()) {
+            continue;
+        }
+        std::string longer = line;
+        longer += line.empty() ? "" : " ";
+        longer += word;
+        if (!line.empty() && text_width(longer) > width) {
+            lines.push_back(line);
+            longer = word;
+        }
+        line = longer;
+    }
+    if (!line.empty()) {
+        lines.push_back(line);
+    }
+    return lines;
+}
+
 int clamp_scroll(int scroll, int content_height, int view_height)
 {
     return std::max(0, std::min(scroll, content_height - view_height));
@@ -561,6 +593,7 @@ PluginPopup::~PluginPopup()
         disconnect(ButtonPress);
         disconnect(ButtonRelease);
         disconnect(MotionNotify);
+        disconnect(LeaveNotify);
     }
     field.wipe();
     close_font();
@@ -589,12 +622,13 @@ void PluginPopup::set_events(long mask)
 {
     tiny::Popover::set_events(mask | ExposureMask | KeyPressMask |
                               ButtonPressMask | ButtonReleaseMask |
-                              PointerMotionMask);
+                              PointerMotionMask | LeaveWindowMask);
     connect(Expose, [this](const XEvent& e) { on_expose(e, nullptr); });
     connect(KeyPress, [this](const XEvent& e) { on_key(e); });
     connect(ButtonPress, [this](const XEvent& e) { on_press(e); });
     connect(ButtonRelease, [this](const XEvent& e) { on_release(e); });
     connect(MotionNotify, [this](const XEvent& e) { on_motion(e); });
+    connect(LeaveNotify, [this](const XEvent&) { set_hint({}); });
 }
 
 void PluginPopup::unmap()
@@ -602,6 +636,8 @@ void PluginPopup::unmap()
     field.wipe(); // a password is not kept for the next time
     field_key.clear();
     dragged = {};
+    hint = {};
+    opener.clear();
     tiny::Popover::unmap();
 }
 
@@ -654,6 +690,20 @@ RowRef PluginPopup::find_key(const std::string& key) const
     if (!key.empty()) {
         for (const RowRef& row : popup_targets(shown)) {
             if (key_of(row) == key) {
+                return row;
+            }
+        }
+    }
+    return {};
+}
+
+RowRef PluginPopup::find_name(const std::string& wanted) const
+{
+    for (size_t s = 0; !wanted.empty() && s < shown.sections.size(); ++s) {
+        for (size_t f = 0; f < shown.sections[s].faders.size(); ++f) {
+            const RowRef row{static_cast<int>(s), static_cast<int>(f),
+                             FaderPart::Label};
+            if (name_of(row) == wanted) {
                 return row;
             }
         }
@@ -723,9 +773,13 @@ void PluginPopup::open(const PopupContent& content, ::Window anchor,
     const bool again = is_maped;
     std::string lit;
     std::string held;
+    std::string tip;
     double held_value = 0;
     if (again) {
         lit = key_of(selected);
+        if (tipped(hint) != nullptr) {
+            tip = name_of(hint);
+        }
         if (const PopupFader* fader = fader_of(dragged)) {
             held = key_of(dragged);
             held_value = dragged.part == FaderPart::Balance
@@ -738,6 +792,8 @@ void PluginPopup::open(const PopupContent& content, ::Window anchor,
         scroll = 0;
     }
     shown = content;
+    // the tooltip stays with its fader, wherever it is now
+    hint = find_name(tip);
     selected = {};
     std::string entry_key;
     for (const RowRef& row : popup_targets(shown)) {
@@ -754,7 +810,10 @@ void PluginPopup::open(const PopupContent& content, ::Window anchor,
         field_key = entry_key;
     }
     if (!new_field) {
-        const RowRef before = find_key(lit);
+        RowRef before = find_key(lit);
+        if (!before.valid() && !lit.empty()) {
+            before = find_key(opener);
+        }
         if (before.valid()) {
             selected = before;
         }
@@ -932,8 +991,11 @@ void PluginPopup::paint()
             }
             const bool on = selected ==
                             RowRef{static_cast<int>(i), static_cast<int>(r)};
-            if (on) {
+            if (on || row.marked) {
                 fill_rect(draw, lit.color, 0, top, layout.width, at.height);
+            }
+            if (row.marked) {
+                fill_rect(draw, ink.color, 2, top + 2, 3, at.height - 4);
             }
             const Ink& main = row.dim ? faint : ink;
             int x = pad;
@@ -963,6 +1025,7 @@ void PluginPopup::paint()
                        std::max(1, layout.height - view_height);
         fill_rect(draw, faint.color, layout.width - 3, at, 3, bar);
     }
+    paint_hint(draw, font, fg, bg); // over everything
     XftDrawDestroy(draw);
     if (target != None) {
         XRenderFreePicture(display, target);
@@ -1025,6 +1088,99 @@ void PluginPopup::nudge_fader(RowRef row, int steps)
     }
     value = std::max(balance ? -1.0 : 0.0, std::min(value, 1.0));
     set_fader(row, value);
+}
+
+void PluginPopup::click_name(RowRef row)
+{
+    const PopupFader* const fader = fader_of(row);
+    if (fader == nullptr || fader->on_label < 0) {
+        return;
+    }
+    const int number = fader->on_label; // the faders may be replaced
+    opener = key_of(row);
+    paint();
+    if (fader_action) {
+        fader_action(number, FaderPart::Label, 0);
+    }
+}
+
+const PopupFader* PluginPopup::tipped(RowRef row) const
+{
+    const PopupFader* const fader = fader_of(row);
+    return fader != nullptr && !fader->tooltip.empty() ? fader : nullptr;
+}
+
+std::string PluginPopup::hinted() const
+{
+    const PopupFader* const fader = tipped(hint);
+    return fader != nullptr ? fader->key() : "";
+}
+
+void PluginPopup::set_hint(RowRef row)
+{
+    if (tipped(row) == nullptr) {
+        row = {};
+    }
+    if (hint != row) {
+        hint = row;
+        paint();
+    }
+}
+
+RowRef PluginPopup::hint_at(int x, int y) const
+{
+    for (size_t s = 0; s < layout.faders.size(); ++s) {
+        for (size_t f = 0; f < layout.faders[s].size(); ++f) {
+            const Rect& at = layout.faders[s][f].label;
+            if (x >= at.x && x < at.x + at.width && y >= at.y &&
+                y < at.y + at.height) {
+                return {static_cast<int>(s), static_cast<int>(f),
+                        FaderPart::Label};
+            }
+        }
+    }
+    return {};
+}
+
+void PluginPopup::paint_hint(XftDraw* draw, XftFont* font, uint32_t fg,
+                             uint32_t bg) const
+{
+    const PopupFader* const fader = tipped(hint);
+    if (fader == nullptr || dragged.valid()) {
+        return;
+    }
+    const int line = font->ascent + font->descent;
+    const int inset = std::max(4, line / 3);
+    const int room = layout.width - 4 * inset;
+    const std::vector<std::string> lines =
+            wrap_text(fader->tooltip, room, [&](const std::string& word) {
+                return extent(display, font, word);
+            });
+    int wide = 0;
+    for (const std::string& one : lines) {
+        wide = std::max(wide, extent(display, font, one));
+    }
+    wide = std::min(wide, room) + 2 * inset;
+    const int high = static_cast<int>(lines.size()) * line + 2 * inset;
+    const Rect& label = layout.faders[static_cast<size_t>(hint.section)]
+                                     [static_cast<size_t>(hint.row)]
+                                             .label;
+    const int left =
+            std::max(inset, std::min(label.x + label.width / 2 - wide / 2,
+                                     layout.width - inset - wide));
+    // over the name, so the slider stays free; under it without room
+    int top = label.y - scroll - high - 2;
+    if (top < 0) {
+        top = label.y - scroll + label.height + 2;
+    }
+    const Ink box(display, fg);
+    const Ink letters(display, bg);
+    fill_rect(draw, box.color, left, top, wide, high);
+    for (size_t i = 0; i < lines.size(); ++i) {
+        text_at(draw, letters, font, left + inset,
+                top + inset + static_cast<int>(i) * line, line,
+                tiny::fit_text(display, font, lines[i], room));
+    }
 }
 
 void PluginPopup::toggle_mute(RowRef row)
@@ -1111,6 +1267,7 @@ void PluginPopup::scroll_by(int delta)
     const int now = scroll;
     scroll = clamp_scroll(scroll + delta, layout.height, view_height);
     if (scroll != now) {
+        hint = {}; // the content moved under the pointer
         paint();
     }
 }
@@ -1164,7 +1321,7 @@ void PluginPopup::on_press(const XEvent& e)
     if (step != 0) {
         // over a slider the wheel moves it, elsewhere it scrolls
         RowRef at = popup_fader_at(layout, shown, x, y);
-        if (at.part == FaderPart::Mute) {
+        if (at.part == FaderPart::Mute || at.part == FaderPart::Label) {
             at.part = FaderPart::Level;
         }
         if (at.valid() && has_target(at)) {
@@ -1180,9 +1337,13 @@ void PluginPopup::on_press(const XEvent& e)
     const RowRef part = popup_fader_at(layout, shown, x, y);
     if (part.valid()) {
         select(part);
-        if (part.part == FaderPart::Mute) {
+        if (part.part == FaderPart::Label) {
+            hint = {};
+            click_name(part);
+        } else if (part.part == FaderPart::Mute) {
             toggle_mute(part);
         } else {
+            hint = {};
             dragged = part;
             drag_to(x, e.xbutton.y);
         }
@@ -1221,6 +1382,7 @@ void PluginPopup::on_motion(const XEvent& e)
         drag_to(last.xmotion.x, last.xmotion.y);
         return;
     }
+    set_hint(hint_at(e.xmotion.x, e.xmotion.y + scroll));
     // a hand that brushes the mouse must not take the keys from the field
     // while a password is typed: only a click or Up and Down leave it
     const PopupRow* const lit = row_of(selected);
@@ -1329,6 +1491,26 @@ bool PluginPopup::on_fader_key(KeySym keysym)
                 return true;
             }
             break;
+        case FaderPart::Label:
+            if (keysym == XK_space || keysym == XK_Return ||
+                keysym == XK_KP_Enter) {
+                click_name(at);
+                return true;
+            }
+            if (keysym == XK_Left || keysym == XK_Right) {
+                beside(keysym == XK_Left ? -1 : 1);
+                return true;
+            }
+            if (keysym == XK_Down) {
+                for (const FaderPart part :
+                     {FaderPart::Level, FaderPart::Balance, FaderPart::Mute}) {
+                    if (has_target(with(part))) {
+                        go(with(part));
+                        return true;
+                    }
+                }
+            }
+            break;
         case FaderPart::Row:
             break;
     }
@@ -1336,6 +1518,14 @@ bool PluginPopup::on_fader_key(KeySym keysym)
 }
 
 void PluginPopup::on_key(const XEvent& e)
+{
+    handle_key(e);
+    // the hint follows the keys: it is there while they are on a name
+    set_hint(is_maped && selected.part == FaderPart::Label ? selected
+                                                           : RowRef{});
+}
+
+void PluginPopup::handle_key(const XEvent& e)
 {
     KeySym keysym = NoSymbol;
     std::string typed;

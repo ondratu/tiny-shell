@@ -42,6 +42,15 @@ TEST(Muted, stays_readable_on_the_light_and_dark_popups)
     }
 }
 
+TEST(WrapText, breaks_at_the_spaces)
+{
+    EXPECT_EQ(wrap_text("one two  three", 56, chars),
+              (std::vector<std::string>{"one two", "three"}));
+    EXPECT_EQ(wrap_text("unbreakable a", 40, chars),
+              (std::vector<std::string>{"unbreakable", "a"}));
+    EXPECT_TRUE(wrap_text("", 40, chars).empty());
+}
+
 TEST(PopupLayout, the_header_has_room_for_the_values_that_will_come)
 {
     PopupContent content;
@@ -892,9 +901,87 @@ TEST_F(MixerTest, the_keys_move_the_sliders_and_go_between_them)
     EXPECT_FALSE(popup.get_maped());
 }
 
-TEST_F(MixerTest, a_window_that_is_shown_again_stays_where_it_is)
+//! The mixer with a device behind the name of the output
+PopupContent named_content()
 {
     PopupContent content = mixer_content();
+    PopupFader& output = content.sections[0].faders[0];
+    output.tooltip = "A speaker with a very long name that does not fit on "
+                     "one line of the window of the mixer at all";
+    output.on_label = 7;
+    content.sections[0].faders[1].tooltip = "The player";
+    PopupRow used("", "Speakers", "");
+    used.marked = true;
+    content.sections[1].rows.push_back(used);
+    return content;
+}
+
+TEST_F(MixerTest, the_name_under_the_pointer_has_its_tooltip)
+{
+    show(named_content());
+    const tiny::Rect name = place(0).label;
+    const int x = name.x + name.width / 2;
+    const int y = name.y + name.height / 2;
+    pointer(MotionNotify, x, y);
+    EXPECT_EQ(popup.hinted(), "out");
+    send(popup.get_window(), make_event(Expose));
+    const tiny::Rect other = place(1).label; // one that can't be clicked
+    pointer(MotionNotify, other.x + 1, other.y + 1);
+    EXPECT_EQ(popup.hinted(), "Player");
+    pointer(MotionNotify, 1, popup.placed().height - 1);
+    EXPECT_EQ(popup.hinted(), "");
+    pointer(MotionNotify, x, y);
+    send(popup.get_window(), make_event(LeaveNotify));
+    EXPECT_EQ(popup.hinted(), "");
+    pointer(MotionNotify, x, y);
+    popup.unmap();
+    EXPECT_EQ(popup.hinted(), "");
+}
+
+TEST_F(MixerTest, a_click_on_a_name_tells_the_plugin)
+{
+    show(named_content());
+    pointer(MotionNotify, place(0).label.x + place(0).label.width / 2,
+            place(0).label.y + 1);
+    on(0, FaderPart::Label);
+    ASSERT_EQ(changes.size(), 1U);
+    EXPECT_EQ(changes[0].number, 7);
+    EXPECT_EQ(changes[0].part, FaderPart::Label);
+    EXPECT_EQ(popup.hinted(), ""); // it does not cover what opens
+    on(1, FaderPart::Label);       // a name without a function
+    EXPECT_EQ(changes.size(), 1U);
+    on(0, FaderPart::Label, Button5); // the wheel over it: the level
+    ASSERT_EQ(changes.size(), 2U);
+    EXPECT_EQ(changes[1].part, FaderPart::Level);
+}
+
+TEST_F(MixerTest, the_keys_come_to_a_name_and_open_it)
+{
+    show(named_content());
+    key(XK_Tab);
+    EXPECT_EQ(popup.selected_row(), fader_part(0, FaderPart::Label));
+    EXPECT_EQ(popup.hinted(), "out");
+    key(XK_Return);
+    key(XK_space);
+    ASSERT_EQ(changes.size(), 2U);
+    EXPECT_EQ(changes[1].part, FaderPart::Label);
+    key(XK_Right); // no other name to go to
+    EXPECT_EQ(popup.selected_row(), fader_part(0, FaderPart::Label));
+    key(XK_Down);
+    EXPECT_EQ(popup.selected_row(), fader_part(0, FaderPart::Level));
+    EXPECT_EQ(popup.hinted(), "");
+    key(XK_Escape);
+    show(named_content());
+    key(XK_Tab);
+    key(XK_Up); // nothing is over it
+    EXPECT_EQ(popup.selected_row(), fader_part(0, FaderPart::Label));
+    key(XK_Escape);
+    EXPECT_EQ(popup.hinted(), "");
+}
+
+TEST_F(MixerTest, a_window_that_is_shown_again_stays_where_it_is)
+{
+    PopupContent content = named_content();
     content.title = "A title that is long enough to give the window its width";
     content.value = "5%";
     content.value_samples = {"100%", "Muted"};
@@ -929,6 +1016,42 @@ TEST_F(PopupTest, an_icon_of_a_button_that_does_not_change_is_not_drawn_again)
     button.set_icon("c", "b");
     EXPECT_NE(Image(window, at.width, at.height).at(0, 0), 0xFF00FFU);
     XFreeGC(tiny::get_display(), gc);
+}
+
+TEST_F(MixerTest, the_tooltip_goes_with_its_fader)
+{
+    PopupContent content = named_content();
+    PopupFader twin = content.sections[0].faders[1]; // of the same name
+    twin.tooltip = "The other player";
+    content.sections[0].faders[2] = twin;
+    show(content);
+    pointer(MotionNotify, place(2).label.x + 1, place(2).label.y + 1);
+    EXPECT_EQ(popup.hinted(), "Player");
+    PopupSection message; // everything moves down by a section
+    message.rows.push_back(action_row("Switching", -1));
+    content.sections.insert(content.sections.begin(), message);
+    show(content);
+    EXPECT_EQ(popup.hinted(), "Player");
+    content.sections.erase(content.sections.begin() + 1); // it is gone
+    show(content);
+    EXPECT_EQ(popup.hinted(), "");
+}
+
+TEST_F(MixerTest, the_name_is_lit_again_when_its_list_is_closed)
+{
+    const PopupContent open_list = named_content();
+    PopupContent closed = open_list;
+    closed.sections.pop_back();
+    show(closed);
+    key(XK_Tab);
+    key(XK_Return); // the plugin shows the list
+    show(open_list);
+    for (int i = 0; i < 20; ++i) {
+        key(XK_Tab); // to its end
+    }
+    EXPECT_EQ(popup.selected_row(), (RowRef{1, 0}));
+    show(closed);
+    EXPECT_EQ(popup.selected_row(), fader_part(0, FaderPart::Label));
 }
 
 TEST_F(MixerTest, draws_the_sliders_also_muted_ones_and_with_icons)

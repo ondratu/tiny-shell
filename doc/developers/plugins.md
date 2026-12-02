@@ -251,6 +251,8 @@ mutes:
 | Field | |
 | ----- | - |
 | `label`, `id` | the name over the slider; `id` tells the columns apart when the window is shown again |
+| `tooltip` | said in a small window while the pointer (or the keyboard) is on the name, for example the full name of the device |
+| `on_label` | called on a click on the name, which then has an arrow down; for example to show a list of devices in the next section |
 | `level` | from 0 to 1; a higher one is shown as full, with its number |
 | `balance` | there is a slider of the balance only with this field |
 | `muted`, `dim` | the state of the button; `dim` shows the column weaker and nothing happens on it |
@@ -267,7 +269,8 @@ before the first has ended. While a slider is held, a `popup` that the plugin
 calls does not move it.
 
 A row can have a `badge`, a small icon that is drawn before the `value` (a
-lock for a network that has a password).
+lock for a network that has a password). A row with `marked = true` is the one
+in use of a list: it is lit and has a bar at the left.
 
 **A header that keeps its width.** `value_samples` of the window is a list of
 other values that the big `value` of the header will have, for example

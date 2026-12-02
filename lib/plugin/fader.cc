@@ -73,6 +73,36 @@ void centered(const FaderPaint& with, uint32_t rgb, const Rect& at, int offset,
     XftColorFree(with.display, visual, colormap, &color);
 }
 
+//! The name; one that can be clicked has a small arrow down after it
+void paint_name(const FaderPaint& with, GC gc, const PopupFader& fader,
+                const Rect& at, int offset)
+{
+    const uint32_t color = fader.dim ? muted(with.fg, with.bg) : with.fg;
+    if (fader.on_label < 0 || fader.dim) {
+        centered(with, color, at, offset, fader.label);
+        return;
+    }
+    const int half = std::max(3, at.height / 5);
+    const int arrow = 2 * half + 4;
+    const std::string shown = tiny::fit_text(with.display, with.font,
+                                             fader.label, at.width - arrow);
+    XGlyphInfo extents;
+    XftTextExtentsUtf8(with.display, with.font,
+                       reinterpret_cast<const FcChar8*>(shown.c_str()),
+                       static_cast<int>(shown.size()), &extents);
+    const int left = at.x + (at.width - extents.xOff - arrow) / 2;
+    centered(with, color, {left, at.y, extents.xOff, at.height}, offset, shown);
+    const int x = left + extents.xOff + 4;
+    const int y = at.y + offset + (at.height - half) / 2;
+    XPoint corners[3] = {
+            {static_cast<short>(x), static_cast<short>(y)},
+            {static_cast<short>(x + 2 * half), static_cast<short>(y)},
+            {static_cast<short>(x + half), static_cast<short>(y + half)}};
+    set_color(with, gc, color);
+    XFillPolygon(with.display, with.target, gc, corners, 3, Convex,
+                 CoordModeOrigin);
+}
+
 void paint_level(const FaderPaint& with, GC gc, const PopupFader& fader,
                  const Rect& at, int offset)
 {
@@ -164,6 +194,8 @@ const Rect& FaderPlace::part(FaderPart which) const
             return balance;
         case FaderPart::Mute:
             return mute;
+        case FaderPart::Label:
+            return label;
         case FaderPart::Row:
             break;
     }
@@ -284,8 +316,7 @@ void paint_fader(const FaderPaint& with, const PopupFader& fader,
         box(with, gc, at.x, at.y + offset, at.width, at.height);
     }
     const uint32_t soft = muted(with.fg, with.bg);
-    centered(with, fader.dim ? soft : with.fg, place.label, offset,
-             fader.label);
+    paint_name(with, gc, fader, place.label, offset);
     paint_level(with, gc, fader, place.level, offset);
     centered(with, soft, place.value, offset, percent_text(fader.level));
     if (place.balance.width > 0) {
