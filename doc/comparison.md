@@ -37,7 +37,7 @@ cell is wrong, please
 | Compositor (transparency, shadows) | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ |
 | Configurable key bindings | ◔ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Themes made by the user | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Plugins or scripting | ◔ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ |
+| Plugins or scripting | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ |
 
 tiny-shell has no live thumbnails of windows, and it is a choice: they need a
 compositor or a copy of the window contents (see the [list of what was left
@@ -85,7 +85,7 @@ describe the last releases that had it.
 | Settings application | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ | ✓ |
 | Keyboard layout indicator and menu in the panel | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ | ✓ |
 | Keyboard layouts settings | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ | ✓ |
-| Mouse settings | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ | ✓ |
+| Mouse settings | ◔ | ✗ | ✗ | ✗ | ✓ | ✓ | ✓ |
 | Logout, restart and shutdown dialog | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ | ✓ |
 | Autostart of applications (XDG Autostart) | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ |
 | Saving and restoring the session (XSMP, [more](session.md#saving-the-session)) | ? | ✓ | ✗ | ✗ | ✓ | ✓ | ✗ |

@@ -10,13 +10,23 @@ libraries. It targets embedded Linux systems that run Xorg, and it is also a
 proof of concept: a way to learn Xlib properly and to squeeze out of it as much
 as it can give.
 
-> **Status:** a working prototype. It manages, decorates, moves, resizes,
-> minimizes, maximizes and closes windows, and has a panel, a dock, a run
-> dialog, an application launcher, a clock, a system tray with the status icons of
-> modern applications, a screen lock, suspend and hibernate, the power saving of
-> the display and Lua plugins of the panel (a battery, a weather, a network
-> with Wi-Fi and a monitor of the processor, memory, swap and network come with
-> it). More pictures are in the [screenshots](doc/screenshots.md).
+> **Status:** a working prototype that you can use as your window manager.
+
+## What you get
+
+- **Windows:** frames with title bars, move, resize, maximize, minimize, shade,
+  a window menu and an Alt+Tab switcher, following ICCCM and EWMH.
+- **Shell:** a panel with the main menu, the clock and the icons of programs
+  (also the status icons of modern applications), a dock with favorites, a full
+  screen launcher with search and a run dialog.
+- **Around it:** a settings program, a font viewer, wallpapers, a screen lock,
+  suspend and hibernate, the power saving of the display, several monitors and a
+  dark and a light theme.
+- **Plugins** in Lua for the panel; a battery, a network with Wi-Fi, the weather
+  and a system monitor come with it.
+
+The complete list is in [Features](doc/features.md), more pictures are in the
+[screenshots](doc/screenshots.md).
 
 ![The desktop of tiny-shell](doc/static/screenshots/desktop-day.png)
 
