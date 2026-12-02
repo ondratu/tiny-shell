@@ -1314,11 +1314,18 @@ std::string SettingsForm::page_problem() const
     }
     const PluginRow& row = page();
     for (size_t i = 0; i < row.specs.size() && i < row.values.size(); ++i) {
-        if (!plugin::valid_setting_value(row.specs[i], row.values[i])) {
+        if (!page_value_valid(i)) {
             return "The setting " + row.specs[i].label + " is not valid.";
         }
     }
     return "";
+}
+
+bool SettingsForm::page_value_valid(size_t row) const
+{
+    // a command with a tab is one the shell runs: it must not block the page
+    return view_ == View::Commands ||
+           plugin::valid_setting_value(page().specs[row], page().values[row]);
 }
 
 std::string SettingsForm::placeholder(size_t row) const
@@ -1333,10 +1340,13 @@ std::string SettingsForm::placeholder(size_t row) const
 
 std::string SettingsForm::commands_summary() const
 {
-    const auto set = std::count_if(
-            commands_.values.begin(), commands_.values.end(),
-            [](const std::string& value) { return !trim(value).empty(); });
+    const size_t set = commands_set(commands_);
     return set == 0 ? "Automatic" : std::to_string(set) + " set";
+}
+
+void SettingsForm::set_system_commands(const Values& system)
+{
+    app::set_system_commands(commands_, system);
 }
 
 void SettingsForm::open_commands()
@@ -1558,6 +1568,9 @@ bool SettingsForm::page_edited(bool changed)
 {
     if (changed) {
         page_ref().values[selected_] = page_edit_.text();
+        if (view_ == View::Commands) {
+            command_edited(commands_, selected_);
+        }
         status_.clear();
     }
     return changed;
@@ -1588,8 +1601,9 @@ bool SettingsForm::plugins_key(Key pressed)
     }
 }
 
-//! The keys of the settings of a plugin: the rows that are chosen go through
-//! their values, the ones that are typed have a cursor
+//! The keys of a page of settings (of a plugin, or the commands): the rows
+//! that are chosen go through their values, the ones that are typed have a
+//! cursor
 bool SettingsForm::page_key(Key pressed)
 {
     const bool typed = page_typed();

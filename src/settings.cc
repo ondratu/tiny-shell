@@ -215,6 +215,7 @@ class SettingsApp : public tiny::XftWindow {
     {
         load_programs();
         load_keyboard();
+        load_system_commands();
         load_plugins(config);
         // the font of the shell, when it can be opened, else any sans
         ui_font = text_font(ui_family);
@@ -366,6 +367,18 @@ class SettingsApp : public tiny::XftWindow {
                      skipped ? item.reason : ""});
         }
         form.set_programs(std::move(programs));
+    }
+
+    //! The commands of the files of the system: the page of the commands shows
+    //! them where the file of the user has nothing
+    void load_system_commands()
+    {
+        std::vector<std::string> files = tiny::wm::config_files(
+                getenv("XDG_CONFIG_HOME"), getenv("XDG_CONFIG_DIRS"),
+                getenv("HOME"));
+        files.erase(std::remove(files.begin(), files.end(), file), files.end());
+        form.set_system_commands(
+                tiny::app::with_commands({}, tiny::wm::load_config(files)));
     }
 
     //! The plugins that are installed: the list of the form, and what it
@@ -1061,8 +1074,7 @@ class SettingsApp : public tiny::XftWindow {
                              current);
                 continue;
             }
-            const bool wrong =
-                    !tiny::plugin::valid_setting_value(spec, page.values[i]);
+            const bool wrong = !form.page_value_valid(i);
             if (current) {
                 paint_field(box, form.page_edit(), true, wrong);
             } else {

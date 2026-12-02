@@ -66,9 +66,11 @@ and Tab brings the focused field into view; Cancel and Save stay in place.
   (`[commands] lock`, `reboot`, `poweroff`, `suspend` and `hibernate`, see
   [Restart, shutdown and sleep](configuration.md#restart-shutdown-and-sleep)):
   an empty one is automatic (logind or the command of the system, `tiny-lock`
-  for the lock) and takes the key out of your file, so a command of the global
-  file applies again; Suspend item and Hibernate item set to Hidden take the
-  item off the menu. Done keeps the page, Cancel brings it back, and Save tells
+  for the lock) and takes the key out of your file; Suspend item and Hibernate
+  item set to Hidden take the item off the menu, and a command that you type
+  brings it back. What a global file (`/etc/xdg`) has can't be taken away from
+  yours: the empty rows and the items show it, marked as the system file, and
+  you can only write another command over it. Done keeps the page, Cancel brings it back, and Save tells
   the shell, which uses the commands at once. Other things about power (what
   happens on a low charge) will come here.
 - **Applications:** the terminal, and App theme, Yes or No (`[theme]
