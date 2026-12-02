@@ -1023,23 +1023,15 @@ void Manager::do_power(PowerAction action, const std::string& title)
     });
 }
 
-void Manager::set_system_bus(std::unique_ptr<tiny::dbus::Bus> bus,
-                             const std::string& session_id)
+void Manager::set_power_control(std::unique_ptr<PowerControl> control)
 {
-    logind.reset();
-    system_bus = std::move(bus);
-    if (!system_bus) {
-        update_sleep_items();
-        return;
+    logind = std::move(control);
+    if (logind) {
+        logind->on_changed = [this] { update_sleep_items(); };
+        logind->on_sleep = [this](bool going) { on_prepare_for_sleep(going); };
+        logind->on_lock = [this] { on_lock_request(); };
+        logind->delay_sleep(lock_before_sleep);
     }
-    system_bus->on_closed = [] {
-        tiny::error("The system bus is gone, there is no logind");
-    };
-    logind = std::make_unique<Logind>(*system_bus, session_id, getpid());
-    logind->on_changed = [this] { update_sleep_items(); };
-    logind->on_sleep = [this](bool going) { on_prepare_for_sleep(going); };
-    logind->on_lock = [this] { on_lock_request(); };
-    logind->delay_sleep(lock_before_sleep);
     update_sleep_items();
 }
 

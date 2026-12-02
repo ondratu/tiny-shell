@@ -19,7 +19,7 @@ namespace {
 
 class LogindTest : public ::testing::Test {
   protected:
-    LogindTest(): bus(daemon.connect(timers)) {}
+    LogindTest() = default;
 
     //! logind runs on the bus
     FakeLogind& service()
@@ -30,7 +30,8 @@ class LogindTest : public ::testing::Test {
 
     Logind& start(const std::string& session_id = "1")
     {
-        logind = std::make_unique<Logind>(*bus, session_id, 123);
+        logind = std::make_unique<Logind>(daemon.connect(timers), session_id,
+                                          123);
         logind->on_changed = [this] { ++changes; };
         logind->on_sleep = [this](bool going) { sleeps.push_back(going); };
         logind->on_lock = [this] { ++locks; };
@@ -41,7 +42,6 @@ class LogindTest : public ::testing::Test {
     tiny::Timers timers;
     FakeDaemon daemon;
     std::unique_ptr<FakeLogind> fake;
-    std::unique_ptr<tiny::dbus::Bus> bus;
     std::unique_ptr<Logind> logind;
     std::vector<bool> sleeps;
     int changes = 0;
@@ -221,7 +221,7 @@ TEST_F(LogindTest, a_session_that_is_no_path_is_ignored)
 TEST_F(LogindTest, tells_whether_the_screen_is_locked)
 {
     service();
-    logind = std::make_unique<Logind>(*bus, "1", 123);
+    logind = std::make_unique<Logind>(daemon.connect(timers), "1", 123);
     logind->set_locked_hint(true); // before the session is known
     daemon.pump();
     logind->set_locked_hint(true); // no change

@@ -36,8 +36,7 @@
 #include "wm/session_dialog.h"
 #include "wm/session_end.h"
 #include "wm/sleep_request.h"
-#include "dbus/bus.h"
-#include "wm/logind.h"
+#include "wm/power_control.h"
 #include "wm/unresponsive_dialog.h"
 #include "wm/symbolic_icons.h"
 #include "wm/dock.h"
@@ -79,7 +78,7 @@ class Manager : public tiny::Object {
     void set_sleep_commands(std::string suspend, std::string hibernate);
 
     //! The power actions whose command the settings name; the others are done
-    //! by logind when it offers them
+    //! by the power control when it offers them
     void set_named_power_commands(std::set<PowerAction> named);
 
     //! Lock the screen before a sleep that the main menu did not start
@@ -87,15 +86,11 @@ class Manager : public tiny::Object {
     void set_lock_before_sleep(bool lock);
 
     /**
-     * @short The system bus, for logind: the lock before a sleep, the lock
-     * that `loginctl lock-session` asks for, and the items of the main menu
-     * that stop or pause the computer.
-     *
-     * The bus uses `get_timers()` and `get_fd_watch()`. `session_id` is
-     * `XDG_SESSION_ID`, "" when unknown.
+     * @short logind: the lock before a sleep, the lock that `loginctl
+     * lock-session` asks for, and the items of the main menu that stop or
+     * pause the computer. Null for none.
      */
-    void set_system_bus(std::unique_ptr<tiny::dbus::Bus> bus,
-                        const std::string& session_id);
+    void set_power_control(std::unique_ptr<PowerControl> control);
 
     //! Ask before the logout, the restart and the shutdown (`[session]
     //! confirm`); the applications are asked to close either way
@@ -907,8 +902,7 @@ class Manager : public tiny::Object {
     //! A request of logind to lock that comes sooner after a lock is not
     //! followed: a `[commands] lock` that asks logind would go round for ever
     static constexpr std::chrono::seconds lock_request_pause{3};
-    std::unique_ptr<tiny::dbus::Bus> system_bus;
-    std::unique_ptr<Logind> logind; //!< after the bus: it goes first
+    std::unique_ptr<PowerControl> logind; //!< null: none
 };
 
 } // namespace tiny::wm

@@ -12,12 +12,15 @@
 
 #include <unistd.h>
 
-#include "dbus/connect.h"
 #include "object.h"
 #include "plugin/host.h"
 #include "spawn.h"
 #include "theme.h"
 #include "wm/shell_theme.h"
+#ifdef TINY_HAVE_DBUS
+#include "dbus/connect.h"
+#include "wm/logind.h"
+#endif
 #include "wm/config.h"
 #include "wm/cursor_theme.h"
 #include "wm/keyboard.h"
@@ -303,26 +306,27 @@ void apply_config(tiny::wm::Manager& manager, tiny::plugin::PluginHost& plugins,
     }
 }
 
-//! Give the manager the buses it can reach; the shell works without them. A
-//! shell built without D-Bus says nothing.
+#ifdef TINY_HAVE_DBUS
+//! Give the manager what the bus it can reach offers: logind. The shell works
+//! without it. All of D-Bus is behind this function, so a build without it
+//! links none of it.
 void connect_buses(tiny::wm::Manager& manager, const char* program)
 {
-    if (!tiny::dbus::available()) {
-        return;
-    }
     std::string error;
     auto system = tiny::dbus::connect(tiny::dbus::BusType::System,
                                       manager.get_timers(),
                                       manager.get_fd_watch(), &error);
     if (system) {
         const char* session = getenv("XDG_SESSION_ID");
-        manager.set_system_bus(std::move(system),
-                               session == nullptr ? "" : session);
+        manager.set_power_control(std::make_unique<tiny::wm::Logind>(
+                std::move(system), session == nullptr ? "" : session,
+                getpid()));
     } else {
         fprintf(stderr, "%s: no system bus, there is no logind: %s\n", program,
                 error.c_str());
     }
 }
+#endif
 
 //! Start the programs of the autostart directories, once in a session (a shell
 //! that starts again, `--replace` for one, does not start them again)
@@ -531,7 +535,9 @@ int main(int argc, char** argv)
         };
         services.version = tiny::wm::version_number();
         tiny::plugin::PluginHost plugins(std::move(services));
+#ifdef TINY_HAVE_DBUS
         connect_buses(manager, argv[0]);
+#endif
         apply_config(manager, plugins, config, nullptr, argv[0]);
         manager.set_reload([&manager, &plugins, &config, program = argv[0]] {
             reload_config(manager, plugins, config, program);
