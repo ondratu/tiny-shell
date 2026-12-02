@@ -747,7 +747,7 @@ class SettingsApp : public tiny::XftWindow {
                 paint_plugins();
                 break;
             case SettingsForm::View::PluginSettings:
-                paint_plugin_settings();
+                paint_page();
                 break;
             case SettingsForm::View::Layouts:
                 paint_layouts();
@@ -1003,8 +1003,8 @@ class SettingsApp : public tiny::XftWindow {
     }
 
     //! The name of the value of a setting of a plugin, as it is shown
-    static std::string plugin_value_label(const tiny::plugin::SettingSpec& spec,
-                                          const std::string& value)
+    static std::string page_value_label(const tiny::plugin::SettingSpec& spec,
+                                        const std::string& value)
     {
         if (spec.type == tiny::plugin::SettingType::Toggle) {
             return value == "yes" ? "Yes" : "No";
@@ -1019,9 +1019,9 @@ class SettingsApp : public tiny::XftWindow {
 
     //! The settings of a plugin: the name on the left, the value on the right
     //! (a choice goes through its values, a text is typed)
-    void paint_plugin_settings()
+    void paint_page()
     {
-        const auto& plugin = form.plugin_row();
+        const auto& plugin = form.page();
         text_in(ui_font, text_color, form.search_rect(), 0,
                 plugin.name + " settings");
         const int value_x = std::max(width / 2, metrics.margin + 150);
@@ -1045,21 +1045,21 @@ class SettingsApp : public tiny::XftWindow {
             const bool typed = spec.type == tiny::plugin::SettingType::Text ||
                                spec.type == tiny::plugin::SettingType::Number;
             if (!typed) {
-                paint_choice(box, plugin_value_label(spec, plugin.values[i]),
+                paint_choice(box, page_value_label(spec, plugin.values[i]),
                              current);
                 continue;
             }
             const bool wrong =
                     !tiny::plugin::valid_setting_value(spec, plugin.values[i]);
             if (current) {
-                paint_field(box, form.plugin_edit(), true, wrong);
+                paint_field(box, form.page_edit(), true, wrong);
             } else {
                 paint_field(box, tiny::TextField(plugin.values[i]), false,
                             wrong);
             }
         }
         const std::string wrong =
-                form.status().empty() ? form.plugin_problem() : form.status();
+                form.status().empty() ? form.page_problem() : form.status();
         const char* note = "Space, a click or the arrows change a value.";
         if (form.selected() < plugin.specs.size() &&
             !plugin.specs[form.selected()].note.empty()) {

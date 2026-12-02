@@ -1255,41 +1255,40 @@ void SettingsForm::open_plugin_settings()
     }
     plugin_row_ = selected_;
     plugin_first_ = first_;
-    plugin_values_before_ = plugins_[plugin_row_].values;
+    page_values_before_ = page().values;
     view_ = View::PluginSettings;
     selected_ = 0;
     first_ = 0;
     status_.clear();
-    load_plugin_edit();
+    load_page_edit();
 }
 
 //! The typed value of the selected setting goes to the field of the cursor
-void SettingsForm::load_plugin_edit()
+void SettingsForm::load_page_edit()
 {
-    if (view_ == View::PluginSettings && plugin_typed()) {
-        plugin_edit_.set_text(plugins_[plugin_row_].values[selected_]);
-        plugin_edit_.end();
+    if (view_ == View::PluginSettings && page_typed()) {
+        page_edit_.set_text(page().values[selected_]);
+        page_edit_.end();
     }
 }
 
-bool SettingsForm::plugin_typed() const
+bool SettingsForm::page_typed() const
 {
     if (view_ != View::PluginSettings || plugin_row_ >= plugins_.size() ||
-        selected_ >= plugins_[plugin_row_].specs.size()) {
+        selected_ >= page().specs.size()) {
         return false;
     }
-    const plugin::SettingType type =
-            plugins_[plugin_row_].specs[selected_].type;
+    const plugin::SettingType type = page().specs[selected_].type;
     return type == plugin::SettingType::Text ||
            type == plugin::SettingType::Number;
 }
 
-std::string SettingsForm::plugin_problem() const
+std::string SettingsForm::page_problem() const
 {
     if (plugin_row_ >= plugins_.size()) {
         return "";
     }
-    const PluginRow& row = plugins_[plugin_row_];
+    const PluginRow& row = page();
     for (size_t i = 0; i < row.specs.size() && i < row.values.size(); ++i) {
         if (!plugin::valid_setting_value(row.specs[i], row.values[i])) {
             return "The setting " + row.specs[i].label + " is not valid.";
@@ -1342,12 +1341,12 @@ void SettingsForm::close_list(bool keep)
             break;
         case View::PluginSettings:
             // back to the list of the plugins, where the plugin is selected
-            if (keep && !plugin_problem().empty()) {
-                status_ = "Not kept: " + plugin_problem();
+            if (keep && !page_problem().empty()) {
+                status_ = "Not kept: " + page_problem();
                 return;
             }
             if (!keep) {
-                plugins_[plugin_row_].values = plugin_values_before_;
+                page_ref().values = page_values_before_;
             }
             view_ = View::Plugins;
             selected_ = plugin_row_;
@@ -1410,7 +1409,7 @@ size_t SettingsForm::list_size() const
         case View::Plugins:
             return plugins_.size();
         case View::PluginSettings:
-            return plugins_[plugin_row_].specs.size();
+            return page().specs.size();
         case View::Layouts:
             return layouts_.size();
         case View::Shortcuts:
@@ -1459,9 +1458,9 @@ bool SettingsForm::remove_plugin()
 
 //! The next value (or the previous one) of the selected setting that is
 //! chosen; false for a setting that is typed
-bool SettingsForm::plugin_step(int direction)
+bool SettingsForm::page_step(int direction)
 {
-    PluginRow& row = plugins_[plugin_row_];
+    PluginRow& row = page_ref();
     if (selected_ >= row.specs.size()) {
         return false;
     }
@@ -1487,10 +1486,10 @@ bool SettingsForm::plugin_step(int direction)
 }
 
 //! The text of the setting that is typed changed: it is the value
-bool SettingsForm::plugin_edited(bool changed)
+bool SettingsForm::page_edited(bool changed)
 {
     if (changed) {
-        plugins_[plugin_row_].values[selected_] = plugin_edit_.text();
+        page_ref().values[selected_] = page_edit_.text();
         status_.clear();
     }
     return changed;
@@ -1523,9 +1522,9 @@ bool SettingsForm::plugins_key(Key pressed)
 
 //! The keys of the settings of a plugin: the rows that are chosen go through
 //! their values, the ones that are typed have a cursor
-bool SettingsForm::plugin_settings_key(Key pressed)
+bool SettingsForm::page_key(Key pressed)
 {
-    const bool typed = plugin_typed();
+    const bool typed = page_typed();
     switch (pressed) {
         case Key::Return:
             close_list(true);
@@ -1539,7 +1538,7 @@ bool SettingsForm::plugin_settings_key(Key pressed)
             const bool changed =
                     select(pressed == Key::Tab ? (selected_ + 1) % n
                                                : (selected_ + n - 1) % n);
-            load_plugin_edit();
+            load_page_edit();
             return changed || n > 1;
         }
         case Key::Up:
@@ -1547,33 +1546,32 @@ bool SettingsForm::plugin_settings_key(Key pressed)
         case Key::PageUp:
         case Key::PageDown: {
             const bool changed = list_key(pressed);
-            load_plugin_edit();
+            load_page_edit();
             return changed;
         }
         case Key::Home:
         case Key::End:
             if (typed) {
-                return pressed == Key::Home ? plugin_edit_.home()
-                                            : plugin_edit_.end();
+                return pressed == Key::Home ? page_edit_.home()
+                                            : page_edit_.end();
             }
             {
                 const bool changed = list_key(pressed);
-                load_plugin_edit();
+                load_page_edit();
                 return changed;
             }
         case Key::Left:
         case Key::Right:
             if (typed) {
-                return pressed == Key::Left ? plugin_edit_.left()
-                                            : plugin_edit_.right();
+                return pressed == Key::Left ? page_edit_.left()
+                                            : page_edit_.right();
             }
-            return plugin_step(pressed == Key::Left ? -1 : 1);
+            return page_step(pressed == Key::Left ? -1 : 1);
         case Key::Back:
         case Key::Delete:
             if (typed) {
-                return plugin_edited(pressed == Key::Back
-                                             ? plugin_edit_.backspace()
-                                             : plugin_edit_.erase());
+                return page_edited(pressed == Key::Back ? page_edit_.backspace()
+                                                        : page_edit_.erase());
             }
             return false;
         case Key::NextSection:
@@ -1620,7 +1618,7 @@ bool SettingsForm::switch_row()
         case View::Plugins:
             return switch_plugin();
         case View::PluginSettings:
-            return plugin_step(1);
+            return page_step(1);
         case View::Layouts:
             return switch_layout();
         default:
@@ -1938,9 +1936,9 @@ bool SettingsForm::act(size_t target, int x)
     // a row of the list
     if (view_ == View::PluginSettings) {
         select(target - FirstRow);
-        load_plugin_edit();
-        if (!plugin_typed()) {
-            plugin_step(1);
+        load_page_edit();
+        if (!page_typed()) {
+            page_step(1);
         }
         return true;
     }
@@ -2059,7 +2057,7 @@ bool SettingsForm::key_in_view(Key pressed)
         case View::Plugins:
             return plugins_key(pressed);
         case View::PluginSettings:
-            return plugin_settings_key(pressed);
+            return page_key(pressed);
         case View::Programs:
         case View::Layouts:
         case View::Shortcuts:
@@ -2261,10 +2259,10 @@ bool SettingsForm::type(const std::string& typed)
         return text == " " && switch_plugin();
     }
     if (view_ == View::PluginSettings) {
-        if (!plugin_typed()) {
-            return text == " " && plugin_step(1);
+        if (!page_typed()) {
+            return text == " " && page_step(1);
         }
-        return plugin_edited(plugin_edit_.insert(text));
+        return page_edited(page_edit_.insert(text));
     }
     if (view_ == View::Layouts) {
         if (text == " ") { // the names are found by their first words

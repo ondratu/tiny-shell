@@ -320,17 +320,17 @@ class SettingsForm {
     /// How many run, for the field that opens the list: "2 on, 1 off".
     std::string plugins_summary() const;
 
-    /// The plugin whose settings show, and what is wrong with them (empty when
-    /// all the values can be saved).
-    const PluginRow& plugin_row() const { return plugins_[plugin_row_]; }
-    std::string plugin_problem() const;
+    /// The page of settings that shows (the settings of a plugin), and what is
+    /// wrong with them (empty when all the values can be saved).
+    const PluginRow& page() const { return plugins_[plugin_row_]; }
+    std::string page_problem() const;
 
     /// The text that is typed for the setting that is selected (a text or a
     /// number); the cursor is in it.
-    const TextField& plugin_edit() const { return plugin_edit_; }
+    const TextField& page_edit() const { return page_edit_; }
 
     /// Whether the setting that is selected is typed, not chosen.
-    bool plugin_typed() const;
+    bool page_typed() const;
 
     /// The layouts that the list shows and the ones that are chosen (in the
     /// order of switching); a chosen one that the system does not list is added
@@ -645,6 +645,7 @@ class SettingsForm {
     std::vector<std::pair<std::string, std::string>>
     options_of(Field field) const;
     TextField& field_ref(Field field);
+    PluginRow& page_ref() { return plugins_[plugin_row_]; }
     size_t target_at(int x, int y) const;
     bool act(size_t target, int x);
     bool request_save();
@@ -658,11 +659,11 @@ class SettingsForm {
     bool switch_plugin();
     bool remove_plugin();
     bool plugins_key(Key pressed);
-    bool plugin_settings_key(Key pressed);
-    bool plugin_step(int direction);
-    bool plugin_edited(bool changed);
+    bool page_key(Key pressed);
+    bool page_step(int direction);
+    bool page_edited(bool changed);
     void open_plugin_settings();
-    void load_plugin_edit();
+    void load_page_edit();
     bool switch_layout();
     bool switch_row();  //!< the row that is selected in the list that shows
     bool find_layout(); //!< select the first name that begins with `find_`
@@ -707,9 +708,9 @@ class SettingsForm {
     std::vector<Program> programs_;
     std::vector<Program> programs_before_; //!< when the list was opened
     std::vector<PluginRow> plugins_;
-    std::vector<PluginRow> plugins_before_; //!< when the list was opened
-    std::vector<std::string> plugin_values_before_; //!< of the settings shown
-    TextField plugin_edit_;
+    std::vector<PluginRow> plugins_before_;       //!< when the list was opened
+    std::vector<std::string> page_values_before_; //!< of the settings shown
+    TextField page_edit_;
     size_t plugin_row_ = 0;   //!< the plugin whose settings show
     size_t plugin_first_ = 0; //!< where the list of plugins was
     std::vector<Layout> layouts_;

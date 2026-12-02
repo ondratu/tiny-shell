@@ -2874,7 +2874,7 @@ TEST(SettingsFormPluginsTest,
     form.open_plugins();
     EXPECT_TRUE(form.key(Key::Right));
     EXPECT_EQ(form.view(), View::PluginSettings);
-    EXPECT_EQ(form.plugin_row().id, "a");
+    EXPECT_EQ(form.page().id, "a");
     EXPECT_EQ(form.selected(), 0u);
 }
 
@@ -2898,7 +2898,7 @@ TEST(SettingsFormPluginsTest, a_choice_goes_through_its_values)
     SettingsForm form = make_plugins();
     form.open_plugins();
     form.key(Key::Right);
-    EXPECT_FALSE(form.plugin_typed());
+    EXPECT_FALSE(form.page_typed());
     EXPECT_TRUE(form.key(Key::Right));
     EXPECT_EQ(form.plugins()[0].values[0], "imperial");
     EXPECT_TRUE(form.key(Key::Right)); // round
@@ -2930,9 +2930,9 @@ TEST(SettingsFormPluginsTest, a_text_is_typed_with_a_cursor)
     form.open_plugins();
     form.key(Key::Right);
     form.key(Key::Down);
-    EXPECT_TRUE(form.plugin_typed());
-    EXPECT_EQ(form.plugin_edit().text(), "Brno");
-    EXPECT_EQ(form.plugin_edit().cursor(), 4u);
+    EXPECT_TRUE(form.page_typed());
+    EXPECT_EQ(form.page_edit().text(), "Brno");
+    EXPECT_EQ(form.page_edit().cursor(), 4u);
     EXPECT_TRUE(form.type("!"));
     EXPECT_EQ(form.plugins()[0].values[1], "Brno!");
     EXPECT_TRUE(form.key(Key::Back));
@@ -2947,7 +2947,7 @@ TEST(SettingsFormPluginsTest, a_text_is_typed_with_a_cursor)
     // the text stays when the selection leaves it, and comes back
     form.key(Key::Down);
     form.key(Key::Up);
-    EXPECT_EQ(form.plugin_edit().text(), "Ol Brn");
+    EXPECT_EQ(form.page_edit().text(), "Ol Brn");
 }
 
 TEST(SettingsFormPluginsTest,
@@ -2958,15 +2958,15 @@ TEST(SettingsFormPluginsTest,
     form.key(Key::Right);
     form.key(Key::Down);
     form.key(Key::Down);
-    EXPECT_TRUE(form.plugin_typed());
+    EXPECT_TRUE(form.page_typed());
     form.type("0"); // 30
-    EXPECT_NE(form.plugin_problem().find("days"), std::string::npos);
+    EXPECT_NE(form.page_problem().find("days"), std::string::npos);
     form.key(Key::Return);
     EXPECT_EQ(form.view(), View::PluginSettings) << "it can't be kept";
     EXPECT_NE(form.status().find("Not kept"), std::string::npos);
     form.key(Key::Back);
-    EXPECT_EQ(form.plugin_edit().text(), "3");
-    EXPECT_EQ(form.plugin_problem(), "");
+    EXPECT_EQ(form.page_edit().text(), "3");
+    EXPECT_EQ(form.page_problem(), "");
     EXPECT_EQ(form.status(), "");
     EXPECT_TRUE(form.key(Key::Return));
     EXPECT_EQ(form.view(), View::Plugins);
