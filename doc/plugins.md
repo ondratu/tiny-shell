@@ -172,8 +172,10 @@ down.
   wheel and the level keep the balance.
 - **Microphone**: its level and mute.
 - **Applications**: one column for every program that plays.
-- **Output device** and **Input device**: the one in use has a ✓; a click on
-  another one switches to it.
+- **Choosing a device**: the name of the device is shown when the pointer is on
+  **Output** or **Microphone**. With more devices the name has an arrow; a click
+  on it opens the list, the one in use is marked, and a click on another one
+  switches to it (where the system lets the device be changed, see below).
 
 The sliders are dragged or turned by the wheel, and everything can be done with
 the keyboard (Tab, the arrows, `m` to mute). Outputs with nothing plugged into

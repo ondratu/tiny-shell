@@ -370,7 +370,7 @@ enabled = no
 [plugin.battery]
 enabled = no
 '
-plugin_shots volume 400x760+1040+0 1425
+plugin_shots volume 400x590+1040+0 1425
 
 # the on-screen display that the wheel over the volume shows
 for style in light dark; do

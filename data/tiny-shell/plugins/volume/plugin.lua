@@ -1,8 +1,8 @@
 -- The volume in the panel: the icon of the output in use, the wheel over it
 -- changes the volume (and shows it on the screen), and a click opens a mixer:
--- the output with its balance, the microphone, the programs that play, and the
--- choice of the devices. Without sound the icon is there, dimmed, and the
--- window says why.
+-- the output with its balance, the microphone and the programs that play; a
+-- click on the name of the output or of the microphone chooses the device.
+-- Without sound the icon is there, dimmed, and the window says why.
 --
 -- The mixer is made from a state that a backend gives (model.lua says what is
 -- in it); the backends are
@@ -284,10 +284,17 @@ function ui.on.mute(dev, muted)
     refresh_window()
 end
 
+-- A click on a name opens the list of its devices, a next one closes it
+function ui.on.choose(kind)
+    ui.chooser = ui.chooser ~= kind and kind or nil
+    show_window()
+end
+
 function ui.on.select(dev)
     if not backend or not backend.set_default then
         return
     end
+    ui.chooser = nil
     ui.message = "Switching…"
     changes = changes + 1
     wheel_device = nil
@@ -312,7 +319,7 @@ local function keep_looking()
 end
 
 local function open_window()
-    ui.message = nil
+    ui.message, ui.chooser = nil, nil
     show_window()
     keep_looking()
     -- a look that runs now may be the short one, so one more is asked after it

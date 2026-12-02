@@ -34,7 +34,8 @@ end
 -- of the others move all the channels together
 local function fader(dev, id, label, ui, balance)
     local out = {
-        id = id, label = label, level = model.level(dev), muted = dev.muted,
+        id = id, label = label, tooltip = dev.label,
+        level = model.level(dev), muted = dev.muted,
         on_level = function(level) ui.on.level(dev, level) end,
         on_mute = dev.can_mute ~= false and function(muted) ui.on.mute(dev, muted) end or nil,
     }
@@ -57,17 +58,26 @@ local function faders(list, prefix, ui)
     return out
 end
 
-local function device_rows(list, prefix, can_select, ui)
+-- The devices, the one in use marked; a click on it only closes the list, a
+-- click on another one chooses it where the system can
+local function device_rows(list, kind, can_select, ui)
     local rows = {}
     for i = 1, math.min(MAX_ROWS, #list) do
         local dev = list[i]
-        local usable = can_select and not dev.default
-        rows[i] = {
-            id = prefix .. dev.id, label = dev.label, value = dev.default and "✓" or "",
-            on_click = usable and function() ui.on.select(dev) end or nil,
-        }
+        local click
+        if dev.default then
+            click = function() ui.on.choose(kind) end
+        elseif can_select then
+            click = function() ui.on.select(dev) end
+        end
+        rows[i] = {id = kind .. ":" .. dev.id, label = dev.label,
+            marked = dev.default == true, on_click = click}
     end
     return rows
+end
+
+local function more_than_one(list)
+    return list ~= nil and #list > 1
 end
 
 -- The window: `state` is nil without sound, `reason` says why
@@ -82,31 +92,44 @@ function view.popup(state, reason, ui)
             subtitle = reason and "Not available" or "", sections = sections}
     end
 
+    -- the name of the output and of the microphone opens the list of devices
+    local function choosable(out, kind, list)
+        if more_than_one(list) then
+            out.on_label = function() ui.on.choose(kind) end
+        end
+        return out
+    end
     local main = {}
     if state.output then
-        main[#main + 1] = fader(state.output, "output", "Output", ui, true)
+        main[#main + 1] = choosable(fader(state.output, "output", "Output", ui, true),
+            "output", state.outputs)
     end
     if state.input then
-        main[#main + 1] = fader(state.input, "input", "Microphone", ui)
+        main[#main + 1] = choosable(fader(state.input, "input", "Microphone", ui),
+            "input", state.inputs)
     end
     if #main > 0 then
         sections[#sections + 1] = {faders = main}
     else
         sections[#sections + 1] = {rows = {{label = "No sound device", id = "none"}}}
     end
+    -- the list that is open; without a device in use there is no name to click,
+    -- so it is shown by itself
+    for _, one in ipairs({
+        {kind = "output", heading = "Output device", list = state.outputs, used = state.output},
+        {kind = "input", heading = "Input device", list = state.inputs, used = state.input},
+    }) do
+        local lost = not one.used and #(one.list or {}) > 0
+        if lost or ui.chooser == one.kind and more_than_one(one.list) then
+            sections[#sections + 1] = {heading = one.heading,
+                rows = device_rows(one.list, one.kind, state.can_select, ui)}
+        end
+    end
     if state.streams and #state.streams > 0 then
         sections[#sections + 1] = {heading = "Applications", faders = faders(state.streams, "app:", ui)}
     end
     if state.controls and #state.controls > 0 then
         sections[#sections + 1] = {heading = "Other controls", faders = faders(state.controls, "ctl:", ui)}
-    end
-    if state.outputs and #state.outputs > 0 then
-        sections[#sections + 1] = {heading = "Output device",
-            rows = device_rows(state.outputs, "out:", state.can_select, ui)}
-    end
-    if state.inputs and #state.inputs > 0 then
-        sections[#sections + 1] = {heading = "Input device",
-            rows = device_rows(state.inputs, "in:", state.can_select, ui)}
     end
 
     local out = state.output
