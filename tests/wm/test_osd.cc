@@ -93,7 +93,7 @@ TEST_F(OsdTest, a_new_call_changes_it_and_starts_its_time_again)
     osd.show(content, area, 1000ms);
     content.level = 0.8;
     osd.show(content, area, 60000ms);
-    EXPECT_EQ(*osd.get_content().level, 0.8);
+    EXPECT_EQ(osd.get_content().level.value_or(-1), 0.8);
     timers.run_due(tiny::Timers::Clock::now() + 2000ms);
     EXPECT_TRUE(shown());
     osd.hide();
