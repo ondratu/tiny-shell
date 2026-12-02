@@ -21,6 +21,23 @@ SettingsForm::PluginRow command_page(const SettingsForm::Values& values);
 void read_command_page(const SettingsForm::PluginRow& page,
                        SettingsForm::Values& values);
 
+//! A row of the page was typed into: a command takes the item that was hidden
+//! back into the menu, so what is typed is never thrown away
+void command_edited(SettingsForm::PluginRow& page, size_t row);
+
+/**
+ * @short Tell the page what the files of the system have, without the one of
+ * the user.
+ *
+ * That is what a row that is automatic gets, because the user can't take it
+ * away: the empty rows and the choice Automatic of an item say so.
+ */
+void set_system_commands(SettingsForm::PluginRow& page,
+                         const SettingsForm::Values& system);
+
+//! How many of the commands are not automatic (a hidden item is one)
+size_t commands_set(const SettingsForm::PluginRow& page);
+
 //! `values` with the commands that the configuration names
 SettingsForm::Values with_commands(SettingsForm::Values values,
                                    const wm::Config& config);

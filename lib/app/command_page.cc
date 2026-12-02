@@ -1,5 +1,6 @@
 #include "app/command_page.h"
 
+#include <iterator>
 #include <optional>
 #include <string>
 
@@ -54,6 +55,22 @@ std::optional<std::string> file_value(const std::string& item,
     return text;
 }
 
+//! The place of the row with the key, the number of the rows when it is none
+size_t row_of(const std::string& key)
+{
+    size_t i = 0;
+    while (i < std::size(rows) && key != rows[i].key) {
+        ++i;
+    }
+    return i;
+}
+
+//! What an empty command stands for when no file of the system has it
+std::string automatic_text(const std::string& key)
+{
+    return key == "lock" ? "tiny-lock" : "Automatic";
+}
+
 void add_change(std::vector<wm::IniValue>& changes, const char* key,
                 const std::optional<std::string>& before,
                 const std::optional<std::string>& after)
@@ -80,7 +97,7 @@ SettingsForm::PluginRow command_page(const Values& values)
         } else {
             spec.type = plugin::SettingType::Text;
             // what an empty command stands for
-            spec.fallback = spec.key == "lock" ? "tiny-lock" : "Automatic";
+            spec.fallback = automatic_text(spec.key);
         }
         page.specs.push_back(std::move(spec));
         page.values.push_back(values.*row.value);
@@ -97,6 +114,55 @@ void read_command_page(const SettingsForm::PluginRow& page, Values& values)
         }
         ++i;
     }
+}
+
+void command_edited(SettingsForm::PluginRow& page, size_t row)
+{
+    if (row >= page.specs.size() || row >= page.values.size() ||
+        trim(page.values[row]).empty()) {
+        return;
+    }
+    const size_t item = row_of(page.specs[row].key + "_item");
+    if (item < page.values.size()) {
+        page.values[item].clear();
+    }
+}
+
+void set_system_commands(SettingsForm::PluginRow& page, const Values& system)
+{
+    for (size_t i = 0; i < std::size(rows) && i < page.specs.size(); ++i) {
+        plugin::SettingSpec& spec = page.specs[i];
+        const std::string& value = system.*rows[i].value;
+        if (rows[i].item) {
+            spec.choices.front().label =
+                    value == "off" ? "System file: hidden" : "Automatic";
+            continue;
+        }
+        const size_t item = row_of(spec.key + "_item");
+        if (item < std::size(rows) && system.*rows[item].value == "off") {
+            spec.fallback = "Hidden (system file)";
+        } else if (!value.empty()) {
+            spec.fallback = value + " (system file)";
+        } else {
+            spec.fallback = automatic_text(spec.key);
+        }
+    }
+}
+
+size_t commands_set(const SettingsForm::PluginRow& page)
+{
+    Values values;
+    read_command_page(page, values);
+    size_t count = 0;
+    for (const std::string& command :
+         {values.lock_command, values.reboot_command,
+          values.poweroff_command}) {
+        count += file_value("", command) ? 1 : 0;
+    }
+    count += file_value(values.suspend_item, values.suspend_command) ? 1 : 0;
+    count +=
+            file_value(values.hibernate_item, values.hibernate_command) ? 1 : 0;
+    return count;
 }
 
 Values with_commands(Values values, const wm::Config& config)

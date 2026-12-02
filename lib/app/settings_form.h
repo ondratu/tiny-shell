@@ -359,6 +359,15 @@ class SettingsForm {
     /// "Automatic" or "2 set".
     std::string commands_summary() const;
 
+    /// The commands of the files of the system, without the one of the user
+    /// (see `set_system_commands()` of the page). Call it before the form is
+    /// used.
+    void set_system_commands(const Values& system);
+
+    /// Whether the value of a row of the page can be saved. The commands are
+    /// taken as the files have them.
+    bool page_value_valid(size_t row) const;
+
     /// The layouts that the list shows and the ones that are chosen (in the
     /// order of switching); a chosen one that the system does not list is added
     /// to the list. Call it before the form is used.

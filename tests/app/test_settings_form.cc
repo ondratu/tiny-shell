@@ -3337,3 +3337,63 @@ TEST(SettingsFormSwitchTest, delete_and_backspace_bring_a_switch_to_its_default)
         }
     }
 }
+
+TEST(SettingsFormCommandsTest, a_typed_command_takes_a_hidden_item_back)
+{
+    SettingsForm::Values v = V("Gamma", "xterm -e", "1");
+    v.suspend_item = "off";
+    v.hibernate_item = "off";
+    SettingsForm form = commands_form(v);
+    go_to(form, "suspend");
+    EXPECT_EQ(form.commands_summary(), "2 set");
+
+    form.type("zzz");
+
+    EXPECT_EQ(form.values().suspend_item, "");
+    EXPECT_EQ(form.values().suspend_command, "zzz");
+    EXPECT_EQ(form.values().hibernate_item, "off");
+    EXPECT_EQ(form.commands_summary(), "2 set") << "one for each item";
+}
+
+TEST(SettingsFormCommandsTest, a_command_that_is_cleared_leaves_the_item)
+{
+    SettingsForm::Values v = V("Gamma", "xterm -e", "1");
+    v.suspend_command = "z";
+    SettingsForm form = commands_form(v);
+    go_to(form, "suspend_item");
+    form.type(" ");
+    go_to(form, "suspend");
+
+    form.key(Key::Back);
+
+    EXPECT_EQ(form.values().suspend_command, "");
+    EXPECT_EQ(form.values().suspend_item, "off");
+}
+
+TEST(SettingsFormCommandsTest, the_rows_say_what_the_system_files_have)
+{
+    SettingsForm form = make();
+    SettingsForm::Values system;
+    system.reboot_command = "sudo reboot";
+    system.suspend_item = "off";
+    form.set_system_commands(system);
+    focus_on(form, Field::Commands);
+    form.key(Key::Return);
+
+    EXPECT_EQ(form.placeholder(0), "tiny-lock");
+    EXPECT_EQ(form.placeholder(1), "sudo reboot (system file)");
+    EXPECT_EQ(form.placeholder(4), "Hidden (system file)");
+    EXPECT_EQ(form.page().specs[3].choices.front().label,
+              "System file: hidden");
+    EXPECT_EQ(form.page().specs[5].choices.front().label, "Automatic");
+}
+
+TEST(SettingsFormCommandsTest, a_command_with_a_tab_does_not_block_the_page)
+{
+    SettingsForm::Values v = V("Gamma", "xterm -e", "1");
+    v.lock_command = "slock\t-x";
+    SettingsForm form = commands_form(v);
+
+    EXPECT_TRUE(form.page_value_valid(0));
+    EXPECT_EQ(form.page_problem(), "");
+}
