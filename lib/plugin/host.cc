@@ -862,9 +862,28 @@ bool field_flag(lua_State* L, int index, const char* name, bool& value)
     return good;
 }
 
-//! The function of `on_click` or `on_submit` of the row at `index` is kept in
-//! the registry (`refs`) and the row gets its number
-bool field_action(lua_State* L, int index, const char* name, PopupRow& row,
+//! The number in the field `name` of the table at `index` goes to `value`
+//! (nothing when there is none); false and the error pushed for another type
+bool field_number(lua_State* L, int index, const char* name,
+                  std::optional<double>& value)
+{
+    lua_getfield(L, index, name);
+    bool good = true;
+    if (lua_type(L, -1) == LUA_TNUMBER) {
+        value = lua_tonumber(L, -1);
+    } else if (!lua_isnil(L, -1)) {
+        good = false;
+    }
+    lua_pop(L, 1);
+    if (!good) {
+        lua_pushfstring(L, "%s must be a number", name);
+    }
+    return good;
+}
+
+//! The function in the field `name` of the table at `index` (of a row) is kept
+//! in the registry (`refs`) and `number` gets its place in it
+bool field_action(lua_State* L, int index, const char* name, int& number,
                   std::vector<int>& refs)
 {
     lua_getfield(L, index, name);
@@ -877,13 +896,26 @@ bool field_action(lua_State* L, int index, const char* name, PopupRow& row,
         lua_pushfstring(L, "%s must be a function", name);
         return false;
     }
-    if (row.action >= 0) {
-        lua_pop(L, 1);
-        fail(L, "a row has on_click or on_submit, not both");
+    number = static_cast<int>(refs.size());
+    refs.push_back(luaL_ref(L, LUA_REGISTRYINDEX)); // takes the function
+    return true;
+}
+
+//! `on_click` or `on_submit` of a row: one of them at most
+bool row_action(lua_State* L, int index, PopupRow& row, std::vector<int>& refs)
+{
+    int submit = -1;
+    if (!field_action(L, index, "on_click", row.action, refs) ||
+        !field_action(L, index, "on_submit", submit, refs)) {
         return false;
     }
-    row.action = static_cast<int>(refs.size());
-    refs.push_back(luaL_ref(L, LUA_REGISTRYINDEX)); // takes the function
+    if (submit >= 0) {
+        if (row.action >= 0) {
+            fail(L, "a row has on_click or on_submit, not both");
+            return false;
+        }
+        row.action = submit;
+    }
     return true;
 }
 
@@ -901,8 +933,40 @@ bool read_row(lua_State* L, int index, PopupRow& row, std::vector<int>& refs)
            field_flag(L, index, "entry", row.entry) &&
            field_flag(L, index, "secret", row.secret) &&
            field_flag(L, index, "dim", row.dim) &&
-           field_action(L, index, "on_click", row, refs) &&
-           field_action(L, index, "on_submit", row, refs);
+           row_action(L, index, row, refs);
+}
+
+//! The list in the field `name` of a section, at most `limit` of it, each read
+//! by `read`
+template <class Item, class Read>
+bool read_list(lua_State* L, int index, const char* name, int limit,
+               const char* too_many, std::vector<Item>& list, Read read)
+{
+    lua_getfield(L, index, name);
+    if (lua_isnil(L, -1)) {
+        lua_pop(L, 1);
+        return true;
+    }
+    if (!lua_istable(L, -1)) {
+        lua_pushfstring(L, "%s must be a table", name);
+        return false;
+    }
+    const auto count = static_cast<lua_Integer>(lua_rawlen(L, -1));
+    if (count > limit) {
+        fail(L, too_many);
+        return false;
+    }
+    for (lua_Integer i = 1; i <= count; ++i) {
+        lua_rawgeti(L, -1, i);
+        Item item;
+        if (!read(L, lua_gettop(L), item)) {
+            return false;
+        }
+        list.push_back(std::move(item));
+        lua_pop(L, 1);
+    }
+    lua_pop(L, 1);
+    return true;
 }
 
 bool read_section(lua_State* L, int index, PopupSection& section,
@@ -912,34 +976,12 @@ bool read_section(lua_State* L, int index, PopupSection& section,
         fail(L, "a section must be a table {heading, rows}");
         return false;
     }
-    if (!field_string(L, index, "heading", section.heading)) {
-        return false;
-    }
-    lua_getfield(L, index, "rows");
-    if (lua_isnil(L, -1)) {
-        lua_pop(L, 1);
-        return true;
-    }
-    if (!lua_istable(L, -1)) {
-        fail(L, "rows must be a table");
-        return false;
-    }
-    const auto count = static_cast<lua_Integer>(lua_rawlen(L, -1));
-    if (count > popup_max_rows) {
-        fail(L, "too many rows in a section");
-        return false;
-    }
-    for (lua_Integer i = 1; i <= count; ++i) {
-        lua_rawgeti(L, -1, i);
-        PopupRow row;
-        if (!read_row(L, lua_gettop(L), row, refs)) {
-            return false;
-        }
-        section.rows.push_back(std::move(row));
-        lua_pop(L, 1);
-    }
-    lua_pop(L, 1);
-    return true;
+    return field_string(L, index, "heading", section.heading) &&
+           read_list(L, index, "rows", popup_max_rows,
+                     "too many rows in a section", section.rows,
+                     [&refs](lua_State* state, int at, PopupRow& row) {
+                         return read_row(state, at, row, refs);
+                     });
 }
 
 bool read_popup(lua_State* L, int index, PopupContent& content,
@@ -1106,25 +1148,6 @@ int l_widget_destroy(lua_State* L)
 //! The longest time that the on-screen display stays
 constexpr long long longest_osd_ms = 10000;
 constexpr long long shortest_osd_ms = 100;
-
-//! The number in the field `name` of the table at `index` goes to `value`
-//! (nothing when there is none); false and the error pushed for another type
-bool field_number(lua_State* L, int index, const char* name,
-                  std::optional<double>& value)
-{
-    lua_getfield(L, index, name);
-    bool good = true;
-    if (lua_type(L, -1) == LUA_TNUMBER) {
-        value = lua_tonumber(L, -1);
-    } else if (!lua_isnil(L, -1)) {
-        good = false;
-    }
-    lua_pop(L, 1);
-    if (!good) {
-        lua_pushfstring(L, "%s must be a number", name);
-    }
-    return good;
-}
 
 int osd_impl(lua_State* L)
 {
