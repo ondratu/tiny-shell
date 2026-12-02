@@ -2653,8 +2653,21 @@ size_t Manager::pointer_monitor() const
     return monitor_at(monitors, x, y);
 }
 
+void Manager::check_lock()
+{
+    lock_guard->check();
+    if (!lock_guard->running() && lock_timer != 0) {
+        timers.cancel(lock_timer);
+        lock_timer = 0;
+        if (logind) {
+            logind->set_locked_hint(false);
+        }
+    }
+}
+
 void Manager::lock_screen()
 {
+    check_lock(); // one that was just unlocked does not count
     lock_asked_at = SleepDelay::Clock::now();
     lock_guard->lock();
     if (lock_guard->running() && lock_timer == 0) {
@@ -2662,16 +2675,8 @@ void Manager::lock_screen()
             logind->set_locked_hint(true);
         }
         // the lock is watched until it says it is unlocked
-        lock_timer = timers.every(std::chrono::milliseconds(500), [this] {
-            lock_guard->check();
-            if (!lock_guard->running()) {
-                timers.cancel(lock_timer);
-                lock_timer = 0;
-                if (logind) {
-                    logind->set_locked_hint(false);
-                }
-            }
-        });
+        lock_timer = timers.every(std::chrono::milliseconds(500),
+                                  [this] { check_lock(); });
     }
 }
 
@@ -2691,6 +2696,7 @@ void Manager::release_input()
 
 void Manager::on_lock_request()
 {
+    check_lock();
     if (!lock_guard->running() && lock_asked_at &&
         SleepDelay::Clock::now() - *lock_asked_at < lock_request_pause) {
         return;
@@ -2716,6 +2722,7 @@ void Manager::on_prepare_for_sleep(bool going)
         return; // nothing holds up the sleep
     }
     release_input();
+    check_lock();
     const bool taken = !lock_guard->running() && keyboard_held();
     lock_screen();
     sleep_delay.begin(taken);
@@ -2765,6 +2772,7 @@ void Manager::sleep_computer(const std::string& title, PowerAction action)
         }
     }
     close_switcher(false); // the shell lets the keyboard go
+    check_lock();
     // a program that holds the keyboard keeps the lock out, but under the
     // window of the lock its grab would look like the one of the lock
     if (!lock_guard->running() && keyboard_held()) {
