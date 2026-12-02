@@ -2984,17 +2984,25 @@ TEST(SettingsFormPluginsTest,
     EXPECT_EQ(form.selected(), 0u);
 }
 
-TEST(SettingsFormPluginsTest, a_click_at_the_end_of_a_row_opens_the_settings)
+TEST(SettingsFormPluginsTest, the_button_of_a_row_opens_the_settings)
 {
     SettingsForm form = make_plugins();
     form.open_plugins();
     const Rect row = form.row_rect(0);
-    EXPECT_TRUE(click(form, {row.width - 20, row.y, 10, row.height}));
+    const Rect button = form.plugin_button_rect(0);
+    EXPECT_GE(button.y, row.y);
+    EXPECT_LE(button.y + button.height, row.y + row.height);
+    EXPECT_LT(button.x + button.width, row.x + row.width);
+    // left of the button the click switches the plugin
+    EXPECT_TRUE(click(form, {button.x - 4, button.y, 2, button.height}));
+    EXPECT_EQ(form.view(), View::Plugins);
+    EXPECT_FALSE(form.plugins()[0].enabled);
+    EXPECT_TRUE(click(form, button));
     EXPECT_EQ(form.view(), View::PluginSettings);
+    EXPECT_FALSE(form.plugins()[0].enabled);
     EXPECT_TRUE(form.key(Key::Escape));
-    // a plugin without settings is only switched, wherever the click is
-    const Rect other = form.row_rect(1);
-    click(form, {other.width - 20, other.y, 10, other.height});
+    // a plugin without settings has no button: it is only switched
+    click(form, form.plugin_button_rect(1));
     EXPECT_EQ(form.view(), View::Plugins);
     EXPECT_FALSE(form.plugins()[1].enabled);
 }

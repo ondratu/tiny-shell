@@ -48,9 +48,8 @@ namespace tiny::app {
  *
  * The section Plugins is the list of the plugins that are installed itself,
  * with the panel of the sections at its left and Cancel and Save under it: a
- * click or Space switches one on or off, Right (or a click at the end of the
- * row, where "settings" is written) opens the settings of the one that is
- * selected (a list of its settings: a click or the arrows go through the values
+ * click or Space switches one on or off, Right (or the button "Settings…" at
+ * the end of its row) opens the settings of the one that is selected (a list of its settings: a click or the arrows go through the values
  * of a choice, a text is typed), Delete marks a plugin of the user to be
  * removed. The owner reads `plugins()` when it saves. A build that can't run
  * plugins (`set_plugins_supported(false)`) has a field there that says so, with
@@ -397,6 +396,10 @@ class SettingsForm {
     /// The chosen layouts, in the order of switching.
     std::vector<wm::KeyboardLayout> layouts() const;
 
+    /// The button at the end of the row of a plugin that opens its settings,
+    /// for `first()` + n (a plugin without settings has none).
+    Rect plugin_button_rect(size_t index) const;
+
     /// The rows of the list of the layouts, and of the list of the shortcuts.
     const std::vector<Layout>& layout_rows() const { return layouts_; }
     const std::vector<wm::KeyboardShortcut>& shortcut_rows() const
@@ -737,7 +740,7 @@ class SettingsForm {
         return view_ == View::PluginSettings || view_ == View::Commands;
     }
     size_t target_at(int x, int y) const;
-    bool act(size_t target, int x);
+    bool act(size_t target, int x, int y);
     bool request_save();
     bool edit(TextField& field, Key pressed);
     void step_choice(Field field, int direction);
