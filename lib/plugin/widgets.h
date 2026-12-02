@@ -204,6 +204,9 @@ struct PopupContent {
     std::string title;
     std::string subtitle;
     std::string value;
+    //! Other values that the header will show; it has room for the widest, so
+    //! the window keeps its width when the value changes
+    std::vector<std::string> value_samples;
     std::vector<PopupSection> sections;
 };
 

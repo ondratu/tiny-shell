@@ -118,7 +118,7 @@ function view.popup(state, reason, ui)
     return {
         icon = icon or under, title = "Sound",
         subtitle = out and out.label or "No output",
-        value = value, sections = sections,
+        value = value, value_samples = {"100%", "Muted"}, sections = sections,
     }
 end
 

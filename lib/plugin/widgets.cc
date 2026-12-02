@@ -205,34 +205,51 @@ void paint_item(::Display* display, ::Window window, const Style& style,
 {
     const uint32_t fg = style.get_fg(state);
     const uint32_t bg = style.get_bg(state);
+    // the background is for what the server shows by itself; the content is
+    // drawn off the screen and copied, so a widget that changes does not blink
     XSetWindowBackground(display, window, bg);
-    XClearWindow(display, window);
+    const int screen = XDefaultScreen(display);
+    Visual* const visual = XDefaultVisual(display, screen);
+    const Pixmap picture = XCreatePixmap(
+            display, window, tiny::x_dim(width), tiny::x_dim(height),
+            static_cast<unsigned>(XDefaultDepth(display, screen)));
+    GC gc = XCreateGC(display, picture, 0, nullptr);
+    XSetForeground(display, gc, bg);
+    XFillRectangle(display, picture, gc, 0, 0, tiny::x_dim(width),
+                   tiny::x_dim(height));
 
     int x = padding;
     if (icon.room) {
         const int size = ItemIcon::size_for(height);
-        if (icon.icons != nullptr) {
+        const XRenderPictFormat* format =
+                XRenderFindVisualFormat(display, visual);
+        if (icon.icons != nullptr && format != nullptr) {
+            const Picture target =
+                    XRenderCreatePicture(display, picture, format, 0, nullptr);
             if (!icon.under.empty()) {
-                icon.icons->draw(window, icon.under, size, dimmed(fg, bg), size,
-                                 height, x, 0);
+                icon.icons->compose(target, icon.under, size, dimmed(fg, bg),
+                                    size, height, x, 0);
             }
             if (!icon.name.empty()) {
-                icon.icons->draw(window, icon.name, size, fg, size, height, x,
-                                 0);
+                icon.icons->compose(target, icon.name, size, fg, size, height,
+                                    x, 0);
             }
+            XRenderFreePicture(display, target);
         }
         x += icon.width_for(height);
     }
     const Ink ink(display, fg);
-    const int screen = XDefaultScreen(display);
-    XftDraw* draw =
-            XftDrawCreate(display, window, XDefaultVisual(display, screen),
-                          XDefaultColormap(display, screen));
+    XftDraw* draw = XftDrawCreate(display, picture, visual,
+                                  XDefaultColormap(display, screen));
     if (center && !icon.room) {
         x = std::max(padding, (width - extent(display, font, text)) / 2);
     }
     text_at(draw, ink, font, x, 0, height, text);
     XftDrawDestroy(draw);
+    XCopyArea(display, picture, window, gc, 0, 0, tiny::x_dim(width),
+              tiny::x_dim(height), 0, 0);
+    XFreeGC(display, gc);
+    XFreePixmap(display, picture);
 }
 
 PluginLabel::PluginLabel(const std::string& initial, const std::string& sample,
@@ -251,6 +268,9 @@ PluginLabel::~PluginLabel() = default;
 
 void PluginLabel::set_icon(const std::string& icon, const std::string& under)
 {
+    if (item.name == icon && item.under == under) {
+        return;
+    }
     item.name = icon;
     item.under = under;
     if (is_maped) {
@@ -313,6 +333,9 @@ int wheel_step(unsigned int button)
 
 void PluginButton::set_icon(const std::string& icon, const std::string& under)
 {
+    if (item.name == icon && item.under == under) {
+        return;
+    }
     item.name = icon;
     item.under = under;
     if (is_maped) {
@@ -350,7 +373,13 @@ popup_layout(const PopupContent& content, int line, int icon_size, int big_line,
         int need = 2 * pad + std::max(text_width(content.title),
                                       text_width(content.subtitle));
         need += icon != 0 ? icon + pad : 0;
-        need += content.value.empty() ? 0 : big_width(content.value) + pad;
+        if (!content.value.empty()) {
+            int widest = big_width(content.value);
+            for (const std::string& sample : content.value_samples) {
+                widest = std::max(widest, big_width(sample));
+            }
+            need += widest + pad;
+        }
         wide = std::max(wide, need);
     }
     const FaderSizes sizes =
@@ -549,6 +578,10 @@ void PluginPopup::close_font()
 void PluginPopup::realize(::Window root, int x, int y)
 {
     tiny::Popover::realize(root, x, y);
+    // what is shown stays while the size changes, until it is painted again
+    XSetWindowAttributes keep;
+    keep.bit_gravity = NorthWestGravity;
+    XChangeWindowAttributes(display, window, CWBitGravity, &keep);
     input = std::make_unique<InputMethod>(display, window);
 }
 
@@ -749,6 +782,14 @@ void PluginPopup::open(const PopupContent& content, ::Window anchor,
     const int room = screen.height - (ay + at.height) - 2 * get_border() - pad;
     view_height = std::min(layout.height, std::max(room, 4 * line_height));
     scroll = clamp_scroll(scroll, layout.height, view_height);
+    // the server must not clear a window that is open when its size changes: it
+    // would blink before it is painted
+    if (again) {
+        XSetWindowBackgroundPixmap(display, window, None);
+    } else {
+        XSetWindowBackground(display, window,
+                             get_style().get_bg(get_theme_state()));
+    }
     resize(layout.width, view_height);
     // the server tells the size later, popup() needs it now
     width = layout.width;
@@ -760,7 +801,11 @@ void PluginPopup::open(const PopupContent& content, ::Window anchor,
     int left = ax + at.width / 2 - layout.width / 2;
     left = std::max(bx, std::min(left, bx + inside.width - layout.width -
                                                2 * get_border()));
-    popup(left + layout.width / 2, ay + at.height);
+    if (again) { // popup() would raise it and take the focus again
+        XMoveWindow(display, window, left, ay + at.height);
+    } else {
+        popup(left + layout.width / 2, ay + at.height);
+    }
     paint();
 }
 

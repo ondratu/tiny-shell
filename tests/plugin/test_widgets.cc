@@ -42,6 +42,19 @@ TEST(Muted, stays_readable_on_the_light_and_dark_popups)
     }
 }
 
+TEST(PopupLayout, the_header_has_room_for_the_values_that_will_come)
+{
+    PopupContent content;
+    content.title = "A title that fills the window";
+    content.value = "5%";
+    const int narrow = layout_of(content).width;
+    content.value_samples = {"1%", "100%"};
+    const int roomy = layout_of(content).width;
+    EXPECT_EQ(roomy - narrow, big_chars("100%") - big_chars("5%"));
+    content.value = "100%";
+    EXPECT_EQ(layout_of(content).width, roomy);
+}
+
 TEST(Dimmed, is_halfway_between_the_two_colors)
 {
     EXPECT_EQ(dimmed(0xFFFFFF, 0x000000), 0x808080U);
@@ -877,6 +890,45 @@ TEST_F(MixerTest, the_keys_move_the_sliders_and_go_between_them)
     EXPECT_EQ(popup.selected_row(), fader_part(0, FaderPart::Level));
     key(XK_Escape);
     EXPECT_FALSE(popup.get_maped());
+}
+
+TEST_F(MixerTest, a_window_that_is_shown_again_stays_where_it_is)
+{
+    PopupContent content = mixer_content();
+    content.title = "A title that is long enough to give the window its width";
+    content.value = "5%";
+    content.value_samples = {"100%", "Muted"};
+    show(content);
+    const XWindowAttributes before = attributes_of(popup.get_window());
+    content.value = "100%";
+    show(content);
+    const XWindowAttributes after = attributes_of(popup.get_window());
+    EXPECT_EQ(after.width, before.width);
+    EXPECT_EQ(after.x, before.x);
+    content.sections[1].rows.push_back(action_row("more", 9)); // higher
+    show(content);
+    EXPECT_GT(attributes_of(popup.get_window()).height, before.height);
+    // the server keeps what is shown while the size changes
+    EXPECT_EQ(attributes_of(popup.get_window()).bit_gravity, NorthWestGravity);
+    EXPECT_TRUE(popup.get_maped());
+}
+
+TEST_F(PopupTest, an_icon_of_a_button_that_does_not_change_is_not_drawn_again)
+{
+    PluginButton button("50%", "100%");
+    button.realize(root_window(), 0, 0);
+    button.map();
+    button.set_icon("a", "b");
+    const ::Window window = button.get_window();
+    GC gc = XCreateGC(tiny::get_display(), window, 0, nullptr);
+    XSetForeground(tiny::get_display(), gc, 0xFF00FF);
+    XFillRectangle(tiny::get_display(), window, gc, 0, 0, 2, 2);
+    button.set_icon("a", "b");
+    const XWindowAttributes at = attributes_of(window);
+    EXPECT_EQ(Image(window, at.width, at.height).at(0, 0), 0xFF00FFU);
+    button.set_icon("c", "b");
+    EXPECT_NE(Image(window, at.width, at.height).at(0, 0), 0xFF00FFU);
+    XFreeGC(tiny::get_display(), gc);
 }
 
 TEST_F(MixerTest, draws_the_sliders_also_muted_ones_and_with_icons)
