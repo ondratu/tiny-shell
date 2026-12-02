@@ -36,9 +36,10 @@ messages, issues and documentation.
    standard one exists.
 4. **Works on embedded systems with Xorg.** No D-Bus, systemd, GLib or GPU
    features are required. Everything extra is optional: a feature that needs a
-   library is a make variable and can be built without it (`PAM`, `LUA`); a
-   library that most systems have may be used by default when it is found
-   (`LUA=auto`), and the feature that needs it is compiled out when it is not.
+   library is a make variable and can be built without it (`PAM`, `LUA`,
+   `DBUS`); a library that most systems have may be used by default when it is
+   found (`LUA=auto`, `DBUS=auto`), and the feature that needs it is compiled
+   out when it is not. What uses D-Bus works without a bus at run time too.
 5. **Correct before featureful.** A window manager that behaves properly with
    ordinary applications matters more than a new widget.
 

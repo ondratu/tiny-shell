@@ -15,7 +15,7 @@ namespace tiny {
 nfds_t poll_count(const std::vector<pollfd>& fds);
 
 /**
- * @short File descriptors of the event loop that are read when they are ready.
+ * @short File descriptors of the event loop that are served when they are ready.
  *
  * The loop asks `prepare()` for the descriptors to add to its `poll()` and
  * gives the result of the `poll()` to `dispatch()`, the same way `Timers` is
@@ -30,10 +30,12 @@ class FdWatch {
      * @short Call `function` when `fd` can be read (also at the end of the file
      * and on an error, so the function sees the EOF).
      *
-     * The descriptor stays the property of the caller, which must `remove()`
-     * the watch before it closes it. Returns the id for `remove()`.
+     * `events` are the events of `poll()` that are waited for: `POLLOUT` calls
+     * the function when the descriptor takes data again. The descriptor stays
+     * the property of the caller, which must `remove()` the watch before it
+     * closes it. Returns the id for `remove()`.
      */
-    Id add(int fd, std::function<void()> function);
+    Id add(int fd, std::function<void()> function, short events = POLLIN);
 
     //! Stop watching; false if the id is not (or no more) watched
     bool remove(Id id);
@@ -56,6 +58,7 @@ class FdWatch {
   private:
     struct Item {
         int fd = -1;
+        short events = POLLIN;
         std::function<void()> function;
     };
 

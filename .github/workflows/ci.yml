@@ -51,7 +51,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/ensure-lua
-      - run: make lint-fast LUA=yes CLANG_TIDY=clang-tidy-22
+      - uses: ./.github/actions/ensure-dbus
+      - run: make lint-fast LUA=yes DBUS=yes CLANG_TIDY=clang-tidy-22
 
   analyze:
     name: clang-tidy 22 (analyzer)
@@ -65,7 +66,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/ensure-lua
-      - run: make lint-analyze LUA=yes CLANG_TIDY=clang-tidy-22
+      - uses: ./.github/actions/ensure-dbus
+      - run: make lint-analyze LUA=yes DBUS=yes CLANG_TIDY=clang-tidy-22
 
   cppcheck:
     name: cppcheck
@@ -79,7 +81,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/ensure-lua
-      - run: make cppcheck LUA=yes
+      - uses: ./.github/actions/ensure-dbus
+      - run: make cppcheck LUA=yes DBUS=yes
 
   build:
     name: ${{ matrix.name }}
@@ -101,12 +104,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/ensure-lua
+      - uses: ./.github/actions/ensure-dbus
       - uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: build-${{ matrix.cxx }}
       - name: Build and test
         run: |
-          make -j$(nproc) LUA=yes CXX="ccache ${{ matrix.cxx }}" all check examples
+          make -j$(nproc) LUA=yes DBUS=yes CXX="ccache ${{ matrix.cxx }}" all check examples
 
   no-lua:
     name: Without Lua (LUA=no)
@@ -126,8 +130,9 @@ jobs:
           key: no-lua
       - run: make -j$(nproc) LUA=no CXX="ccache g++" all check examples
 
-  asan:
-    name: ASan + UBSan
+  no-dbus:
+    name: Without D-Bus (DBUS=no)
+    # the shell that is built without a bus: no libdbus is compiled or linked
     needs: pre-commit
     runs-on: ubuntu-24.04
     container:
@@ -140,8 +145,26 @@ jobs:
       - uses: ./.github/actions/ensure-lua
       - uses: hendrikmuhs/ccache-action@v1.2
         with:
+          key: no-dbus
+      - run: make -j$(nproc) LUA=yes DBUS=no CXX="ccache g++" all check examples
+
+  asan:
+    name: ASan + UBSan
+    needs: pre-commit
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/ondratu/tiny-shell-ci:noble
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/ensure-lua
+      - uses: ./.github/actions/ensure-dbus
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
           key: asan
-      - run: make LUA=yes CXX="ccache clang++-19" asan
+      - run: make LUA=yes DBUS=yes CXX="ccache clang++-19" asan
 
   alpine:
     needs: pre-commit
@@ -165,7 +188,7 @@ jobs:
           rc=0
           docker run --rm -e STRICT -v "$PWD":/work -w /work \
               ghcr.io/ondratu/tiny-shell-ci:alpine-3.22 \
-              sh -c 'pkg-config --exists lua5.4 || apk add --no-cache lua5.4-dev; make LUA=yes CXX=clang++ all check examples; rc=$?; chown -R "$0" .; exit $rc' \
+              sh -c 'pkg-config --exists lua5.4 dbus-1 && command -v dbus-daemon || apk add --no-cache lua5.4-dev dbus-dev dbus; make LUA=yes DBUS=yes CXX=clang++ all check examples; rc=$?; chown -R "$0" .; exit $rc' \
               "$(id -u):$(id -g)" || rc=$?
           exit $rc
 
@@ -184,8 +207,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/ensure-lua
+      - uses: ./.github/actions/ensure-dbus
       - name: Measure (gcov needs GCC)
-        run: make LUA=yes CXX=g++ coverage | tee coverage.txt
+        run: make LUA=yes DBUS=yes CXX=g++ coverage | tee coverage.txt
       - name: Make the table
         run: |
           {
@@ -244,6 +268,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/ensure-lua
+      - uses: ./.github/actions/ensure-dbus
       - name: Build small and measure
         # "Small" is a goal, so it is measured. The limit is the measured
         # size with -flto (550 kB of code, with the monitors, XSETTINGS, the reload, the
@@ -258,7 +283,7 @@ jobs:
         # the session with its dialog, the keyboard layouts that the shell sets with setxkbmap and shows in the panel, the half bar of the dock with the shaped icons, and the Lua plugins: the host, the module tiny, the finding of the plugins, JSON, the windows of plugins with rows that act, a field to type in and scrolling) with a reserve; change it on purpose.
         run: |
           max=850000
-          make LUA=yes CXX=clang++-19 AR=llvm-ar-19 \
+          make LUA=yes DBUS=yes CXX=clang++-19 AR=llvm-ar-19 \
               CXXFLAGS="-Os -fno-asynchronous-unwind-tables -DNDEBUG -flto -ffunction-sections -fdata-sections" \
               LDFLAGS="-s -flto -Wl,--gc-sections" build/tiny-shell
           size build/tiny-shell | tee size.txt

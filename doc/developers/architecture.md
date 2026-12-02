@@ -54,6 +54,8 @@
   problem the user can act on goes to `tiny::error()`.
 - **Standards are data.** Atoms, window types and states are listed in one
   place (`display.h`). Do not spread `XInternAtom` calls over the code.
+- **D-Bus is a guest.** Everything that uses it has to work, or to leave its
+  item out, without a bus (see [D-Bus](#d-bus)).
 - **Decide without X when you can.** What can be decided without a display
   (which buttons a window has, the order of Alt+Tab, parsing a `.desktop`
   file, a search match, a layout computation) belongs in a plain function
@@ -62,6 +64,27 @@
   be already gone (`BadWindow`), grab the server only for short, bounded
   work, and release grabs. Never leave a client window unreachable when the
   window manager exits: give it back to the root window.
+
+## D-Bus
+
+`lib/dbus/` is the whole of D-Bus that the shell knows:
+
+- `Value` and `Message` are plain C++, nothing of libdbus shows in them.
+- `Bus` does what has to be done right once: the replies and their time
+  limits, the signals, the owners of names, exported objects. Nothing blocks,
+  and no function of a caller runs from inside of a function of the bus. A
+  signal of a well known name is believed only from the connection that owns
+  it, because anybody on a bus may send a signal to anybody. An object that
+  uses the bus keeps a `Scope`, so it gets no reply after it is gone.
+- `Transport` only moves messages. The one of libdbus (`libdbus.cc`) puts the
+  descriptors of the connection into the event loop (`FdWatch`) and checks
+  every value before libdbus sees it, because libdbus ends the program on one
+  that is wrong. What comes in is bounded: a message with more than 100000
+  values is refused.
+- `lib/wm/` includes no header of libdbus. The tests of it use the bus of
+  `tests/fake_bus.h`, so they need no daemon; `tests/dbus/test_libdbus.cc`
+  starts a `dbus-daemon` of its own with a private configuration and is
+  skipped where there is none.
 
 ## Design principles
 

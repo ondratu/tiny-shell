@@ -118,6 +118,25 @@ $(info Lua was not found: tiny-shell is built without plugins, LUA=no hides this
 endif
 endif
 
+# D-Bus (libdbus-1) is what logind and the status icons of modern applications
+# need (lib/dbus/): DBUS=auto (the default) uses it when pkg-config finds
+# dbus-1, yes insists on it, no builds a shell without it.
+DBUS ?= auto
+ifneq ($(DBUS),no)
+DBUS_FOUND := $(shell pkg-config --exists dbus-1 2>/dev/null && echo 1)
+ifeq ($(DBUS_FOUND),1)
+DBUS_CFLAGS := $(subst -I,-isystem ,$(shell pkg-config --cflags dbus-1))
+DBUS_LIBS := $(shell pkg-config --libs dbus-1)
+DBUS_DEFS := -DTINY_HAVE_DBUS
+else ifeq ($(DBUS),yes)
+$(error DBUS=yes, but libdbus-1 was not found (libdbus-1-dev, dbus-devel, dbus-dev, dbus))
+else
+DBUS_NOTICE = D-Bus (dbus-1) was not found: tiny-shell is built without logind \
+    and without the status icons of modern applications, DBUS=no hides this notice
+$(info $(DBUS_NOTICE))
+endif
+endif
+
 # crypt() of tiny-lock-pwcheck is in libc (musl, BSD) or in libcrypt (glibc);
 # CRYPT_LIBS is what the linker needs on this system
 CRYPT_LIBS := $(shell printf '\043include <unistd.h>\n\043if __has_include(<crypt.h>)\n\043include <crypt.h>\n\043endif\nint main() { return crypt("a", "ab") == 0; }\n' | \
@@ -152,7 +171,8 @@ ifeq ($(XCURSOR),1)
 override CXXFLAGS += -DTINY_XCURSOR
 endif
 override CXXFLAGS += -pthread -MMD -std=c++17 -fno-rtti -I./lib -isystem ./lib/third_party \
-    $(SYS_CFLAGS) $(LUA_CFLAGS) $(LUA_DEFS) $(WARNINGS) \
+    $(SYS_CFLAGS) $(LUA_CFLAGS) $(LUA_DEFS) $(DBUS_CFLAGS) $(DBUS_DEFS) \
+    $(WARNINGS) \
     $(HARDENING)
 # -pthread: std::async (the run dialog reads PATH in a thread); old glibc needs it
 LDLIBS = $(PKG_LIBS) $(LUA_LIBS) -pthread
@@ -161,9 +181,11 @@ LDLIBS = $(PKG_LIBS) $(LUA_LIBS) -pthread
 # pictures in lib/image/ and the vendored libraries): it knows nothing about
 # windows managers, and the shell, the settings and the font viewer all use it.
 # libtiny-shell.a has the window manager and the shell (lib/wm/), the
-# freedesktop.org files (lib/xdg/) and the logic of the programs (lib/app/).
+# freedesktop.org files (lib/xdg/), the logic of the programs (lib/app/), the
+# plugins (lib/plugin/) and D-Bus (lib/dbus/).
 WIDGET_SRC = $(filter-out lib/third_party/%,$(wildcard lib/*.cc lib/image/*.cc))
-SHELL_SRC = $(wildcard lib/wm/*.cc lib/xdg/*.cc lib/app/*.cc lib/plugin/*.cc)
+SHELL_SRC = $(wildcard lib/wm/*.cc lib/xdg/*.cc lib/app/*.cc lib/plugin/*.cc \
+    lib/dbus/*.cc)
 LIB_SRC = $(WIDGET_SRC) $(SHELL_SRC)
 # the vendored libraries are built into the widgets, but not analyzed
 VENDOR_SRC = $(wildcard lib/third_party/*.cc)
@@ -199,6 +221,8 @@ DEP = $(OBJ:.o=.d)
 
 all: $(TARGET) $(FONTS) $(SETTINGS) $(ABOUT) $(WALLPAPER) $(LOCK_PWCHECK) \
     $(LOCK_AUTH) $(LOCK)
+	@# said again at the end: the first notice is far above by now
+	$(if $(DBUS_NOTICE),@echo "$(DBUS_NOTICE)")
 
 # A small binary without the debugging information, into build-release.
 # CI measures the size with -flto on top of this (see ci.yml).
@@ -273,6 +297,7 @@ help:
 	@echo "           HARDEN=1 (hardening flags for a release build)"
 	@echo "           LUA=auto|yes|no (Lua 5.3 or newer for the plugins of the panel)"
 	@echo "           PAM=auto|yes|no (libpam for tiny-lock-auth), UNIX_CHKPWD=/path (the helper of PAM)"
+	@echo "           DBUS=auto|yes|no (libdbus-1 for logind and the status icons of applications)"
 
 examples: $(EXAMPLES)
 
@@ -334,6 +359,9 @@ $(LOCK_AUTH): $(BUILD)/src/lock_auth.o $(LIB)
 $(EXAMPLES): %: %.o $(LIB)
 	$(CXX) $^ $(LDFLAGS) $(LDLIBS) -o $@
 
+# only the shell (and the tests of it) opens a connection to a bus
+$(TARGET): override LDLIBS += $(DBUS_LIBS)
+
 # PAM is used by tiny-lock-auth (lib/app/lock_pam.cc) and the example
 $(BUILD)/lib/app/lock_pam.o: override CXXFLAGS += $(PAM_CXXFLAGS)
 $(BUILD)/lib/app/lock_check.o: override CXXFLAGS += $(CHKPWD_CXXFLAGS)
@@ -367,7 +395,7 @@ GTEST_CFLAGS := $(subst -I,-isystem ,$(shell pkg-config --cflags gtest))
 # tests/ mirrors lib/: tests/wm/test_dock.cc covers lib/wm/dock.cc
 TEST_WIDGET_SRC = $(wildcard tests/test_*.cc tests/image/test_*.cc)
 TEST_SHELL_SRC = $(wildcard tests/wm/test_*.cc tests/xdg/test_*.cc \
-    tests/app/test_*.cc tests/plugin/test_*.cc)
+    tests/app/test_*.cc tests/plugin/test_*.cc tests/dbus/test_*.cc)
 TEST_SRC = $(TEST_WIDGET_SRC) $(TEST_SHELL_SRC)
 TESTS = $(TEST_SRC:%.cc=$(BUILD)/%)
 TESTS_WIDGET = $(TEST_WIDGET_SRC:%.cc=$(BUILD)/%)
@@ -383,6 +411,8 @@ $(BUILD)/tests/%.o: override CXXFLAGS += $(GTEST_CFLAGS) -I./tests
 $(TESTS_WIDGET): %: %.o $(BUILD)/tests/main.o $(WIDGET_LIB)
 	$(CXX) $^ $(LDFLAGS) $(shell pkg-config --libs gtest) $(LDLIBS) -o $@
 
+$(TESTS_SHELL): override LDLIBS += $(DBUS_LIBS)
+
 # crypt() is needed by what checks a password, libpam by what asks PAM
 $(BUILD)/tests/app/test_lock_pam: override LDLIBS += $(PAM_LIBS)
 $(BUILD)/tests/app/test_lock_auth: override LDLIBS += $(PAM_LIBS)
@@ -393,7 +423,7 @@ $(TESTS_SHELL): %: %.o $(BUILD)/tests/main.o $(LIB)
 
 # The widget toolkit must not include the shell (the layers of doc/developers/architecture.md)
 layers:
-	@! grep -nE '#include "(wm|xdg|app|plugin)/' lib/*.h lib/*.cc lib/image/*.h \
+	@! grep -nE '#include "(wm|xdg|app|plugin|dbus)/' lib/*.h lib/*.cc lib/image/*.h \
 	    lib/image/*.cc || { echo "layers: the widgets include the shell" >&2; \
 	    exit 1; }
 
@@ -456,7 +486,7 @@ format:
 # CLANG_TIDY picks the tool, e.g. make lint CLANG_TIDY=clang-tidy-22.
 CLANG_TIDY ?= tools/run-tool.sh clang-tidy
 LINT_FLAGS = -std=c++17 -I./lib -isystem ./lib/third_party $(SYS_CFLAGS) \
-    $(LUA_CFLAGS) $(LUA_DEFS)
+    $(LUA_CFLAGS) $(LUA_DEFS) $(DBUS_CFLAGS) $(DBUS_DEFS)
 LINT_SRC = $(LIB_SRC) $(wildcard src/*.cc examples/*.cc)
 # The path-sensitive analyzer (clang-analyzer-*) takes over 90 % of the time,
 # and by far the most on the googletest macros, so it runs only on the library

@@ -114,3 +114,16 @@ TEST(FdWatchTest, the_end_of_the_file_is_a_reason_to_call)
     EXPECT_EQ(round(watches), 1);
     EXPECT_EQ(calls, 1);
 }
+
+TEST(FdWatchTest, a_watch_of_writing_is_called_when_the_descriptor_takes_data)
+{
+    FdWatch watches;
+    const Pipe pipe;
+    int read_calls = 0;
+    int write_calls = 0;
+    watches.add(pipe.fds[0], [&] { ++read_calls; });
+    watches.add(pipe.fds[1], [&] { ++write_calls; }, POLLOUT);
+    EXPECT_EQ(round(watches), 1);
+    EXPECT_EQ(read_calls, 0);
+    EXPECT_EQ(write_calls, 1);
+}
