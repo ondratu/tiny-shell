@@ -46,13 +46,16 @@ namespace tiny::app {
  * form, Cancel (or Escape) brings them back. The owner reads `programs()` when
  * it saves.
  *
- * The button of Plugins in the Plugins section opens a list of the plugins that
- * are installed: a click or Space switches one on or off, Right (or a click
- * at the end of the row, where "settings" is written) opens the settings of
- * the one that is selected (a list of its settings: a click or the arrows go
- * through the values of a choice, a text is typed), Delete marks a plugin of
- * the user to be removed. Done (or Return) keeps what was done, Cancel (or
- * Escape) brings it back. The owner reads `plugins()` when it saves.
+ * The section Plugins is the list of the plugins that are installed itself,
+ * with the panel of the sections at its left and Cancel and Save under it: a
+ * click or Space switches one on or off, Right (or a click at the end of the
+ * row, where "settings" is written) opens the settings of the one that is
+ * selected (a list of its settings: a click or the arrows go through the values
+ * of a choice, a text is typed), Delete marks a plugin of the user to be
+ * removed. The owner reads `plugins()` when it saves. A build that can't run
+ * plugins (`set_plugins_supported(false)`) has a field there that says so, with
+ * a button that opens the list in the place of the form: Done (or Return)
+ * keeps what was done, Cancel (or Escape) brings it back.
  *
  * The button of Commands in the Power section opens a page like the settings of a
  * plugin, with the commands of the main menu (see `command_page()`). Done (or
@@ -336,8 +339,21 @@ class SettingsForm {
     /// The plugins as the user switched them.
     const std::vector<PluginRow>& plugins() const { return plugins_; }
 
-    /// How many run, the summary of the field: "2 on, 1 off".
-    std::string plugins_summary() const;
+    /// Whether plugins can run (they can, unless the build has no Lua). Call
+    /// it before the form is used.
+    void set_plugins_supported(bool supported)
+    {
+        plugins_supported_ = supported;
+    }
+
+    /// Whether the view has the panel of the sections at its left, and Cancel
+    /// and Save of the whole form under it: the form, and the list of the
+    /// plugins when it is the section itself.
+    bool shows_sidebar() const
+    {
+        return view_ == View::Form ||
+               (view_ == View::Plugins && plugins_supported_);
+    }
 
     /// The page of settings that shows (the settings of a plugin, or the
     /// commands of the main menu), and what is wrong with them (empty when all
@@ -625,8 +641,9 @@ class SettingsForm {
     /// were when the list was opened.
     void close_programs(bool keep);
 
-    /// The list of the plugins; the switches stay (`keep`) or go back to what
-    /// they were when the list was opened.
+    /// The list of the plugins: the section, or the page of a build without
+    /// plugins, where the switches stay (`keep`) or go back to what they were
+    /// when it was opened.
     void open_plugins();
     void close_plugins(bool keep);
 
@@ -733,6 +750,8 @@ class SettingsForm {
     bool switch_plugin();
     bool remove_plugin();
     bool plugins_key(Key pressed);
+    void show_section(); //!< the view of the section that was chosen
+    void step_section(Key pressed);
     bool page_key(Key pressed);
     bool page_step(int direction);
     bool page_edited(bool changed);
@@ -794,6 +813,7 @@ class SettingsForm {
     std::string status_;
     Metrics metrics_;
     View view_ = View::Form;
+    bool plugins_supported_ = true;
     Result result_ = Result::Editing;
     Field focus_ = Field::Theme;
     Section section_ = Section::Appearance;

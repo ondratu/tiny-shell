@@ -227,6 +227,7 @@ class SettingsApp : public tiny::XftWindow {
             ui_font = text_font(ui_family);
         }
 
+        form.set_plugins_supported(tiny::plugin::PluginHost::available());
         form.set_monitors(monitors);
         form.set_cursor_themes(tiny::wm::installed_cursor_themes(
                 tiny::xdg::default_data_dirs(), getenv("HOME")));
@@ -847,7 +848,7 @@ class SettingsApp : public tiny::XftWindow {
     void paint_check(const tiny::Rect& row, bool on, bool fixed)
     {
         const int box = metrics.row_height / 2;
-        const tiny::Rect check = {metrics.margin,
+        const tiny::Rect check = {row.x + metrics.margin,
                                   row.y + (row.height - box) / 2, box, box};
         frame(fixed ? rule : accent, check);
         if (on) {
@@ -969,14 +970,22 @@ class SettingsApp : public tiny::XftWindow {
     }
 
     //! The list of the plugins: a box that is filled when the plugin runs, its
-    //! name and version, and on the right where it comes from
+    //! name and version, and on the right where it comes from. It is the
+    //! section Plugins, or a page of its own when plugins can't run
     void paint_plugins()
     {
-        text_in(ui_font, text_color, form.search_rect(), 0, "Plugins");
+        const bool section = form.shows_sidebar();
+        if (section) {
+            paint_sidebar();
+        } else {
+            text_in(ui_font, text_color, form.search_rect(), 0, "Plugins");
+        }
         const auto& plugins = form.plugins();
         if (plugins.empty()) {
-            text_in(ui_font, dim, form.row_rect(0), metrics.margin,
-                    "No plugin is installed (see doc/developers/plugins.md)");
+            const tiny::Rect row = form.row_rect(0);
+            text_in(ui_font, dim, row, metrics.margin,
+                    fit(ui_font, "No plugin is installed",
+                        std::max(1, row.width - 2 * metrics.margin)));
         }
         const size_t end =
                 std::min(plugins.size(), form.first() + form.visible_rows());
@@ -1005,15 +1014,15 @@ class SettingsApp : public tiny::XftWindow {
             }
             text_in(ui_font, fixed ? dim : text_color, row, name_x,
                     fit(ui_font, name,
-                        std::max(1, width - name_x - where_width -
+                        std::max(1, row.width - name_x - where_width -
                                             2 * metrics.margin)));
             text_in(ui_font, plugin.remove ? error : dim, row,
-                    width - metrics.margin - where_width, where);
+                    row.width - metrics.margin - where_width, where);
         }
         std::string wrong = form.status();
         std::string note =
-                "Space or a click switches a plugin, Right opens its settings, "
-                "Delete removes one of yours.";
+                "Space switches, Right opens the settings, Delete removes "
+                "yours.";
         if (form.selected() < plugins.size()) {
             const auto& plugin = plugins[form.selected()];
             if (!plugin.reason.empty()) {
@@ -1022,12 +1031,52 @@ class SettingsApp : public tiny::XftWindow {
                 note = plugin.description;
             }
         }
-        if (wrong.empty() && !tiny::plugin::PluginHost::available()) {
+        if (wrong.empty() && section) {
+            wrong = form.problem(); // of a field of another section
+        }
+        if (wrong.empty() && !section) {
             wrong = "This build has no Lua: the plugins do not run.";
         }
-        paint_message(wrong, note.c_str());
+        paint_wrapped_message(wrong, note);
         paint_button(form.cancel_rect(), "Cancel", true);
-        paint_button(form.save_rect(), "Done", true);
+        paint_button(form.save_rect(), section ? "Save" : "Done",
+                     !section || form.problem().empty());
+    }
+
+    //! The message in two lines of small letters, for the longer texts
+    void paint_wrapped_message(const std::string& wrong,
+                               const std::string& note)
+    {
+        const tiny::Rect r = form.message_rect();
+        paint_small(wrong.empty() ? dim : error, r,
+                    wrong.empty() ? note : wrong, 2);
+    }
+
+    //! A text wrapped into at most `most` lines of small letters that fill the
+    //! rectangle; the rest of a longer one is cut with "…", not dropped
+    void paint_small(const XftColor& color, const tiny::Rect& r,
+                     const std::string& text, size_t most)
+    {
+        XftFont* small = font(ui_family, metrics.text_size * 4 / 5);
+        if (small == nullptr) {
+            small = ui_font;
+        }
+        auto lines = wrap(small, text, r.width);
+        if (lines.size() > most) {
+            std::string rest;
+            for (size_t i = most - 1; i < lines.size(); ++i) {
+                rest += (rest.empty() ? "" : " ") + lines[i];
+            }
+            lines.resize(most);
+            lines[most - 1] = fit(small, rest, r.width);
+        }
+        const int line_height = r.height / static_cast<int>(most);
+        for (size_t i = 0; i < lines.size(); ++i) {
+            text_in(small, color,
+                    {r.x, r.y + static_cast<int>(i) * line_height, r.width,
+                     line_height},
+                    0, lines[i]);
+        }
     }
 
     //! The name of the value of a setting of a plugin, as it is shown
@@ -1308,34 +1357,11 @@ class SettingsApp : public tiny::XftWindow {
     //! What a field does, in small letters under it (see `note()`)
     void paint_notes()
     {
-        XftFont* small = font(ui_family, metrics.text_size * 4 / 5);
-        if (small == nullptr) {
-            small = ui_font;
-        }
         for (const SettingsForm::Field f :
              SettingsForm::section_fields(form.section())) {
             const char* note = SettingsForm::note(f);
-            if (*note == '\0') {
-                continue;
-            }
-            const tiny::Rect r = form.note_rect(f);
-            auto lines = wrap(small, note, r.width);
-            constexpr size_t most = 3;
-            if (lines.size() > most) {
-                // a narrow window: the rest is cut with "…", not dropped
-                std::string rest;
-                for (size_t i = most - 1; i < lines.size(); ++i) {
-                    rest += (rest.empty() ? "" : " ") + lines[i];
-                }
-                lines.resize(most);
-                lines[most - 1] = fit(small, rest, r.width);
-            }
-            const int line_height = r.height / static_cast<int>(most);
-            for (size_t i = 0; i < lines.size(); ++i) {
-                text_in(small, dim,
-                        {r.x, r.y + static_cast<int>(i) * line_height, r.width,
-                         line_height},
-                        0, lines[i]);
+            if (*note != '\0') {
+                paint_small(dim, form.note_rect(f), note, 3);
             }
         }
     }
