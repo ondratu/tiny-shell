@@ -12,12 +12,13 @@ namespace tiny::app {
 namespace {
 
 using Values = SettingsForm::Values;
+using Text = std::string Values::*; // a text member of the values
 
 //! A row of the page and where its value is in the values of the form
 struct Row {
     const char* key;
     const char* label;
-    std::string Values::* value;
+    Text value;
     bool item; //!< the choice whether the item can be in the menu
     const char* note;
 };
