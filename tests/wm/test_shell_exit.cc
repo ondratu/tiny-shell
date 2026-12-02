@@ -50,6 +50,10 @@ pid_t start_shell(const std::string& program)
         setenv("XDG_CONFIG_HOME", "/nonexistent", 1);
         setenv("XDG_CONFIG_DIRS", "/nonexistent", 1);
         setenv("HOME", "/nonexistent", 1);
+        // never the buses of the machine: the shell would wait for its sleep
+        // and take the status icons of the session
+        setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent", 1);
+        setenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent", 1);
         execl(program.c_str(), program.c_str(), static_cast<char*>(nullptr));
         _exit(127);
     }

@@ -51,6 +51,8 @@ class PrivateBus {
     {
         stop();
         if (!dir.empty()) {
+            // the daemon was killed; remove_all of OpenBSD keeps a socket
+            unlink((dir + "/socket").c_str());
             std::error_code error;
             std::filesystem::remove_all(dir, error);
         }
