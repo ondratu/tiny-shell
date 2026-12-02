@@ -15,7 +15,7 @@ what was left out on purpose, with the reason, is in
 
 - Applications of the launcher grouped by category, like the Applications Menu
   extension of GNOME Shell
-- More in the configuration file: key bindings, panel layout, plugins
+- More in the configuration file: key bindings, panel layout
 - No flicker: double buffered drawing of the panel and the dock
 - The activation of applications over D-Bus (`DBusActivatable`)
 
@@ -23,10 +23,9 @@ what was left out on purpose, with the reason, is in
 
 - Virtual desktops (there is one desktop now), with moving windows between
   them like GNOME
-- More Lua plugins and what they need: a slider and a switch in the window of a
-  widget, key bindings and window events for scripts, a generic D-Bus binding;
-  and plugins for bluetooth and volume. The plugins of the battery, the network,
-  the load of the computer and the weather are done, see [Plugins](plugins.md)
+- More [Lua plugins](plugins.md), for example bluetooth and volume, and what
+  they need: a slider and a switch in the window of a widget, key bindings and
+  window events for scripts, a generic D-Bus binding
 - Window snapping to the screen edges and half-screen maximize
 - Screen lock: a switch of the user from the lock screen
 - Status icons: tooltips and the overlay icon

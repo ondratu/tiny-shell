@@ -10,10 +10,9 @@ libraries. It targets embedded Linux systems that run Xorg, and it is also a
 proof of concept: a way to learn Xlib properly and to squeeze out of it as much
 as it can give.
 
-**Status:** a working prototype. It manages, decorates, moves, resizes,
-minimizes, maximizes and closes windows, and has a panel, a dock, a run
-dialog, an application launcher, a clock and a screen lock. See the [roadmap](roadmap.md) for
-what is planned.
+**Status:** a working prototype that you can use as your window manager. See the
+[features](features.md) for what is there and the [roadmap](roadmap.md) for what
+is planned.
 
 ![The desktop of tiny-shell](static/screenshots/desktop-day.png)
 
@@ -21,25 +20,25 @@ what is planned.
 
 - A reparenting window manager with title bars, buttons and borders drawn by
   tiny-shell itself.
-- A small shell around it: top panel with the main menu, a dock with the icons
-  of running windows, a run dialog.
-- A set of freedesktop.org standards implemented as faithfully as possible
-  (ICCCM, EWMH, Desktop Entry, Icon Theme), so that ordinary applications just
-  work.
+- A small shell around it: a panel with the main menu, the clock and the icons
+  of programs, a dock, a launcher with search and a run dialog.
+- A few small programs: settings, a font viewer, wallpapers and a screen lock.
+- Plugins of the panel written in [Lua](plugins.md).
+- Freedesktop.org standards implemented as faithfully as possible (ICCCM, EWMH,
+  Desktop Entry, Icon Theme), so that ordinary applications just work.
 - A tiny widget toolkit (`lib/`, the library `libtiny-widgets.a`), made of plain
-  X windows and Xft text, loosely inspired by GTK. It exists to serve the shell,
-  the settings and the font viewer and the Lua plugins of the panel, not
-  to be reused: it knows nothing about window management.
+  X windows and Xft text, loosely inspired by GTK. It exists to serve the shell
+  and its programs, not to be reused: it knows nothing about window management.
 
 ## What it is not
 
-- Not a desktop environment. No file manager, full session manager or desktop icons
-  (use an external tool such as idesk if you need them).
+- Not a desktop environment. No file manager, full session manager or desktop
+  icons (use an external tool such as idesk if you need them).
 - Not a compositor. No transparency, shadows or animations.
 - Not a Wayland compositor and not planned to be one. X11 on Xorg only.
 - Not a replacement for a full GNOME or KDE session on a desktop computer.
-- Not themable to the last pixel. There is one look, which can be scaled
-  (`[theme] scale` in the configuration file) and configured within reason.
+- Not themable to the last pixel. There are two looks, dark and light, which can
+  be scaled and configured within reason.
 
 ## Where to go next
 

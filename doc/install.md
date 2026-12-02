@@ -113,10 +113,7 @@ The files:
   `share/xsessions/tiny-shell.desktop`, which puts "Tiny Shell" in the list of
   sessions of the display managers (see the section below).
 - `share/tiny-shell/plugins`: the plugins that come with the shell (the battery,
-  the network, the system monitor and the weather), see [Plugins](plugins.md). They use programs
-  that the system has and are not needed to build: `nmcli` (NetworkManager),
-  `ip` and `iw` on Linux, `ifconfig` on the BSD systems, `sysctl`, `top`, `vmstat`, `swapctl` and `netstat` of the BSD
-  systems for the system monitor, `curl` for the weather.
+  the network, the system monitor and the weather), see [Plugins](plugins.md).
 - `share/backgrounds/tiny-shell`: the wallpapers, the hazel by day and the hazel
   by night (JPEG, 1920x1080), which are the defaults of the light and the dark
   style.
@@ -125,6 +122,27 @@ The files are searched in `$XDG_DATA_HOME`, `$XDG_DATA_DIRS` and
 `/usr/local/share`. To try the shell from the build directory with the data from
 the repository, run it with `XDG_DATA_DIRS=$PWD/data:/usr/share` and `build` in
 the `PATH` (the script `tools/run-xephyr.sh` does it).
+
+## Programs that are used at run time
+
+None of them is needed to build or to start the shell. A missing one only takes
+away what is in the second column.
+
+| Program | What needs it | Debian and Ubuntu package |
+| ------- | ------------- | ------------------------- |
+| `xterm`, or what `[commands] terminal` names | Terminal in the main menu, Super + T, applications with `Terminal=true` | `xterm` |
+| `xkill` | Force Quit in the main menu | `x11-utils` |
+| `setxkbmap` | the layouts of `[keyboard]` | `x11-xkb-utils` |
+| `xrandr` | the position of the secondary monitor | `x11-xserver-utils` |
+| `systemctl`, `shutdown`, `zzz` | restart, shutdown and sleep where logind does not do it, see [Configuration](configuration.md#restart-shutdown-and-sleep) | part of the system |
+| `dbus-run-session` | a session bus where the system has none | `dbus` |
+| `unix_chkpwd` | checking the password of the screen lock without PAM, see [Screen lock](lock.md) | `libpam-modules-bin` |
+| `curl` | the weather plugin | `curl` |
+| `nmcli` | the network plugin on Linux: connecting and the Wi-Fi networks | `network-manager` |
+| `ip`, `iw` | the network plugin on Linux without NetworkManager | `iproute2`, `iw` |
+| `ifconfig`, `netstat` | the network and system monitor plugins on the BSD systems | part of the system |
+| `sysctl`, `apm`, `envstat`, `top`, `vmstat`, `swapctl`, `swapinfo` | the battery and system monitor plugins on the BSD systems | part of the system |
+| `gtk-update-icon-cache`, `update-desktop-database` | `make install` refreshes the caches when they are there | `libgtk-3-bin`, `desktop-file-utils` |
 
 ## Trying it
 

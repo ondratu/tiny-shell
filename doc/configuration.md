@@ -26,8 +26,8 @@ font = DejaVu Sans,sans
 # The size in points at the scale 1, from 4 to 96
 font_size = 12
 # The colors of everything the shell draws, the title bars of the windows
-# included: dark (the default) or light. The panel, the dock, the launcher and the lock
-# screen can differ,# see [panel], [dock], [launcher] and [lock] style
+# included: dark (the default) or light. The panel, the dock, the launcher and
+# the lock screen can differ, see [panel], [dock], [launcher] and [lock] style
 style = dark
 # The style of the font, a name that the family has ("Bold", "Italic"); empty
 # is the default style. The title bars are always bold.
@@ -174,7 +174,7 @@ Hibernate are in the menu when it can do them for you, and where it wants a
 password it asks the polkit agent of your session (tiny-shell has none of its
 own, so without one it refuses and a dialog says why). A restart or a shutdown
 that logind does not allow is left to the command. The commands are also in
-`tiny-settings` (Commands in the section Power).
+`tiny-settings` (Commands, **Edit…**, in the section Power).
 
 Without logind and without the keys the commands of `[commands]` are these,
 chosen when tiny-shell is built:
@@ -284,8 +284,9 @@ virtual machine), or that hang the computer with it. The default is `yes`.
 
 A program that plays a video and asks the X server not to save the power
 (`xdg-screensaver reset` or `XResetScreenSaver`, as some video players do)
-keeps the display on; one that asks through D-Bus only (`org.freedesktop.ScreenSaver`)
-does not, because the shell has no service for that yet (`org.freedesktop.ScreenSaver`).
+keeps the display on; one that asks only through D-Bus
+(`org.freedesktop.ScreenSaver`) does not, because the shell has no such service
+yet.
 
 The lock itself follows the display: `[lock] delay` counts from the moment the
 display goes off, and a lock that comes after it stays dark until the next
@@ -536,7 +537,7 @@ monitor.
 
 Save in `tiny-settings` makes the shell read `[monitors]` again at once (the
 same message), so the primary monitor and the position are changed without a new
-login; the other settings still need one. A monitor that is plugged in or out,
+login. A monitor that is plugged in or out,
 or moved by `xrandr`, is used at once. The position needs a server with more
 than one output: a nested X server like Xephyr has a single one, so there is
 nothing to move there (try it on a real display, or `xrandr --listmonitors`
