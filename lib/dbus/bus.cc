@@ -9,11 +9,6 @@ namespace {
 constexpr const char* bus_name = "org.freedesktop.DBus";
 constexpr const char* bus_path = "/org/freedesktop/DBus";
 
-//! `RequestName`: fail at once instead of waiting in the queue
-constexpr uint32_t do_not_queue = 4;
-constexpr uint64_t primary_owner = 1;
-constexpr uint64_t already_owner = 4;
-
 //! A sender that the bus writes into the signals as it is: a unique name, or
 //! the bus itself. Another name has an owner that has to be looked up.
 bool needs_owner(const std::string& sender)
@@ -246,26 +241,11 @@ void Bus::tell_later(Id id)
     later.insert(*timer);
 }
 
-void Bus::request_name(const std::string& wanted,
-                       const std::function<void(bool owned)>& done)
+Bus::Id Bus::request_name(const std::string& wanted,
+                          const std::function<void(bool owned)>& done)
 {
-    const Id id =
-            call(bus_call("RequestName",
-                          {Value::string(wanted), Value::uint32(do_not_queue)}),
-                 [done](const Message& reply) {
-                     const uint64_t result = reply.arg(0).as_uint();
-                     done(reply.type == Message::Type::Return &&
-                          (result == primary_owner || result == already_owner));
-                 });
-    if (id == 0) { // a name that can't be sent: say so from the loop
-        const auto timer = std::make_shared<tiny::Timers::Id>(0);
-        *timer =
-                timers.after(std::chrono::milliseconds(0), [this, done, timer] {
-                    later.erase(*timer);
-                    done(false);
-                });
-        later.insert(*timer);
-    }
+    return call(request_name_call(wanted),
+                [done](const Message& reply) { done(name_granted(reply)); });
 }
 
 void Bus::release_name(const std::string& owned)
