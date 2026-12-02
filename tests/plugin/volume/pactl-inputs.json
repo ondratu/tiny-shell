@@ -1,0 +1,2 @@
+[{"index":101,"channel_map":"front-left,front-right","mute":false,"volume":{"front-left":{"value":65536},"front-right":{"value":65536}},"properties":{"application.name":"Firefox","media.name":"A video"}},
+{"index":102,"channel_map":"mono","mute":true,"volume":{"mono":{"value":19661}},"properties":{"media.name":"beep"}}]

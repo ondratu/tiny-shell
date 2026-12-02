@@ -1,17 +1,18 @@
 # Plugins
 
-Plugins add small things to the panel: the charge of the battery, the weather,
-a monitor of the processor. A plugin is a few lines of [Lua](https://www.lua.org/)
+Plugins add small things to the panel: the charge of the battery, the volume,
+the weather, a monitor of the processor. A plugin is a few lines of [Lua](https://www.lua.org/)
 that tiny-shell runs for you; it can show a text or a button in the panel, ask a
 program of the system for what it needs, and have settings of its own.
 
-Four plugins come with tiny-shell:
+Five plugins come with tiny-shell:
 
 | Plugin | What it does | Switched on |
 | ------ | ------------ | ----------- |
 | **Battery** | A battery with the percentage next to it. The icon follows the charge (full, good, low, empty) and has a bolt while the computer is on mains (charging or full). A click shows the state in words. Linux, FreeBSD, OpenBSD and NetBSD; a computer without a battery shows nothing. | yes |
 | **Network** | The connection of the computer: a cable, or the Wi-Fi with the strength of its signal. A click lists every adapter with its addresses and speed and the Wi-Fi networks in range, and lets you connect, disconnect and turn an adapter off. Below is what each system can do. | yes |
 | **System monitor** | The load of the computer: the processor, the memory, the swap and the network, each as a button with an icon and a number that you can switch off alone. A click opens the details. Linux, FreeBSD, OpenBSD and NetBSD. See below. | no |
+| **Volume** | The speaker with the level of the volume. The wheel over it changes the volume and shows it on the screen; a click opens a mixer with the output and its balance, the microphone, the programs that play and the choice of the devices. Without sound the icon stays, dimmed. Linux. See below. | yes |
 | **Weather** | The symbol of the weather and the temperature, from [open-meteo.com](https://open-meteo.com/) (free, no account; needs `curl`). A click opens a window like the one of GNOME: the town, the weather now, the feeling, the humidity, the wind, the pressure and the forecast for the next five days. Nothing changes by itself. | no, it needs a town first |
 
 How to write your own is in [Writing plugins](developers/plugins.md).
@@ -148,6 +149,47 @@ Every system calls "used memory" something a little different, so the number
 may differ from the one that another program shows by a few percent. DragonFly
 BSD and macOS are not supported yet; the plugin says so in the log and shows
 nothing.
+
+## The volume
+
+The icon in the panel is the speaker with as many waves as the volume is high,
+and a crossed speaker while the sound is muted. **The wheel over the icon**
+changes the volume by 5 % a step; the new level is shown for a moment in a pill
+at the bottom of the screen. Turning the volume up also ends the mute. The wheel
+stops at 100 %; a higher level that another program set is kept until you turn it
+down.
+
+**A click opens the mixer:**
+
+- **Output**: the level, under it the **balance** (in the middle both sides play
+  as loud; to a side, the other one gets weaker) and the button that mutes. The
+  wheel and the level keep the balance.
+- **Microphone**: its level and mute.
+- **Applications**: one column for every program that plays.
+- **Output device** and **Input device**: the one in use has a ✓; a click on
+  another one switches to it.
+
+The sliders are dragged or turned by the wheel, and everything can be done with
+the keyboard (Tab, the arrows, `m` to mute). Outputs with nothing plugged into
+them are not offered.
+
+When there is no sound to control (the sound server does not run, the computer
+has no sound card, the program is missing), the icon is **dimmed instead of
+hidden**, so it can be told from a plugin that is off; the window says what is
+wrong, and the plugin tries again by itself.
+
+The plugin uses the first of these that answers:
+
+| System | Program | What it can do |
+| ------ | ------- | -------------- |
+| PulseAudio, or PipeWire with `pipewire-pulse` | `pactl` (16 or newer) | everything above |
+| PipeWire | `wpctl` (WirePlumber), `pw-dump` and `pw-cli` | everything above |
+| ALSA without a sound server | `amixer` | the volume, the balance, the microphone and the other controls of the card; no programs and no choice of the device |
+
+The settings are **Show the volume in percent** (no by default), **Step of the
+wheel** (5 %) and **Seconds between the checks** (3): how soon a change made by a
+key or another program is seen in the panel. The plugin does not take the keys
+of the volume of a keyboard.
 
 ## The weather
 
