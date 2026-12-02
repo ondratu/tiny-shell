@@ -76,10 +76,11 @@ The logo at the left of the panel opens a menu with these items, in groups
   terminal of `[commands] terminal` (without the `-e` at its end).
 - **Force Quit** starts `xkill`: click a window to end its program.
 - **Suspend** and **Hibernate** lock the screen and then put the computer to
-  sleep; they are shown only where there is a command for them (see
-  [Configuration](configuration.md#restart-shutdown-and-sleep)).
-- **Restart** and **Shutdown** ask the programs to close and run `[commands]
-  reboot` and `poweroff` (see [The session](session.md#ending-the-session)).
+  sleep; they are shown only where logind can do it or there is a command for
+  them (see [Configuration](configuration.md#restart-shutdown-and-sleep)).
+- **Restart** and **Shutdown** ask the programs to close and then restart or
+  shut down the computer, by logind or by `[commands] reboot` and `poweroff`
+  (see [The session](session.md#ending-the-session)).
 - **Lock Screen** starts `tiny-lock` (or `[commands] lock`), see [Screen lock](lock.md).
 - **Logout** asks the programs to close, so that they can ask for the unsaved
   work, and then ends tiny-shell and the session; `[session] confirm = yes` asks
