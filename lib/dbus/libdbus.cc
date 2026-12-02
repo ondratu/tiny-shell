@@ -144,12 +144,11 @@ bool append(DBusMessageIter* iter, const Value& value)
         case 'u':
             return append_basic(iter, type,
                                 static_cast<dbus_uint32_t>(value.as_uint()));
+        // the 64 bit types of libdbus are long or long long, by the system
         case 'x':
-            return append_basic(iter, type,
-                                static_cast<dbus_int64_t>(value.as_int()));
+            return append_basic<dbus_int64_t>(iter, type, value.as_int());
         case 't':
-            return append_basic(iter, type,
-                                static_cast<dbus_uint64_t>(value.as_uint()));
+            return append_basic<dbus_uint64_t>(iter, type, value.as_uint());
         case 'd':
             return append_basic(iter, type, value.as_real());
         case 's':
