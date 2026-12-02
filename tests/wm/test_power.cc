@@ -122,3 +122,13 @@ TEST(PowerTest, a_command_with_a_path_that_can_not_be_run_is_a_problem)
     EXPECT_EQ(command_problem("/opt/off-[0-9]/off"), "");
     EXPECT_EQ(command_problem(""), "");
 }
+
+TEST(PowerTest, each_action_has_its_method_of_logind)
+{
+    using tiny::wm::power_method;
+    using tiny::wm::PowerAction;
+    EXPECT_STREQ(power_method(PowerAction::Reboot), "Reboot");
+    EXPECT_STREQ(power_method(PowerAction::PowerOff), "PowerOff");
+    EXPECT_STREQ(power_method(PowerAction::Suspend), "Suspend");
+    EXPECT_STREQ(power_method(PowerAction::Hibernate), "Hibernate");
+}

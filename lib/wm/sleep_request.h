@@ -57,4 +57,39 @@ class SleepRequest {
     bool was_covered = false; //!< the screen has been locked once
 };
 
+/**
+ * @short A sleep that the shell did not start (a closed lid, another
+ * program) waits for the screen lock.
+ *
+ * logind waits only a few seconds for the shell (`InhibitDelayMaxSec`, 5 s by
+ * default) and then the computer sleeps whatever happens, so this decides only
+ * how early it may: the sooner the screen is locked, the better. The decision
+ * is made without X, like the one of `SleepRequest`.
+ */
+class SleepDelay {
+  public:
+    using Clock = SleepRequest::Clock;
+
+    //! The longest wait, below the default of logind
+    static constexpr std::chrono::milliseconds limit{4500};
+    //! How long the screen is covered before it counts: the lock draws
+    static constexpr std::chrono::milliseconds drawn{500};
+
+    //! `keyboard_taken`: another program held the keyboard before the lock was
+    //! started, so a covered screen proves nothing and the lock gets its time
+    void begin(bool keyboard_taken, Clock::time_point now = Clock::now());
+
+    bool pending() const { return deadline.has_value(); }
+
+    void cancel();
+
+    //! Whether the computer may sleep now; nothing is pending after true
+    bool check(SleepRequest::Lock lock, Clock::time_point now = Clock::now());
+
+  private:
+    std::optional<Clock::time_point> deadline;
+    std::optional<Clock::time_point> covered_at;
+    bool trust_cover = true;
+};
+
 } // namespace tiny::wm

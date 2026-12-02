@@ -120,6 +120,11 @@ TEST(OptionsTest, info_has_the_settings_and_the_directories)
     EXPECT_NE(text.find("my-poweroff"), std::string::npos);
     EXPECT_NE(text.find("Suspend command: my-suspend"), std::string::npos);
     EXPECT_NE(text.find("Hibernate command: none"), std::string::npos);
+#ifdef TINY_HAVE_DBUS
+    EXPECT_NE(text.find("D-Bus: built in"), std::string::npos);
+#else
+    EXPECT_NE(text.find("D-Bus: not built in"), std::string::npos);
+#endif
     EXPECT_NE(text.find("Wallpaper: /p/sky.jpg"), std::string::npos);
     EXPECT_NE(tiny::wm::info_text(tiny::wm::Config(), {}, {})
                       .find("Wallpaper: none"),

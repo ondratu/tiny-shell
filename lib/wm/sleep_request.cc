@@ -49,4 +49,37 @@ SleepRequest::Step SleepRequest::check(Lock lock, Clock::time_point now)
     return Step::Sleep;
 }
 
+void SleepDelay::begin(bool keyboard_taken, Clock::time_point now)
+{
+    deadline = now + limit;
+    covered_at.reset();
+    trust_cover = !keyboard_taken;
+}
+
+void SleepDelay::cancel()
+{
+    deadline.reset();
+    covered_at.reset();
+}
+
+bool SleepDelay::check(SleepRequest::Lock lock, Clock::time_point now)
+{
+    if (!pending()) {
+        return false;
+    }
+    if (lock != SleepRequest::Lock::Covering) {
+        covered_at.reset();
+    } else if (!covered_at) {
+        covered_at = now;
+    }
+    const bool covered = trust_cover && covered_at &&
+                         now - covered_at.value_or(now) >= drawn;
+    if (lock == SleepRequest::Lock::Failed || covered ||
+        now >= deadline.value_or(now)) {
+        cancel();
+        return true;
+    }
+    return false;
+}
+
 } // namespace tiny::wm

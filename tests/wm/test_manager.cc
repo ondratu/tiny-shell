@@ -1,5 +1,6 @@
 #include "fake_client.h"
 #include "wm_helpers.h"
+#include "fake_logind.h"
 #include "wm/shell_theme.h"
 
 #include <X11/keysym.h>
@@ -8511,4 +8512,252 @@ TEST_F(ManagerStartupTest, a_message_that_is_not_text_is_ignored)
     run_loop();
 
     EXPECT_TRUE(manager->startup.sequences().empty());
+}
+
+// ---- logind ----
+
+namespace {
+
+//! A manager with a system bus that has logind
+class LogindManagerTest : public ManagerTest {
+  protected:
+    void start_with_logind()
+    {
+        start();
+        manager->set_session_confirm(false);
+        manager->set_system_bus(daemon.connect(manager->get_timers()), "1");
+        daemon.pump();
+    }
+
+    //! The idle loop of the manager until `done`
+    template <typename Done>
+    bool pump_until(Done done)
+    {
+        return wait_for(
+                [&] {
+                    daemon.pump();
+                    return done();
+                },
+                800);
+    }
+
+    bool dialog_shown() const
+    {
+        return attributes_of(manager->wm_session).map_state == IsViewable;
+    }
+
+    FakeDaemon daemon;
+    FakeLogind login{daemon};
+};
+
+} // namespace
+
+TEST_F(LogindManagerTest, the_main_menu_offers_what_logind_offers)
+{
+    start();
+    auto& menu = manager->wm_panel.menu_main;
+    manager->set_sleep_commands("", "true");
+    EXPECT_TRUE(manager->can_do(tiny::wm::PowerAction::Hibernate));
+    manager->set_system_bus(daemon.connect(manager->get_timers()), "1");
+    daemon.pump();
+    menu.popup(100, 100);
+    XSync(dsp(), False);
+    // logind can suspend and says that it can't hibernate
+    EXPECT_EQ(attributes_of(menu.suspend).map_state, IsViewable);
+    EXPECT_EQ(attributes_of(menu.hibernate).map_state, IsUnmapped);
+
+    // a command that the settings name wins
+    manager->set_named_power_commands({tiny::wm::PowerAction::Hibernate});
+    XSync(dsp(), False);
+    EXPECT_EQ(attributes_of(menu.hibernate).map_state, IsViewable);
+
+    manager->set_system_bus(nullptr, "");
+    EXPECT_FALSE(manager->can_do(tiny::wm::PowerAction::Suspend));
+}
+
+TEST_F(LogindManagerTest, a_restart_is_asked_of_logind)
+{
+    start_with_logind();
+    manager->restart_command = ""; // not needed
+    daemon.answer("Reboot", {});
+
+    manager->get_actions().run("restart");
+    daemon.pump();
+
+    ASSERT_EQ(daemon.sent_of("Reboot").size(), 1u);
+    EXPECT_FALSE(dialog_shown());
+}
+
+TEST_F(LogindManagerTest, a_shutdown_that_logind_refuses_is_said)
+{
+    start_with_logind();
+    daemon.fail("PowerOff", "org.freedesktop.DBus.Error.AccessDenied",
+                "somebody else is logged in");
+
+    ::testing::internal::CaptureStderr();
+    manager->get_actions().run("shutdown");
+    daemon.pump();
+    const std::string said = ::testing::internal::GetCapturedStderr();
+
+    EXPECT_NE(said.find("somebody else is logged in"), std::string::npos);
+    EXPECT_TRUE(dialog_shown());
+}
+
+TEST_F(LogindManagerTest, a_restart_that_logind_does_not_offer_runs_the_command)
+{
+    daemon.answer("CanReboot", {tiny::dbus::Value::string("no")});
+    start_with_logind();
+    const auto marker = marker_file("tiny-manager-no-logind-");
+    manager->restart_command = "touch " + marker.string();
+
+    manager->get_actions().run("restart");
+
+    EXPECT_TRUE(wait_for([&] { return std::filesystem::exists(marker); }));
+    EXPECT_TRUE(daemon.sent_of("Reboot").empty());
+    std::filesystem::remove(marker);
+}
+
+TEST_F(LogindManagerTest, suspend_is_asked_of_logind_after_the_screen_is_locked)
+{
+    tiny::reap_children();
+    start_with_logind();
+    manager->set_lock_command("true"); // a locker that goes on alone
+    daemon.answer("Suspend", {});
+
+    manager->get_actions().run("suspend");
+    EXPECT_TRUE(daemon.sent_of("Suspend").empty());
+
+    EXPECT_TRUE(pump_until([&] {
+        manager->lock_guard->check();
+        if (manager->sleep_request.pending()) {
+            manager->check_sleep();
+        }
+        return !daemon.sent_of("Suspend").empty();
+    }));
+}
+
+TEST_F(LogindManagerTest, the_sleep_waits_until_the_screen_is_locked)
+{
+    start_with_logind();
+    manager->set_lock_command("sleep 5");
+    ASSERT_EQ(login.delays.size(), 1u);
+    FakeLocker locker;
+
+    login.sleep(true);
+    EXPECT_TRUE(manager->lock_guard->running());
+    ASSERT_TRUE(manager->sleep_delay.pending());
+    EXPECT_EQ(daemon.sent_of("SetLockedHint").size(), 1u);
+    manager->check_sleep_delay();
+    EXPECT_FALSE(login.released(0));
+
+    locker.cover();
+    ASSERT_TRUE(locker.grab());
+    manager->check_sleep_delay();
+    std::this_thread::sleep_for(tiny::wm::SleepDelay::drawn);
+    manager->check_sleep_delay();
+
+    EXPECT_TRUE(login.released(0));
+    EXPECT_EQ(manager->delay_timer, 0u);
+
+    login.sleep(false); // woken up: ready for the next time
+    daemon.pump();
+    EXPECT_EQ(login.delays.size(), 2u);
+    EXPECT_FALSE(login.released(1));
+}
+
+TEST_F(LogindManagerTest,
+       a_screen_that_can_not_be_locked_does_not_stop_the_sleep)
+{
+    start_with_logind();
+    manager->set_lock_command("/nonexistent/tiny-lock");
+
+    ::testing::internal::CaptureStderr();
+    login.sleep(true);
+    manager->check_sleep_delay();
+    const std::string said = ::testing::internal::GetCapturedStderr();
+
+    EXPECT_NE(said.find("sleeps anyway"), std::string::npos);
+    EXPECT_TRUE(login.released(0));
+}
+
+TEST_F(LogindManagerTest, a_sleep_of_somebody_else_ends_the_wait_of_the_menu)
+{
+    start_with_logind();
+    manager->set_lock_command("sleep 5");
+    manager->get_actions().run("suspend");
+    ASSERT_TRUE(manager->sleep_request.pending());
+    manager->get_actions().run("run-dialog");
+
+    login.sleep(true); // the lid
+
+    EXPECT_FALSE(manager->sleep_request.pending());
+    EXPECT_EQ(manager->sleep_timer, 0u);
+    login.sleep(false);
+    EXPECT_FALSE(manager->sleep_delay.pending());
+    EXPECT_EQ(manager->delay_timer, 0u);
+}
+
+TEST_F(LogindManagerTest, without_before_sleep_nothing_holds_up_the_sleep)
+{
+    start();
+    manager->set_lock_before_sleep(false);
+    manager->set_system_bus(daemon.connect(manager->get_timers()), "1");
+    daemon.pump();
+    EXPECT_TRUE(login.delays.empty());
+    manager->set_lock_command("sleep 5");
+
+    login.sleep(true);
+
+    EXPECT_FALSE(manager->lock_guard->running());
+    EXPECT_FALSE(manager->sleep_delay.pending());
+    manager->set_lock_before_sleep(true);
+    login.sleep(false);
+    daemon.pump();
+    EXPECT_EQ(login.delays.size(), 1u);
+    manager->set_lock_before_sleep(false);
+    EXPECT_TRUE(login.released(0));
+}
+
+TEST_F(LogindManagerTest, loginctl_lock_session_locks_the_screen)
+{
+    start_with_logind();
+    manager->set_lock_command("sleep 5");
+
+    login.lock_session();
+
+    EXPECT_TRUE(manager->lock_guard->running());
+    const auto hints = daemon.sent_of("SetLockedHint");
+    ASSERT_EQ(hints.size(), 1u);
+    EXPECT_TRUE(hints[0].arg(0).as_bool());
+}
+
+TEST_F(LogindManagerTest, a_lock_command_that_asks_logind_does_not_go_round)
+{
+    tiny::reap_children();
+    start_with_logind();
+    const auto marker = marker_file("tiny-manager-round-");
+    manager->set_lock_command("touch " + marker.string());
+    manager->get_actions().run("lock");
+    ASSERT_TRUE(wait_for([&] {
+        manager->lock_guard->check();
+        return !manager->lock_guard->running() &&
+               std::filesystem::exists(marker);
+    }));
+    std::filesystem::remove(marker);
+
+    login.lock_session(); // what the command asked for
+
+    EXPECT_FALSE(manager->lock_guard->running());
+    usleep(100000);
+    EXPECT_FALSE(std::filesystem::exists(marker));
+}
+
+TEST_F(LogindManagerTest, a_lost_system_bus_is_said)
+{
+    start_with_logind();
+    ::testing::internal::CaptureStderr();
+    daemon.close();
+    const std::string said = ::testing::internal::GetCapturedStderr();
+    EXPECT_NE(said.find("system bus is gone"), std::string::npos);
+    EXPECT_FALSE(manager->can_do(tiny::wm::PowerAction::Suspend));
 }

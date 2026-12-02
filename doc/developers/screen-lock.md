@@ -14,7 +14,7 @@ tiny-shell ──spawn──► tiny-lock ──pipe──► tiny-lock-auth ─
 
 | Program | Source | Logic | Rights | Links |
 | ------- | ------ | ----- | ------ | ----- |
-| `tiny-shell` | `src/main.cc` | `lib/wm/lock_guard.*`, `lib/wm/sleep_request.*`, the action `lock` in `lib/wm/manager.cc` | none | X |
+| `tiny-shell` | `src/main.cc` | `lib/wm/lock_guard.*`, `lib/wm/sleep_request.*`, `lib/wm/logind.*`, the action `lock` in `lib/wm/manager.cc` | none | X, libdbus-1 (optional) |
 | `tiny-lock` | `src/lock.cc` | `lib/app/lock_screen.*`, `lib/app/lock_session.*` | none | X, no libpam |
 | `tiny-lock-auth` | `src/lock_auth.cc` | `lib/app/lock_auth.*`, `lib/app/lock_pam.*`, `lib/app/lock_protocol.*`, `lib/app/lock_check.*` | none | libpam (optional) |
 | `tiny-lock-pwcheck` | `src/lock_pwcheck.cc` | `lib/app/pwcheck.*`, `lib/app/lock_check.*` | set-group-ID `shadow` or set-user-ID root | libcrypt |
@@ -74,6 +74,19 @@ before it has the grab: the grab of another program could pass for its own. For
 the same reason nothing is started when the keyboard is held already. A lock
 that gave up (`LockGuard::failed()`), that was unlocked again or that does not
 cover the screen in 15 seconds leaves the computer awake.
+
+A sleep that the shell did not start comes as `PrepareForSleep` of logind
+(`lib/wm/logind.*`). The shell holds a delay lock of logind (`Inhibit` with
+`delay`) all the time, starts the lock when the signal comes and gives the delay
+lock back when the screen has been covered for half a second, when the lock
+gave up, or after 4.5 seconds, below the 5 s that logind waits by default
+(`SleepDelay`). A covered screen proves nothing when another program held the
+keyboard before, so the whole time is given to the lock then. The delay lock is
+taken again when the computer wakes up. The signal `Lock` of the session starts
+the lock too; `Unlock` is ignored on purpose, a message on the bus must not open
+the screen. The signals are believed only from the owner of the name of logind.
+A request to lock that comes within 3 seconds after a lock that has ended is
+not followed, so a `[commands] lock` that asks logind can't go round for ever.
 
 ### The lock after the display goes off
 
