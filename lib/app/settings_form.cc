@@ -2101,6 +2101,26 @@ bool SettingsForm::edit(TextField& field, Key pressed)
     return changed;
 }
 
+//! What a choice is when nothing is set: "" is the first of most of them, a
+//! switch has the value of the shell
+std::string SettingsForm::default_choice(Field field)
+{
+    switch (field) {
+        case Field::DisplayDpms:
+        case Field::SessionAutostart:
+        case Field::SystemTray:
+        case Field::LockBeforeSleep:
+        case Field::Xsettings:
+            return "yes";
+        case Field::SessionConfirm:
+        case Field::KeyboardIndicator:
+            return "no";
+        default:
+            break;
+    }
+    return "";
+}
+
 //! The next (or the previous) value of a choice; the first one is the default
 void SettingsForm::step_choice(Field field, int direction)
 {
@@ -2203,10 +2223,11 @@ bool SettingsForm::form_key(Key pressed)
                 return true;
             case Key::Back:
             case Key::Delete: { // back to the default
-                const bool set = !text(focus_).empty();
-                field_ref(focus_).set_text("");
+                const std::string value = default_choice(focus_);
+                const bool changed = text(focus_) != value;
+                field_ref(focus_).set_text(value);
                 status_.clear();
-                return set;
+                return changed;
             }
             default:
                 return false;

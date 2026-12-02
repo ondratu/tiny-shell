@@ -3317,3 +3317,23 @@ TEST(SettingsFormCommandsTest, close_commands_does_nothing_elsewhere)
     EXPECT_EQ(form.view(), View::Form);
     EXPECT_EQ(form.section(), SettingsForm::Section::Fonts);
 }
+
+TEST(SettingsFormSwitchTest, delete_and_backspace_bring_a_switch_to_its_default)
+{
+    const std::pair<Field, const char*> switches[] = {
+            {Field::DisplayDpms, "yes"},     {Field::SessionAutostart, "yes"},
+            {Field::SystemTray, "yes"},      {Field::LockBeforeSleep, "yes"},
+            {Field::Xsettings, "yes"},       {Field::SessionConfirm, "no"},
+            {Field::KeyboardIndicator, "no"}};
+    for (const auto& [f, value] : switches) {
+        for (const Key pressed : {Key::Delete, Key::Back}) {
+            SettingsForm form = make();
+            focus_on(form, f);
+            EXPECT_FALSE(form.key(pressed)) << "it is the default already";
+            form.key(Key::Right);
+            EXPECT_TRUE(form.key(pressed));
+            EXPECT_EQ(form.text(f), value);
+            EXPECT_EQ(form.problem(f), "");
+        }
+    }
+}
