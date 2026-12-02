@@ -83,6 +83,8 @@ class TrayMenu : public tiny::Popover {
   private:
     //! Put the rows where they belong and size the menu
     void arrange();
+    //! Where the menu starts: its middle at `anchor_x`, inside of the screen
+    int left_edge() const;
 
     std::vector<std::unique_ptr<TrayMenuItem>> items;
     std::vector<std::unique_ptr<tiny::Widget>> lines;
