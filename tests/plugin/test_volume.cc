@@ -267,7 +267,9 @@ TEST_F(VolumeTest, the_window_is_a_mixer_with_the_devices)
 {
     EXPECT_TRUE(run(R"LUA(
 local view = require("view")
-local ui = {on = {}, balance_of = function() return 0.5 end}
+local chosen, selected
+local ui = {on = {choose = function(kind) chosen = kind end,
+    select = function(dev) selected = dev.id end}, balance_of = function() return 0.5 end}
 local out = {kind = "sink", id = "a", label = "Speaker", volumes = {0.5, 0.25}, default = true}
 local mic = {kind = "source", id = "m", label = "Mic", volumes = {1, 1}, muted = true, default = true}
 local other = {kind = "sink", id = "b", label = "HDMI", volumes = {1, 1}}
@@ -286,12 +288,33 @@ eq(main[2].icon, "audio-input-microphone", "the icon of the microphone")
 eq(main[2].muted, true, "muted")
 eq(window.sections[2].heading, "Applications", "programs")
 eq(window.sections[3].faders[1].on_mute, nil, "a control without a switch")
-local rows = window.sections[4].rows
-eq(rows[1].value, "✓", "the one in use")
-eq(rows[1].on_click, nil, "it is chosen already")
-yes(rows[2].on_click, "the other one")
+eq(#window.sections, 3, "no list of devices before it is asked for")
+eq(main[1].tooltip, "Speaker", "the device over its name")
+eq(main[2].tooltip, "Mic", "and of the microphone")
+eq(main[2].on_label, nil, "one microphone: nothing to choose")
+main[1].on_label()
+eq(chosen, "output", "the name opens the list")
+ui.chooser = "output"
+local list = view.popup(state, nil, ui).sections[2]
+eq(list.heading, "Output device", "the list under the faders")
+eq(list.rows[1].marked, true, "the one in use")
+eq(list.rows[2].marked, false, "the other one")
+chosen = nil
+list.rows[1].on_click()
+eq(chosen, "output", "the one in use only closes the list")
+list.rows[2].on_click()
+eq(selected, "b", "the other one is chosen")
 state.can_select = false
-eq(view.popup(state, nil, ui).sections[4].rows[2].on_click, nil, "no choice")
+window = view.popup(state, nil, ui)
+yes(window.sections[1].faders[1].on_label, "the devices can still be seen")
+ui.chooser = "output"
+list = view.popup(state, nil, ui).sections[2]
+eq(list.rows[2].on_click, nil, "no choice")
+yes(list.rows[1].on_click, "the list can be closed")
+state.can_select, ui.chooser = true, nil
+state.output = nil
+eq(view.popup(state, nil, ui).sections[2].heading, "Output device", "no output in use: the list")
+state.output = out
 out.volumes, out.muted = {0, 0}, true
 window = view.popup(state, nil, ui)
 eq(window.value, "Muted", "muted output")
@@ -657,7 +680,9 @@ TEST_F(VolumeTest, the_window_mutes_and_chooses_the_output)
     ASSERT_NE(window, static_cast<::Window>(None));
     ASSERT_TRUE(wait_for("list sink-inputs"));
     wait(200ms);
-    type_key(window, XK_Tab); // the level of the output
+    type_key(window, XK_Tab);    // the name of the output
+    type_key(window, XK_Return); // the list of the outputs
+    type_key(window, XK_Tab);    // the level of the output
     type_key(window, XK_m);
     ASSERT_TRUE(wait_for("set-sink-mute "
                          "alsa_output.pci-0000_00_1f.3.analog-stereo 1\n"));
@@ -665,8 +690,9 @@ TEST_F(VolumeTest, the_window_mutes_and_chooses_the_output)
     type_key(window, XK_Home);
     ASSERT_TRUE(wait_for("analog-stereo 32768 32768\n"));
     wait(200ms);
-    for (int i = 0; i < 30; ++i) {
-        type_key(window, XK_Tab); // to the last: the other output
+    // the mute, the level and the mute of the microphone, then the list
+    for (int i = 0; i < 5; ++i) {
+        type_key(window, XK_Tab); // to the other output
     }
     type_key(window, XK_Return);
     EXPECT_TRUE(wait_for("set-default-sink bluez_output.00_11_22_33_44_55.1"));
