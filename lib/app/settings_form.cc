@@ -423,6 +423,24 @@ void SettingsForm::set_section(Section section)
     focus_ = section_fields(section).front();
     pressed_ = NoTarget;
     scroll_ = 0;
+    show_section();
+}
+
+void SettingsForm::show_section()
+{
+    view_ = View::Form;
+    if (section_ == Section::Plugins && plugins_supported_) {
+        view_ = View::Plugins;
+        selected_ = 0;
+        first_ = 0;
+    }
+}
+
+void SettingsForm::step_section(Key pressed)
+{
+    const size_t step = pressed == Key::NextSection ? 1 : section_count - 1;
+    set_section(static_cast<Section>((static_cast<size_t>(section_) + step) %
+                                     section_count));
 }
 
 const char* SettingsForm::hint(Field field)
@@ -509,8 +527,8 @@ const char* SettingsForm::note(Field field)
         case Field::KeyboardShortcuts:
             return "The keys of the shell and what they do (not editable).";
         case Field::Plugins:
-            return "Small programs in Lua that add to the panel, like the "
-                   "battery or the weather. Switch them on and set them here.";
+            return "This build has no Lua, so plugins do not run. You can "
+                   "still switch them off or remove your own.";
         case Field::SessionConfirm:
             return "A dialog with a countdown before Logout, Restart and "
                    "Shutdown. Programs are asked to close either way.";
@@ -609,8 +627,8 @@ std::string SettingsForm::summary(Field field) const
             return layouts_summary();
         case Field::KeyboardShortcuts:
             return shortcuts_summary();
-        case Field::Plugins:
-            return plugins_summary();
+        case Field::Plugins: // the field is there only when they can't run
+            return "Not supported";
         case Field::Commands:
             return commands_summary();
         default:
@@ -1076,7 +1094,10 @@ Rect SettingsForm::cancel_rect() const
 
 int SettingsForm::rows_top() const
 {
-    return 2 * metrics_.margin + metrics_.row_height;
+    // the section has no title over its list: the panel names it
+    return view_ == View::Plugins && shows_sidebar()
+                   ? metrics_.margin
+                   : 2 * metrics_.margin + metrics_.row_height;
 }
 
 int SettingsForm::controls_top() const
@@ -1136,7 +1157,10 @@ size_t SettingsForm::visible_rows() const
 Rect SettingsForm::row_rect(size_t index) const
 {
     const auto n = static_cast<int>(index) - static_cast<int>(first_);
-    return {0, rows_top() + n * metrics_.row_height, width_,
+    const int x = view_ == View::Plugins && shows_sidebar()
+                          ? metrics_.sidebar_width
+                          : 0;
+    return {x, rows_top() + n * metrics_.row_height, std::max(1, width_ - x),
             metrics_.row_height};
 }
 
@@ -1293,20 +1317,12 @@ void SettingsForm::open_programs()
     first_ = 0;
 }
 
-std::string SettingsForm::plugins_summary() const
-{
-    if (plugins_.empty()) {
-        return "None installed";
-    }
-    const auto on = std::count_if(
-            plugins_.begin(), plugins_.end(),
-            [](const PluginRow& p) { return p.enabled && !p.remove; });
-    return std::to_string(on) + " on, " +
-           std::to_string(static_cast<long>(plugins_.size()) - on) + " off";
-}
-
 void SettingsForm::open_plugins()
 {
+    if (plugins_supported_) {
+        set_section(Section::Plugins);
+        return;
+    }
     view_ = View::Plugins;
     plugins_before_ = plugins_;
     selected_ = 0;
@@ -1455,7 +1471,9 @@ void SettingsForm::close_list(bool keep)
             }
             view_ = View::Plugins;
             selected_ = plugin_row_;
-            first_ = plugin_first_;
+            // the window may have changed while the settings showed
+            first_ = std::min(plugin_first_, max_first());
+            reveal();
             status_.clear();
             pressed_ = NoTarget;
             return;
@@ -1495,7 +1513,8 @@ void SettingsForm::close_programs(bool keep)
 
 void SettingsForm::close_plugins(bool keep)
 {
-    if (view_ == View::Plugins) {
+    // the section itself is not closed
+    if (view_ == View::Plugins && !shows_sidebar()) {
         close_list(keep);
     }
 }
@@ -1563,6 +1582,7 @@ bool SettingsForm::switch_plugin()
         return false;
     }
     row.enabled = !row.enabled;
+    status_.clear();
     return true;
 }
 
@@ -1574,6 +1594,7 @@ bool SettingsForm::remove_plugin()
         return false;
     }
     plugins_[selected_].remove = !plugins_[selected_].remove;
+    status_.clear();
     return true;
 }
 
@@ -1624,10 +1645,24 @@ bool SettingsForm::plugins_key(Key pressed)
 {
     switch (pressed) {
         case Key::Return:
+            if (shows_sidebar()) {
+                return request_save();
+            }
             close_list(true);
             return true;
         case Key::Escape:
+            if (shows_sidebar()) {
+                result_ = Result::Cancelled;
+                return true;
+            }
             close_list(false);
+            return true;
+        case Key::NextSection:
+        case Key::PrevSection:
+            if (!shows_sidebar()) {
+                return false;
+            }
+            step_section(pressed);
             return true;
         case Key::Right: // the arrow of the settings
             if (selected_ < plugins_.size() &&
@@ -1870,6 +1905,13 @@ bool SettingsForm::list_view_key(Key pressed)
 
 size_t SettingsForm::target_at(int x, int y) const
 {
+    if (shows_sidebar()) {
+        for (size_t i = 0; i < section_count; ++i) {
+            if (inside(section_rect(static_cast<Section>(i)), x, y)) {
+                return SectionAppearance + i;
+            }
+        }
+    }
     if (view_ != View::Form && view_ != View::Picker) {
         if (inside(cancel_rect(), x, y)) {
             return CancelButton;
@@ -1878,7 +1920,7 @@ size_t SettingsForm::target_at(int x, int y) const
             return SaveButton;
         }
         const int bottom = message_rect().y - metrics_.row_gap;
-        if (y < rows_top() || y >= bottom) {
+        if (x < row_rect(first_).x || y < rows_top() || y >= bottom) {
             return NoTarget;
         }
         const size_t row = first_ + static_cast<size_t>((y - rows_top()) /
@@ -1913,11 +1955,6 @@ size_t SettingsForm::target_at(int x, int y) const
                                y < preview_rect().y - metrics_.row_gap
                        ? FirstRow + row
                        : NoTarget;
-    }
-    for (size_t i = 0; i < section_count; ++i) {
-        if (inside(section_rect(static_cast<Section>(i)), x, y)) {
-            return SectionAppearance + i;
-        }
     }
     const bool in_footer = y >= footer_rect().y;
     for (const Field f : section_fields(section_)) {
@@ -2032,14 +2069,14 @@ bool SettingsForm::act(size_t target, int x)
         case CancelButton:
             if (view_ == View::Picker) {
                 close_picker();
-            } else if (view_ != View::Form) {
+            } else if (!shows_sidebar()) {
                 close_list(false);
             } else {
                 result_ = Result::Cancelled;
             }
             return true;
         case SaveButton:
-            if (view_ != View::Form && view_ != View::Picker) {
+            if (!shows_sidebar() && view_ != View::Picker) {
                 close_list(true);
                 return true;
             }
@@ -2096,6 +2133,9 @@ bool SettingsForm::request_save()
             const Field before = focus_;
             section_ = section_of(f);
             focus_ = f;
+            if (section_ != was) {
+                show_section();
+            }
             return section_ != was || focus_ != before;
         }
     }
@@ -2236,14 +2276,9 @@ bool SettingsForm::form_key(Key pressed)
             focus_ = at(place + list.size() - 1);
             return true;
         case Key::NextSection:
-        case Key::PrevSection: {
-            const auto now = static_cast<size_t>(section_);
-            set_section(static_cast<Section>(
-                    (now +
-                     (pressed == Key::NextSection ? 1 : section_count - 1)) %
-                    section_count));
+        case Key::PrevSection:
+            step_section(pressed);
             return true;
-        }
         case Key::Return:
             if (opens_list(focus_)) {
                 open_field_list();

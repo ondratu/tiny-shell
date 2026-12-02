@@ -2761,8 +2761,7 @@ SettingsForm make_plugins()
 
 } // namespace
 
-TEST(SettingsFormPluginsTest,
-     the_plugins_have_a_section_with_a_field_that_opens_the_list)
+TEST(SettingsFormPluginsTest, the_section_is_the_list_of_the_plugins)
 {
     SettingsForm form = make_plugins();
     EXPECT_STREQ(SettingsForm::section_title(SettingsForm::Section::Plugins),
@@ -2772,30 +2771,129 @@ TEST(SettingsFormPluginsTest,
     EXPECT_EQ(SettingsForm::section_of(Field::Plugins),
               SettingsForm::Section::Plugins);
     EXPECT_EQ(form.problem(Field::Plugins), "");
-    EXPECT_NE(*SettingsForm::hint(Field::Plugins), '\0');
-    EXPECT_NE(*SettingsForm::note(Field::Plugins), '\0');
-    focus_on(form, Field::Plugins);
-    EXPECT_TRUE(form.key(Key::Return));
+
+    EXPECT_TRUE(click(form, form.section_rect(SettingsForm::Section::Plugins)));
     EXPECT_EQ(form.view(), View::Plugins);
+    EXPECT_EQ(form.section(), SettingsForm::Section::Plugins);
+    EXPECT_TRUE(form.shows_sidebar());
+    // the rows are right of the panel, from the top
+    EXPECT_EQ(form.row_rect(0).x, form.sidebar_rect().width);
+    EXPECT_EQ(form.row_rect(0).y, SettingsForm::Metrics().margin);
+    EXPECT_EQ(form.row_rect(0).x + form.row_rect(0).width, 500);
 }
 
-TEST(SettingsFormPluginsTest, a_click_on_the_button_opens_the_list)
+TEST(SettingsFormPluginsTest, the_section_is_left_by_the_panel_and_the_keys)
 {
     SettingsForm form = make_plugins();
     form.set_section(SettingsForm::Section::Plugins);
-    click(form, form.button_rect(Field::Plugins));
+    EXPECT_TRUE(click(form, form.section_rect(SettingsForm::Section::Fonts)));
+    EXPECT_EQ(form.view(), View::Form);
+
+    form.set_section(SettingsForm::Section::Security);
+    EXPECT_TRUE(form.key(Key::NextSection));
+    EXPECT_EQ(form.view(), View::Plugins);
+    EXPECT_TRUE(form.key(Key::NextSection));
+    EXPECT_EQ(form.section(), SettingsForm::Section::Appearance);
+    EXPECT_EQ(form.view(), View::Form);
+    EXPECT_TRUE(form.key(Key::PrevSection));
+    EXPECT_EQ(form.view(), View::Plugins);
+    EXPECT_TRUE(form.key(Key::PrevSection));
+    EXPECT_EQ(form.section(), SettingsForm::Section::Security);
+}
+
+TEST(SettingsFormPluginsTest, a_click_left_of_a_row_switches_nothing)
+{
+    SettingsForm form = make_plugins();
+    form.open_plugins();
+    const Rect row = form.row_rect(0);
+    const int below = form.section_rect(SettingsForm::Section::Plugins).y +
+                      form.section_rect(SettingsForm::Section::Plugins).height;
+    EXPECT_FALSE(click(form, {2, below + 2, 1, 1}));
+    EXPECT_TRUE(form.plugins()[0].enabled);
+    EXPECT_TRUE(click(form, {row.x + 2, row.y + 2, 1, 1}));
+    EXPECT_FALSE(form.plugins()[0].enabled);
+}
+
+TEST(SettingsFormPluginsTest, return_and_save_save_the_form)
+{
+    SettingsForm form = make_plugins();
+    form.open_plugins();
+    EXPECT_TRUE(form.key(Key::Return));
+    EXPECT_EQ(form.result(), Result::Saved);
+
+    SettingsForm other = make_plugins();
+    other.open_plugins();
+    EXPECT_TRUE(click(other, other.save_rect()));
+    EXPECT_EQ(other.result(), Result::Saved);
+}
+
+TEST(SettingsFormPluginsTest, escape_and_cancel_close_the_form)
+{
+    SettingsForm form = make_plugins();
+    form.open_plugins();
+    EXPECT_TRUE(form.key(Key::Escape));
+    EXPECT_EQ(form.result(), Result::Cancelled);
+
+    SettingsForm other = make_plugins();
+    other.open_plugins();
+    EXPECT_TRUE(click(other, other.cancel_rect()));
+    EXPECT_EQ(other.result(), Result::Cancelled);
+}
+
+TEST(SettingsFormPluginsTest, the_section_is_not_closed_like_a_page)
+{
+    SettingsForm form = make_plugins();
+    form.open_plugins();
+    form.close_plugins(true);
     EXPECT_EQ(form.view(), View::Plugins);
 }
 
-TEST(SettingsFormPluginsTest, the_summary_counts_the_plugins_that_run)
+TEST(SettingsFormPluginsTest, save_goes_to_a_wrong_field_of_another_section)
 {
     SettingsForm form = make_plugins();
-    EXPECT_EQ(form.plugins_summary(), "2 on, 2 off");
-    EXPECT_EQ(make().plugins_summary(), "None installed");
+    focus_on(form, Field::Scale);
+    while (form.key(Key::Back)) {}
     form.open_plugins();
+    EXPECT_TRUE(click(form, form.save_rect()));
+    EXPECT_EQ(form.result(), Result::Editing);
+    EXPECT_EQ(form.view(), View::Form);
+    EXPECT_EQ(form.focus(), Field::Scale);
+}
+
+TEST(SettingsFormPluginsTest, a_change_takes_the_message_of_a_failed_write_away)
+{
+    SettingsForm form = make_plugins();
+    form.open_plugins();
+    form.reject("Not saved");
+    form.type(" ");
+    EXPECT_EQ(form.status(), "");
+    form.reject("Not saved");
     form.key(Key::Down);
-    form.key(Key::Delete); // b is removed: it does not run any more
-    EXPECT_EQ(form.plugins_summary(), "1 on, 3 off");
+    form.key(Key::Delete);
+    EXPECT_EQ(form.status(), "");
+}
+
+TEST(SettingsFormPluginsTest,
+     a_build_without_plugins_has_a_field_that_says_so_and_opens_the_list)
+{
+    SettingsForm form = make_plugins();
+    form.set_plugins_supported(false);
+    form.set_section(SettingsForm::Section::Plugins);
+    EXPECT_EQ(form.view(), View::Form);
+    EXPECT_EQ(form.summary(Field::Plugins), "Not supported");
+    EXPECT_NE(*SettingsForm::hint(Field::Plugins), '\0');
+    EXPECT_NE(*SettingsForm::note(Field::Plugins), '\0');
+
+    EXPECT_TRUE(form.key(Key::Return));
+    EXPECT_EQ(form.view(), View::Plugins);
+    EXPECT_FALSE(form.shows_sidebar());
+    EXPECT_EQ(form.row_rect(0).x, 0);
+    EXPECT_FALSE(form.key(Key::NextSection));
+    form.close_plugins(true);
+    EXPECT_EQ(form.view(), View::Form);
+
+    EXPECT_TRUE(click(form, form.button_rect(Field::Plugins)));
+    EXPECT_EQ(form.view(), View::Plugins);
 }
 
 TEST(SettingsFormPluginsTest, space_and_a_click_switch_a_plugin)
@@ -2839,6 +2937,7 @@ TEST(SettingsFormPluginsTest, delete_marks_a_plugin_of_the_user_for_removal)
 TEST(SettingsFormPluginsTest, escape_and_cancel_bring_the_switches_back)
 {
     SettingsForm form = make_plugins();
+    form.set_plugins_supported(false);
     form.open_plugins();
     form.type(" ");
     form.key(Key::Down);
@@ -2860,6 +2959,7 @@ TEST(SettingsFormPluginsTest, escape_and_cancel_bring_the_switches_back)
 TEST(SettingsFormPluginsTest, done_keeps_the_switches)
 {
     SettingsForm form = make_plugins();
+    form.set_plugins_supported(false);
     form.open_plugins();
     form.type(" ");
     EXPECT_TRUE(form.key(Key::Return)); // Return is Done
@@ -3453,6 +3553,5 @@ TEST(SettingsFormPageFieldTest, the_summary_is_the_one_of_the_field)
     EXPECT_EQ(form.summary(Field::SessionPrograms), form.programs_summary());
     EXPECT_EQ(form.summary(Field::KeyboardLayouts), form.layouts_summary());
     EXPECT_EQ(form.summary(Field::Commands), form.commands_summary());
-    EXPECT_EQ(form.summary(Field::Plugins), form.plugins_summary());
     EXPECT_EQ(form.summary(Field::KeyboardShortcuts), "11 shortcuts");
 }
