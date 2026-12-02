@@ -87,10 +87,6 @@ bool SymbolicIcons::draw(::Window target, const std::string& name, int size,
                          unsigned long color, int box_width, int box_height,
                          int box_x, int box_y)
 {
-    const Icon& icon = get(name, size, color);
-    if (icon.picture == None) {
-        return false;
-    }
     XWindowAttributes attrs;
     if (XGetWindowAttributes(display, target, &attrs) == 0) {
         return false;
@@ -102,11 +98,24 @@ bool SymbolicIcons::draw(::Window target, const std::string& name, int size,
     }
     const Picture destination =
             XRenderCreatePicture(display, target, format, 0, nullptr);
+    const bool drawn = compose(destination, name, size, color, box_width,
+                               box_height, box_x, box_y);
+    XRenderFreePicture(display, destination);
+    return drawn;
+}
+
+bool SymbolicIcons::compose(Picture destination, const std::string& name,
+                            int size, unsigned long color, int box_width,
+                            int box_height, int box_x, int box_y)
+{
+    const Icon& icon = get(name, size, color);
+    if (icon.picture == None) {
+        return false;
+    }
     XRenderComposite(display, PictOpOver, icon.picture, None, destination, 0, 0,
                      0, 0, box_x + (box_width - icon.width) / 2,
                      box_y + (box_height - icon.height) / 2, x_uint(icon.width),
                      x_uint(icon.height));
-    XRenderFreePicture(display, destination);
     return true;
 }
 

@@ -8182,6 +8182,33 @@ TEST_F(ManagerTest, one_monitor_is_the_whole_screen)
     EXPECT_LE(panel.width, root.width);
 }
 
+TEST_F(ManagerTest, the_on_screen_display_is_above_the_dock_and_stays_on_top)
+{
+    start();
+    manager->set_dock_mode(tiny::wm::DockMode::On);
+    tiny::wm::OsdContent content;
+    content.level = 0.5;
+    manager->show_osd(content, std::chrono::minutes(1));
+    const ::Window osd = manager->get_osd().get_window();
+    const XWindowAttributes at = attributes_of(osd);
+    EXPECT_NE(at.map_state, IsUnmapped);
+    EXPECT_LE(at.y + at.height, manager->dock_area().y);
+
+    manager->restack_layers();
+    EXPECT_EQ(children_of(root_window()).back(), osd);
+    // a window that appears over it makes the loop raise it again
+    EXPECT_TRUE(manager->changes_stacking(MapNotify, root_window()));
+    EXPECT_FALSE(manager->changes_stacking(MapNotify, osd));
+    EXPECT_FALSE(manager->changes_stacking(Expose, root_window()));
+
+    manager->set_dock_mode(tiny::wm::DockMode::Off);
+    EXPECT_GT(manager->osd_area().height + manager->osd_area().y,
+              manager->dock_area().y);
+    manager->hide_osd();
+    EXPECT_EQ(attributes_of(osd).map_state, IsUnmapped);
+    EXPECT_FALSE(manager->changes_stacking(MapNotify, root_window()));
+}
+
 TEST_F(TwoMonitorsTest, the_numbers_follow_a_change_of_the_monitors)
 {
     split();

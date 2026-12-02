@@ -10,7 +10,7 @@ needs (`api` in `plugin.ini`); a shell that has an older level does not run it.
 | Level | What it added |
 | ----- | ------------- |
 | 1 | the interface of this page |
-| 2 | the wheel over a button (`on_scroll`) |
+| 2 | the wheel over a button (`on_scroll`), the on-screen display (`tiny.osd`) |
 
 ## A plugin is a directory
 
@@ -102,6 +102,7 @@ Lua state, so globals are not shared between plugins.
 | `tiny.which(name)` | the path of a program that is in `PATH`, or `nil` |
 | `tiny.json.decode(text)` | a Lua value from JSON, or `nil, error`; JSON `null` is `tiny.json.null` |
 | `tiny.panel.label{...}`, `tiny.panel.button{...}` | a widget in the panel, see below |
+| `tiny.osd{...}` | shows a level at the bottom of the screen for a moment, see below |
 | `require(name)` | loads `name.lua` from the directory of the plugin (`require("lib.util")` is `lib/util.lua`); only there |
 
 `os.time`, `os.date`, `os.clock`, `os.getenv`, `os.difftime`, `string`, `table`,
@@ -265,6 +266,27 @@ list the same `id` every time.
 **A window that is too high** (a long list) is as high as the screen has room
 for and is scrolled by the wheel, Page Up and Page Down, and by the arrows that
 move the lit row; a thin bar at the right shows where it is.
+
+### The on-screen display
+
+`tiny.osd` shows a pill at the bottom of the screen of the panel, above the
+dock, like GNOME does for the volume and the brightness. It takes neither the
+keyboard nor the pointer and goes away by itself; the next call changes what it
+shows and starts its time again.
+
+```lua
+tiny.osd{
+    icon = "audio-volume-medium",
+    icon_under = "audio-volume-high",   -- optional, drawn dimmed under it
+    level = 0.45,                       -- the bar, from 0 to 1
+    text = "45 %",
+    time = 1500,                        -- milliseconds (100 to 10000)
+}
+```
+
+Every field is optional: without `level` there is no bar. Show it as an answer
+to something that the user did (the wheel, a key), not for every change that the
+plugin sees.
 
 ### Settings that change
 

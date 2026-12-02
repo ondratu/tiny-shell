@@ -549,6 +549,11 @@ int main(int argc, char** argv)
                                                                      : "dark";
         };
         services.version = tiny::wm::version_number();
+        services.show_osd = [&manager](const tiny::wm::OsdContent& content,
+                                       std::chrono::milliseconds time) {
+            manager.show_osd(content, time);
+        };
+        services.hide_osd = [&manager] { manager.hide_osd(); };
         tiny::plugin::PluginHost plugins(std::move(services));
 #ifdef TINY_HAVE_DBUS
         connect_buses(manager, root, argv[0]);

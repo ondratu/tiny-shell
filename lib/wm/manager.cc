@@ -703,6 +703,7 @@ void Manager::restack_layers()
     // pointer at the edge of the screen would not reach it
     XRaiseWindow(display, wm_dock_reveal.get_window());
     monitor_labels.raise();
+    wm_osd.raise();
 }
 
 void Manager::set_fullscreen_monitors(Window* window,
@@ -1283,6 +1284,7 @@ void Manager::main_loop()
             if (wm_dock_reveal.get_maped()) {
                 XRaiseWindow(display, wm_dock_reveal.get_window());
             }
+            wm_osd.raise();
         }
         if (!wait_for_event()) {
             running = false; // SIGTERM, SIGHUP or SIGINT
@@ -1347,13 +1349,11 @@ void Manager::main_loop()
             XRaiseWindow(display, wm_dock_reveal.get_window());
         }
 
-        // the numbers of the monitors stay over the window that was raised;
-        // only the change of another window counts, or raising them (and the
-        // strip below) would be an endless chain of events
-        raise_labels =
-                (event.type == ConfigureNotify || event.type == MapNotify) &&
-                monitor_labels.is_shown() && !monitor_labels.owns(window) &&
-                window != wm_dock_reveal.get_window();
+        // the numbers of the monitors and the on-screen display stay over the
+        // window that was raised; only the change of another window counts, or
+        // raising them (and the strip below) would be an endless chain of
+        // events
+        raise_labels = changes_stacking(event.type, window);
 
         auto signal_id = std::make_pair(event.type, window);
 
@@ -2339,6 +2339,39 @@ void Manager::set_dock_mode(DockMode mode)
     dock_mode = mode;
     dock_revealed = false;
     update_dock_visibility();
+}
+
+bool Manager::changes_stacking(int type, ::Window window) const
+{
+    if (type != ConfigureNotify && type != MapNotify) {
+        return false;
+    }
+    if (!monitor_labels.is_shown() && !wm_osd.get_maped()) {
+        return false;
+    }
+    return !monitor_labels.owns(window) &&
+           window != wm_dock_reveal.get_window() &&
+           window != wm_osd.get_window();
+}
+
+tiny::Rect Manager::osd_area() const
+{
+    tiny::Rect area = work_areas.at(choice.primary);
+    if (dock_mode != DockMode::Off && wm_dock.get_realized()) {
+        // also when it hides now: the display does not move with it
+        area.height = std::max(
+                0, std::min(area.y + area.height, dock_area().y) - area.y);
+    }
+    return area;
+}
+
+void Manager::show_osd(const OsdContent& content,
+                       std::chrono::milliseconds time)
+{
+    if (!wm_osd.get_realized()) {
+        wm_osd.realize(root, 0, 0);
+    }
+    wm_osd.show(content, osd_area(), time);
 }
 
 tiny::Rect Manager::dock_area() const
