@@ -43,8 +43,9 @@ turns red and says what is wrong, and Save waits until it is right (and shows
 the section of that field).
 
 A page that a button opens has **Done** (or Return) to keep what you did there
-and **Cancel** (or Escape) to take it back. Nothing is written before you press
-**Save** in the main form.
+and **Cancel** (or Escape) to take it back; the list of the fonts has
+**Select** instead of Done, and the shortcuts, which you only look at, have
+**Close**. Nothing is written before you press **Save** in the main form.
 
 ### The sections
 
