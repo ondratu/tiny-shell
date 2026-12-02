@@ -1,0 +1,20 @@
+# The image of the jobs has libdbus-1-dev and dbus (.github/ci/Dockerfile), but
+# a pull request that changes the Dockerfile runs its jobs in the image that is
+# published already, which may be older. This installs them when they are not
+# there (the jobs build with DBUS=yes, and the tests start a dbus-daemon of
+# their own). For the containers of the jobs, where the user is root.
+name: Make sure that D-Bus is installed
+description: Installs libdbus-1-dev and dbus when the image does not have them
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        pkg-config --exists dbus-1 && command -v dbus-daemon && exit 0
+        for try in 1 2 3; do
+          apt-get update && apt-get install -y --no-install-recommends libdbus-1-dev dbus && exit 0
+          echo "apt failed (try $try of 3)" >&2
+          sleep $((try * 20))
+        done
+        exit 1

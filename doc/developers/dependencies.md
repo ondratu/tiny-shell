@@ -20,6 +20,15 @@
   program is smaller. Lua is on by default because the plugins are what gives the
   panel a battery, a network or a weather, and it costs no more than a shared library that
   nothing needs at run time when no plugin is switched on.
+- Optional at build time, now: **libdbus-1**, the reference library of D-Bus
+  (the make variable `DBUS=auto|yes|no`; `auto`, the default, uses it when
+  `pkg-config` finds `dbus-1` and prints a notice when it does not). It is what
+  logind and the status icons of applications need. Only `tiny-shell` (and the
+  tests of the shell library) links it, and only `lib/dbus/libdbus.cc` includes
+  its headers; without it `lib/dbus/no_dbus.cc` is built and there is no bus to
+  connect to. sd-bus needs libsystemd, GDBus brings GLib: neither fits. At run
+  time the shell does not need a bus, one that is missing or goes away is not
+  an error.
 - Optional at build time, now: **libpam** (the make variable `PAM=auto|yes|no`;
   `auto` uses it when `<security/pam_appl.h>` and `-lpam` are found, there is no
   `pkg-config` file on every system). Only `tiny-lock-auth` of the

@@ -13,10 +13,10 @@ nfds_t poll_count(const std::vector<pollfd>& fds)
     return count;
 }
 
-FdWatch::Id FdWatch::add(int fd, std::function<void()> function)
+FdWatch::Id FdWatch::add(int fd, std::function<void()> function, short events)
 {
     const Id id = next_id++;
-    items[id] = {fd, std::move(function)};
+    items[id] = {fd, events, std::move(function)};
     return id;
 }
 
@@ -28,7 +28,7 @@ bool FdWatch::remove(Id id)
 void FdWatch::prepare(std::vector<pollfd>& fds, std::vector<Id>& ids) const
 {
     for (const auto& [id, item] : items) {
-        fds.push_back({item.fd, POLLIN, 0});
+        fds.push_back({item.fd, item.events, 0});
         ids.push_back(id);
     }
 }
@@ -38,7 +38,8 @@ int FdWatch::dispatch(const std::vector<pollfd>& fds,
 {
     int called = 0;
     for (size_t i = 0; i < ids.size() && first + i < fds.size(); ++i) {
-        if ((fds[first + i].revents & (POLLIN | POLLHUP | POLLERR)) == 0) {
+        const pollfd& ready = fds[first + i];
+        if ((ready.revents & (ready.events | POLLHUP | POLLERR)) == 0) {
             continue;
         }
         const auto it = items.find(ids[i]);
