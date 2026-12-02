@@ -23,6 +23,12 @@ The layout of the directories is described in
   (`lib/image/`) and `tiny::app` for the logic of the programs (`lib/app/`).
   Includes are written from `lib/`: `#include "wm/dock.h"`.
 
+- **Comments in headers** describe the interface: what a class is for, what its
+  caller passes in and reads, units and limits. What the user sees (keys,
+  buttons, texts) is described in the pages of `doc/`, the principles of the UI
+  in the [User interface guidelines](ui-guidelines.md); a header points there
+  and does not repeat them.
+
 - **Geometry is `int`.** Sizes, offsets and coordinates are `int`, like in
   Xlib structures, so that sums and differences do not wrap around. The
   size of a widget cannot be negative: the constructor and `resize()` clamp

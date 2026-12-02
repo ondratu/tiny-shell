@@ -16,65 +16,22 @@
 namespace tiny::app {
 
 /**
- * @short What the settings program shows and does, without any drawing.
+ * @short The state and the behaviour of tiny-settings, without any drawing.
  *
- * The form has a panel at its left with the sections (Appearance, Fonts,
- * Panel & Dock, Displays, Keyboard, Power, Applications, Session, Security,
- * Plugins) and the fields of the chosen section: text fields (the font, its
- * size and style, the scale, the format of the clock, the wallpaper, the
- * terminal), choices (antialiasing, hinting and subpixel order of the text,
- * the placement of the wallpaper, the mode of the dock, the icons of programs
- * in the panel: the left and right arrows, Space and a click go through the values), a button that opens the
- * list of fonts, and the buttons Cancel and Save. The fields are edited with a
- * cursor: the arrows, Home, End, Backspace and Delete work, and a click puts
- * the cursor where the pointer is. Tab goes through the fields of the section,
- * Ctrl+Page Down and Ctrl+Page Up through the sections.
+ * The owner (`src/settings.cc`) passes in the size of the window and the
+ * input, asks what is shown and where, and draws it. `set_measure()` tells how
+ * wide a text is (for the pointer), `set_plugins_supported()` whether the
+ * build can run plugins.
  *
- * A field that opens a page of its own (Layouts, Shortcuts, Programs, Plugins,
- * Commands) is not a value: it is a summary of what the page holds ("3 on, 1
- * off") and a button after it ("Edit…"), which a click, Return or Space opens.
+ * The form writes no file: when `result()` is Saved, the owner reads
+ * `clean_values()`, `programs()` and `plugins()` and writes.
  *
- * The list of fonts replaces the form: a search field above the families, one
- * family selected, and under the list the size and the style of the font and
- * a preview of a text in the selected family, size and style. Select (or
- * Return) takes the three into the form, Cancel (or Escape) goes back and
- * leaves them as they were.
- *
- * The button of Programs in the Session opens another list that replaces the
- * form: the programs of the autostart, a row for each, with the choice of a
- * click or Space to switch it on and off. Done (or Return) keeps the switches
- * in the form, Cancel (or Escape) brings them back. The owner reads
- * `programs()` when it saves.
- *
- * The section Plugins is the list of the plugins that are installed itself,
- * with the panel of the sections at its left and Cancel and Save under it: a
- * click or Space switches one on or off, Right (or the button "Settings…" at
- * the end of its row) opens the settings of the one that is selected (a list
- * of its settings: a click or the arrows go through the values of a choice, a
- * text is typed), Delete marks a plugin of the user to be removed. The owner
- * reads `plugins()` when it saves. A build that can't run plugins
- * (`set_plugins_supported(false)`) has a field there that says so, with a
- * button that opens the list in the place of the form: Done (or Return) keeps
- * what was done, Cancel (or Escape) brings it back.
- *
- * The button of Commands in the Power section opens a page like the settings of
- * a plugin, with the commands of the main menu (see `command_page()`). Done (or
- * Return) keeps what was typed, Cancel (or Escape) brings it back.
- *
- * The button of Layouts in the Keyboard opens a list in the same way: all the
- * layouts and variants of the system, a click or Space chooses one (the
- * layouts are numbered in the order they were chosen, the first one is used
- * at the start and the others are switched to) and the letters that are typed
- * go to the first name that begins with them. The button of Shortcuts opens a
- * list of the keys of the shell that only shows them.
- *
- * The owner (`tiny-settings`) tells the size of the window and the input,
- * asks for the rectangles to draw, how wide a text is (`set_measure`, for the
- * pointer) and writes the file when `result()` says Saved. All the numbers
- * are in pixels, except the size of the font, which is in points.
- *
+ * All the numbers are pixels, except the size of the font, which is in points.
  * A click is a press and a release on the same thing, so a press that moves
  * away before the release does nothing.
+ *
+ * What the user sees is described in doc/applications.md, the rules behind it
+ * in doc/developers/ui-guidelines.md.
  */
 class SettingsForm {
   public:
