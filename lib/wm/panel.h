@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -31,6 +32,9 @@ class MainMenu : public tiny::Popover {
 
     //! Without the items that are not shown
     void map_all() override;
+
+    //! The menu is opened
+    std::function<void()> on_open;
 
     //! Which of Suspend and Hibernate the menu has; none at the start
     void set_sleep_items(bool with_suspend, bool with_hibernate);

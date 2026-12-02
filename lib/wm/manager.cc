@@ -279,6 +279,11 @@ Manager::Manager(::Display* display_arg, ::Window root_arg):
         });
     };
     MainMenu& menu = wm_panel.menu_main;
+    menu.on_open = [this] {
+        if (logind) {
+            logind->refresh();
+        }
+    };
     connect_item(menu.about, "about");
     connect_item(menu.settings, "settings");
     connect_item(menu.applications, "applications");

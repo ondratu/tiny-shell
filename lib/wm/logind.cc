@@ -96,18 +96,35 @@ void Logind::on_owner(const std::string& now)
 void Logind::ask(PowerAction action)
 {
     const std::string member = std::string("Can") + power_method(action);
-    service.call(manager_call(member.c_str()), [this,
-                                                action](const Message& reply) {
-        if (reply.type != Message::Type::Return) {
-            return; // not known: the command is used
-        }
-        // "challenge": a password is asked for
-        const std::string& answer = reply.arg(0).as_string();
-        offered.at(index_of(action)) = answer == "yes" || answer == "challenge";
-        if (on_changed) {
-            on_changed();
-        }
-    });
+    service.call(manager_call(member.c_str()),
+                 [this, action](const Message& reply) {
+                     if (reply.type != Message::Type::Return) {
+                         return; // not known: the command is used
+                     }
+                     // "na": the computer can't; "no": the user may not. The others offer
+                     // it, after a password ("challenge") or when what inhibits it is done
+                     // ("inhibited" and the like); logind says so when it is asked then
+                     const std::string& answer = reply.arg(0).as_string();
+                     const bool now = answer != "na" && answer != "no";
+                     std::optional<bool>& known = offered.at(index_of(action));
+                     if (known == now) {
+                         return;
+                     }
+                     known = now;
+                     if (on_changed) {
+                         on_changed();
+                     }
+                 });
+}
+
+void Logind::refresh()
+{
+    if (owner.empty()) {
+        return;
+    }
+    for (const PowerAction action : power_actions) {
+        ask(action);
+    }
 }
 
 void Logind::perform(PowerAction action,

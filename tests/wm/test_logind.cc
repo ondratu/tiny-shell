@@ -80,6 +80,45 @@ TEST_F(LogindTest, tells_what_logind_offers)
     EXPECT_EQ(changes, 3);
 }
 
+TEST_F(LogindTest, what_an_inhibitor_holds_up_is_still_offered)
+{
+    service();
+    daemon.answer("CanReboot", {Value::string("inhibited")});
+    daemon.answer("CanPowerOff", {Value::string("inhibitor-blocked")});
+    daemon.answer("CanSuspend", {Value::string("challenge-inhibitor-blocked")});
+    const Logind& shell = start();
+    EXPECT_EQ(shell.offers(PowerAction::Reboot), true);
+    EXPECT_EQ(shell.offers(PowerAction::PowerOff), true);
+    EXPECT_EQ(shell.offers(PowerAction::Suspend), true);
+}
+
+TEST_F(LogindTest, a_refresh_asks_again_what_logind_offers)
+{
+    service();
+    Logind& shell = start();
+    ASSERT_EQ(shell.offers(PowerAction::Hibernate), false);
+    daemon.answer("CanHibernate", {Value::string("yes")});
+    daemon.fail("CanReboot", "org.freedesktop.DBus.Error.NoReply");
+    changes = 0;
+
+    shell.refresh();
+    daemon.pump();
+
+    EXPECT_EQ(shell.offers(PowerAction::Hibernate), true);
+    EXPECT_EQ(shell.offers(PowerAction::Reboot), true); // what was known stays
+    EXPECT_EQ(changes, 1);
+}
+
+TEST_F(LogindTest, a_refresh_without_logind_asks_nothing)
+{
+    daemon.fail("StartServiceByName",
+                "org.freedesktop.DBus.Error.ServiceUnknown");
+    Logind& shell = start();
+    shell.refresh();
+    daemon.pump();
+    EXPECT_TRUE(daemon.sent_of("CanReboot").empty());
+}
+
 TEST_F(LogindTest, a_logind_that_goes_away_is_asked_again_when_it_is_back)
 {
     const FakeLogind& login = service();

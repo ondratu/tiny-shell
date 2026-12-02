@@ -111,6 +111,9 @@ void MainMenu::map_all()
             item->unmap();
         }
     }
+    if (on_open) {
+        on_open();
+    }
 }
 
 void MainMenu::set_sleep_items(bool with_suspend, bool with_hibernate)

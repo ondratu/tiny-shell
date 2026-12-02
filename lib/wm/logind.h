@@ -34,6 +34,8 @@ class Logind : public PowerControl {
     //! Empty also without logind
     std::optional<bool> offers(PowerAction action) const override;
 
+    void refresh() override;
+
     void
     perform(PowerAction action,
             const std::function<void(const std::string&)>& failed) override;

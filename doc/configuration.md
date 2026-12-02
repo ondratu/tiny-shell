@@ -167,12 +167,13 @@ favorites = firefox.desktop;org.gnome.Nautilus.desktop
 
 Where logind runs (systemd or elogind, and a build with
 [D-Bus](install.md#building)), it restarts, shuts down, suspends and hibernates
-the computer: nothing has to be set. **A command that you write in
-`[commands]` wins** over logind, also when it is the same as the default. logind
-says what you may do: Suspend and Hibernate are in the menu when it can do them
-for you, and where it wants a password it asks the polkit agent of your session
-(tiny-shell has none of its own, so without one it refuses and a dialog says
-why). A restart or a shutdown that logind does not allow is left to the command.
+the computer: nothing has to be set. **A command that you write in `[commands]`
+wins** over logind, also when it is the same as the default. logind says what
+you may do (it is asked again whenever the menu is opened): Suspend and
+Hibernate are in the menu when it can do them for you, and where it wants a
+password it asks the polkit agent of your session (tiny-shell has none of its
+own, so without one it refuses and a dialog says why). A restart or a shutdown
+that logind does not allow is left to the command.
 
 Without logind and without the keys the commands of `[commands]` are these,
 chosen when tiny-shell is built:
