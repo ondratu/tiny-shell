@@ -578,9 +578,45 @@ void SettingsForm::open_field_list()
 
 bool SettingsForm::opens_list(Field field)
 {
-    return field == Field::SessionPrograms || field == Field::KeyboardLayouts ||
-           field == Field::KeyboardShortcuts || field == Field::Plugins ||
-           field == Field::Commands;
+    return *button_label(field) != '\0' && field != Field::Font;
+}
+
+const char* SettingsForm::button_label(Field field)
+{
+    switch (field) {
+        case Field::Font:
+        case Field::KeyboardLayouts:
+            return "Choose…";
+        case Field::SessionPrograms:
+        case Field::Commands:
+            return "Edit…";
+        case Field::KeyboardShortcuts:
+            return "Show";
+        case Field::Plugins:
+            return "Manage…";
+        default:
+            break;
+    }
+    return "";
+}
+
+std::string SettingsForm::summary(Field field) const
+{
+    switch (field) {
+        case Field::SessionPrograms:
+            return programs_summary();
+        case Field::KeyboardLayouts:
+            return layouts_summary();
+        case Field::KeyboardShortcuts:
+            return shortcuts_summary();
+        case Field::Plugins:
+            return plugins_summary();
+        case Field::Commands:
+            return commands_summary();
+        default:
+            break;
+    }
+    return "";
 }
 
 void SettingsForm::set_cursor_themes(std::vector<std::string> names)
@@ -954,9 +990,10 @@ Rect SettingsForm::field_rect(Field field) const
 {
     const Rect label = label_rect(field);
     const int x = label.x + metrics_.label_width;
-    // the font has the button that opens the list at its end
-    const int reserved =
-            field == Field::Font ? metrics_.choose_width + metrics_.row_gap : 0;
+    // the button of the field is at its end
+    const int reserved = *button_label(field) != '\0'
+                                 ? metrics_.choose_width + metrics_.row_gap
+                                 : 0;
     return {x, label.y, std::max(1, width_ - x - metrics_.margin - reserved),
             metrics_.row_height};
 }
@@ -964,15 +1001,21 @@ Rect SettingsForm::field_rect(Field field) const
 Rect SettingsForm::note_rect(Field field) const
 {
     const Rect r = field_rect(field);
-    return {r.x, r.y + r.height + metrics_.row_gap / 4, r.width,
+    // under the button too
+    return {r.x, r.y + r.height + metrics_.row_gap / 4,
+            std::max(1, width_ - r.x - metrics_.margin),
             metrics_.note_height - metrics_.row_gap / 4};
+}
+
+Rect SettingsForm::button_rect(Field field) const
+{
+    return {width_ - metrics_.margin - metrics_.choose_width,
+            label_rect(field).y, metrics_.choose_width, metrics_.row_height};
 }
 
 Rect SettingsForm::choose_rect() const
 {
-    const Rect label = label_rect(Field::Font);
-    return {width_ - metrics_.margin - metrics_.choose_width, label.y,
-            metrics_.choose_width, metrics_.row_height};
+    return button_rect(Field::Font);
 }
 
 Rect SettingsForm::thumbnail_rect() const
@@ -1750,6 +1793,11 @@ std::vector<wm::KeyboardLayout> SettingsForm::layouts() const
     return chosen;
 }
 
+std::string SettingsForm::shortcuts_summary() const
+{
+    return std::to_string(shortcuts_.size()) + " shortcuts";
+}
+
 std::string SettingsForm::layouts_summary() const
 {
     std::string summary;
@@ -1873,7 +1921,9 @@ size_t SettingsForm::target_at(int x, int y) const
     }
     const bool in_footer = y >= footer_rect().y;
     for (const Field f : section_fields(section_)) {
-        if (!in_footer && inside(field_rect(f), x, y)) {
+        // a field that opens a page has only its button to press
+        const Rect r = opens_list(f) ? button_rect(f) : field_rect(f);
+        if (!in_footer && inside(r, x, y)) {
             return FontField + static_cast<size_t>(f);
         }
     }
@@ -1957,24 +2007,12 @@ bool SettingsForm::act(size_t target, int x)
             return true;
         }
         case SessionProgramsField:
-            focus_ = Field::SessionPrograms;
-            open_programs();
-            return true;
         case PluginsField:
-            focus_ = Field::Plugins;
-            open_plugins();
-            return true;
         case CommandsField:
-            focus_ = Field::Commands;
-            open_commands();
-            return true;
         case KeyboardLayoutsField:
-            focus_ = Field::KeyboardLayouts;
-            open_layouts();
-            return true;
         case KeyboardShortcutsField:
-            focus_ = Field::KeyboardShortcuts;
-            open_shortcuts();
+            focus_ = fields[target - FontField];
+            open_field_list();
             return true;
         case ChooseButton:
             open_picker();

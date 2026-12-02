@@ -17,7 +17,10 @@
 // in small letters that says what it does. The choices
 // go through their values with the arrows, Space and a click; a field has a
 // cursor (the arrows, Home, End, Delete and the pointer move it). Ctrl+Page
-// Down and Ctrl+Page Up go through the sections. The button next to the font opens a list of the fonts of
+// Down and Ctrl+Page Up go through the sections. What has a page of its own
+// (the layouts and shortcuts of the keyboard, the commands, the programs of the
+// autostart, the plugins) shows a summary of it and a button that opens it.
+// The button next to the font opens a list of the fonts of
 // the system (type to search it) with the size and the style of the font and
 // a preview of a text in them. Save writes the values to the configuration
 // file of the user (never the global one) and closes the program; tiny-shell
@@ -241,7 +244,7 @@ class SettingsApp : public tiny::XftWindow {
                          DisplayHeight(display, screen) * 80 / 100));
         form.resize(w, h);
         create({title, "tiny-settings", "TinySettings", w, h,
-                tiny::scaled(start_width, scale) * 3 / 4, form.min_height(), 0,
+                tiny::scaled(start_width, scale) * 9 / 10, form.min_height(), 0,
                 true});
     }
 
@@ -784,10 +787,15 @@ class SettingsApp : public tiny::XftWindow {
     }
 
     void paint_button(const tiny::Rect& r, const std::string& label,
-                      bool enabled)
+                      bool enabled, bool focused = false)
     {
-        fill(field, r);
+        fill(focused ? selected : field, r);
         frame(enabled ? accent : rule, r);
+        if (focused) { // the frame is twice as thick
+            const int line = std::max(1, metrics.row_height / 34);
+            frame(accent, {r.x + line, r.y + line, r.width - 2 * line,
+                           r.height - 2 * line});
+        }
         text_in(ui_font, enabled ? text_color : dim, r,
                 std::max(0, (r.width - text_width(ui_font, label)) / 2), label);
     }
@@ -823,18 +831,16 @@ class SettingsApp : public tiny::XftWindow {
                 next);
     }
 
-    //! A field that opens a list: what it holds, an arrow at the end
-    void paint_list_field(const tiny::Rect& r, const std::string& label,
-                          bool focused)
+    //! A field that opens a page: what the page holds, as plain text so that
+    //! it does not look like a value, and the button that opens it
+    void paint_page_field(SettingsForm::Field id)
     {
-        fill(field, r);
-        frame(focused ? accent : rule, r);
-        const std::string next = "\xE2\x80\xBA";
-        text_in(ui_font, text_color, r, metrics.padding, label);
-        text_in(ui_font, dim, r,
-                std::max(0,
-                         r.width - metrics.padding - text_width(ui_font, next)),
-                next);
+        const tiny::Rect r = form.field_rect(id);
+        text_in(ui_font, dim, r, metrics.padding,
+                fit(ui_font, form.summary(id),
+                    std::max(1, r.width - metrics.padding)));
+        paint_button(form.button_rect(id), SettingsForm::button_label(id), true,
+                     form.focus() == id);
     }
 
     //! The box of a row of a list: filled when the row is chosen
@@ -1262,31 +1268,11 @@ class SettingsApp : public tiny::XftWindow {
                 continue;
             }
             text_in(ui_font, text_color, form.label_rect(row.id), 0, row.label);
+            if (SettingsForm::opens_list(row.id)) {
+                paint_page_field(row.id);
+                continue;
+            }
             const tiny::Rect r = form.field_rect(row.id);
-            if (row.id == SettingsForm::Field::SessionPrograms) {
-                paint_list_field(r, form.programs_summary(),
-                                 form.focus() == row.id);
-                continue;
-            }
-            if (row.id == SettingsForm::Field::Plugins) {
-                paint_list_field(r, form.plugins_summary(),
-                                 form.focus() == row.id);
-                continue;
-            }
-            if (row.id == SettingsForm::Field::Commands) {
-                paint_list_field(r, form.commands_summary(),
-                                 form.focus() == row.id);
-                continue;
-            }
-            if (row.id == SettingsForm::Field::KeyboardLayouts ||
-                row.id == SettingsForm::Field::KeyboardShortcuts) {
-                paint_list_field(r,
-                                 row.id == SettingsForm::Field::KeyboardLayouts
-                                         ? form.layouts_summary()
-                                         : "Show",
-                                 form.focus() == row.id);
-                continue;
-            }
             if (SettingsForm::is_choice(row.id)) {
                 paint_choice(r, form.choice_label(row.id),
                              form.focus() == row.id);
@@ -1297,7 +1283,9 @@ class SettingsApp : public tiny::XftWindow {
         }
         paint_notes();
         if (form.section() == SettingsForm::Section::Fonts) {
-            paint_button(form.choose_rect(), "Choose…", true);
+            paint_button(form.choose_rect(),
+                         SettingsForm::button_label(SettingsForm::Field::Font),
+                         true);
         }
         // what scrolled under the message and the buttons is covered
         fill(background, form.footer_rect());
