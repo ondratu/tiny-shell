@@ -8831,6 +8831,19 @@ TEST_F(LogindManagerTest, loginctl_lock_session_right_after_an_unlock_locks)
     std::filesystem::remove(marker);
 }
 
+TEST_F(LogindManagerTest, the_main_menu_asks_again_when_it_is_opened)
+{
+    start_with_logind(); // logind can not hibernate: "na"
+    auto& menu = manager->wm_panel.menu_main;
+    daemon.answer("CanHibernate", {tiny::dbus::Value::string("yes")});
+
+    menu.popup(100, 100);
+    daemon.pump();
+    XSync(dsp(), False);
+
+    EXPECT_EQ(attributes_of(menu.hibernate).map_state, IsViewable);
+}
+
 TEST_F(LogindManagerTest, a_lost_system_bus_is_said)
 {
     start_with_logind();

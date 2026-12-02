@@ -27,6 +27,10 @@ class PowerControl {
     //! password); empty while it is not known
     virtual std::optional<bool> offers(PowerAction action) const = 0;
 
+    //! Ask again what it offers, which may have changed meanwhile; `offers()`
+    //! keeps what it knows until the answers come
+    virtual void refresh() = 0;
+
     //! Ask for the action; `failed` gets the reason when it is refused
     virtual void
     perform(PowerAction action,
