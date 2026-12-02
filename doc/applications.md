@@ -20,7 +20,7 @@ their icons.
 `build/tiny-settings` (made by `make`) has a panel at the left with the sections
 and the fields of the chosen section. Every section has an icon before its name,
 so it is easy to find. The sections go from what you see to what the system
-does: Appearance, Fonts, Desktop, Displays, Keyboard, Power, Applications,
+does: Appearance, Fonts, Panel & Dock, Displays, Keyboard, Power, Applications,
 Session, Security and Plugins. Ctrl+Page Down and Ctrl+Page Up go through them.
 When the window is lower than the fields of a section (a small screen), the
 fields scroll with the wheel, a thin bar at the right edge shows where you are,
@@ -37,8 +37,11 @@ and Tab brings the focused field into view; Cancel and Save stay in place.
   in the shell, see [the mouse pointer](configuration.md#the-mouse-pointer)).
 - **Fonts:** the font (a family or a list of families separated by commas, like
   `DejaVu Sans,sans`), its size and style, and the rendering of text.
-- **Desktop:** the mode of the dock (Auto-hide, On, Off) and the format of the
-  clock.
+- **Panel & Dock:** the mode of the dock (Auto-hide, On, Off), the format of
+  the clock and Tray icons, Yes or No (`[panel] system_tray`: the icons of
+  programs in the panel, both kinds, see
+  [The system tray](configuration.md#the-system-tray)). Save tells the shell,
+  which adds or removes the icons at once.
 - **Displays:** the primary and the secondary monitor (a choice of the monitors
   that the system has, like `1: DP-1 1920x1080`, or Auto), where the secondary
   one is (Keep, Right, Left, Above or Below the primary one). While this section
@@ -61,7 +64,10 @@ and Tab brings the focused field into view; Cancel and Save stay in place.
   both are read after `tiny-shell --reload`. A short note under each field
   says what it does. Other things about power (what happens on a low charge)
   will come here.
-- **Applications:** the terminal.
+- **Applications:** the terminal, and App theme, Yes or No (`[theme]
+  xsettings`: GTK and Qt programs are told the theme and the font, see
+  [GTK and Qt applications](configuration.md#settings-for-gtk-and-qt-xsettings)). Save
+  tells the shell, which starts or stops telling them at once.
 - **Session:** Autostart (start the programs of `~/.config/autostart` with the
   session), Programs (the list of those programs, marked as System or User, with
   a switch for each, see [Switching programs on and off](session.md#switching-programs-on-and-off))
@@ -71,7 +77,11 @@ and Tab brings the focused field into view; Cancel and Save stay in place.
 - **Security:** Lock style (Follow the theme, Light or Dark, like the panel), Lock after, the time from the moment the display is switched off
   to the lock of the screen: Never, Immediately, 1, 2, 5, 10 or 30 minutes
   (`[lock] delay`; read after `tiny-shell --reload`), like Automatic Screen Lock
-  of GNOME.
+  of GNOME. Sleep lock, Yes or No (`[lock] before_sleep`): whether a sleep
+  that the main menu did not start, such as a closed lid, locks the screen; it
+  needs logind, see
+  [Restart, shutdown and sleep](configuration.md#restart-shutdown-and-sleep).
+  Save tells the shell, which follows it at once.
 - **Plugins:** the list of the plugins (System, User or User replacing a system one), a switch for
   each, and the settings of a plugin when it has some; see [Plugins](plugins.md).
 

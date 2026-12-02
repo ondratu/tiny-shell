@@ -81,11 +81,12 @@ comparison with other window managers is in the [comparison](comparison.md).
   put on one side of the primary one, and the number of every monitor can be
   shown in its corner (see [Configuration](configuration.md#multiple-monitors)).
 - **Settings:** `tiny-settings`, a small form with the sections Appearance,
-  Fonts, Desktop, Displays, Keyboard, Power, Applications, Session, Security and
+  Fonts, Panel & Dock, Displays, Keyboard, Power, Applications, Session, Security and
   Plugins, each with an icon, that changes the font, the
   rendering of text (antialiasing, hinting, subpixel order), the scale, the
-  wallpaper, the mode of the dock, the format of the clock, the monitors, the
-  time to switch the display off, the time to lock the screen after that and the
+  wallpaper, the mode of the dock, the format of the clock, the icons of
+  programs in the panel, the monitors, the time to switch the display off, the
+  time to lock the screen after that, the lock before a sleep and the
   terminal in the configuration file of the user (see [Applications](applications.md#settings)).
 - **Power saving of the display:** `[display] off_after` switches the display
   off after a time without input, it is Display off in `tiny-settings`. The

@@ -210,7 +210,8 @@ computer is not put to sleep and a dialog says so.
 A sleep that the shell did not start (a closed lid, the sleep key, another
 program) locks the screen too where logind runs: the shell asks logind to wait
 for it, which it does for a few seconds only (`InhibitDelayMaxSec` of
-`logind.conf`, 5 s by default). `[lock] before_sleep = no` leaves it out, for
+`logind.conf`, 5 s by default). `[lock] before_sleep = no` (Sleep lock in the
+section Security of `tiny-settings`) leaves it out, for
 example when `xss-lock` does it already. Without logind a closed lid does not
 lock the screen.
 
@@ -370,7 +371,7 @@ keeps its colors until it is started again.
 
 A settings daemon that already runs (`gsd-xsettings`, `xsettingsd`) is left
 alone and tiny-shell publishes nothing; the same happens with `[theme] xsettings
-= no`.
+= no` (App theme in the section Applications of `tiny-settings`).
 
 ### The mouse pointer
 
@@ -429,7 +430,8 @@ Not shown: tooltips, the small overlay icon, animated attention icons and the
 icons in the items of a menu. A program that was started before the shell
 registers its icon when the watcher appears, which the usual libraries do.
 
-`[panel] system_tray = no` turns the tray off. Another tray that already runs is
+`[panel] system_tray = no` (Tray icons in the section Panel & Dock of
+`tiny-settings`) turns the tray off. Another tray that already runs is
 left alone (there is a message and no tray in the panel), and the tray stops
 when another one takes the selection; the icons go back to their programs, which
 ask again when a tray announces itself. It turns the status icons of D-Bus off
