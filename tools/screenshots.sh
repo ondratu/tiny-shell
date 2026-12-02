@@ -149,6 +149,9 @@ sleep 1
 session() {
     printf '[theme]\nstyle = %s\n\n[panel]\nstyle = %s\n%s\n[dock]\nmode = on\nstyle = %s\nfavorites = %s\n' \
         "$1" "${2:-auto}" "$PANEL_EXTRA" "${3:-auto}" "$FAVORITES" >"$XDG_CONFIG_HOME/tiny-shell.ini"
+    # Suspend and Hibernate in the menu, whatever this machine can do
+    printf '[commands]\nsuspend = systemctl suspend\nhibernate = systemctl hibernate\n' \
+        >>"$XDG_CONFIG_HOME/tiny-shell.ini"
     # more sections of the configuration, for the plugins
     printf '%s' "$EXTRA" >>"$XDG_CONFIG_HOME/tiny-shell.ini"
     build/tiny-shell &
