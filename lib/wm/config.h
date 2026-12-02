@@ -116,9 +116,6 @@ struct Config {
     std::optional<std::string> suspend_command;
     std::optional<std::string> hibernate_command;
     std::string lock_command = "tiny-lock"; //!< [commands] lock
-    //! [lock] before_sleep: lock the screen before a sleep that the main menu
-    //! did not start, such as a closed lid (yes or no, needs logind)
-    bool lock_before_sleep = true;
     std::string lock_auth =
             "auto"; //!< [lock] auth: auto, pam, checker, pwcheck
     std::string lock_pam_service = "tiny-lock"; //!< [lock] pam_service
@@ -133,6 +130,9 @@ struct Config {
     //! [display] dpms: whether the shell sets the time of DPMS in the X server
     //! (the screen is covered by software whatever it says)
     bool display_dpms = true;
+    //! [lock] before_sleep: lock the screen before a sleep that the main menu
+    //! did not start, such as a closed lid (yes or no, needs logind)
+    bool lock_before_sleep = true;
     //! [dock] bar: full (the default), half (the bar as high as a half of the
     //! dock with the icons sticking out above it) or none (only the icons)
     DockBar dock_bar = DockBar::Full;
