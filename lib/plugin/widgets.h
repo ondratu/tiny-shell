@@ -10,6 +10,7 @@
 #include "container.h"
 #include "input_method.h"
 #include "label.h"
+#include "plugin/fader.h"
 #include "text_field.h"
 #include "wm/symbolic_icons.h"
 
@@ -178,10 +179,17 @@ struct PopupRow {
     const std::string& key() const { return id.empty() ? label : id; }
 };
 
-//! A group of the lines under a small heading
+//! A group under a small heading: the faders of a mixer in columns, and the
+//! lines below them
 struct PopupSection {
+    PopupSection() = default;
+    PopupSection(std::string heading_arg, std::vector<PopupRow> rows_arg):
+        heading(std::move(heading_arg)), rows(std::move(rows_arg))
+    {}
+
     std::string heading;
     std::vector<PopupRow> rows;
+    std::vector<PopupFader> faders;
 };
 
 /**
@@ -199,15 +207,17 @@ struct PopupContent {
     std::vector<PopupSection> sections;
 };
 
-//! A row of a window: the number of its section and the number in it
+//! A row or a part of a fader of a window: the number of its section and the
+//! number in it
 struct RowRef {
     int section = -1;
-    int row = -1;
+    int row = -1; //!< of the row, or of the fader when there is a `part`
+    FaderPart part = FaderPart::Row;
 
     bool valid() const { return section >= 0 && row >= 0; }
     bool operator==(const RowRef& o) const
     {
-        return section == o.section && row == o.row;
+        return section == o.section && row == o.row && part == o.part;
     }
     bool operator!=(const RowRef& o) const { return !(*this == o); }
 };
@@ -225,6 +235,7 @@ struct PopupLayout {
     int field_width = 0;        //!< of the field of a row that has one
     std::vector<Line> headings; //!< per section
     std::vector<std::vector<Line>> rows;
+    std::vector<std::vector<FaderPlace>> faders;
 };
 
 /**
@@ -239,13 +250,19 @@ popup_layout(const PopupContent& content, int line, int icon_size, int big_line,
              const std::function<int(const std::string&)>& text_width,
              const std::function<int(const std::string&)>& big_width);
 
-//! The rows that the pointer and the keys can come to, from the top
+//! The rows and the parts of the faders that the pointer and the keys can come
+//! to, from the top
 std::vector<RowRef> popup_targets(const PopupContent& content);
 
 //! The row at `y` (from the top of the whole content, not of what is shown)
 //! when the pointer can come to it; else an invalid one
 RowRef popup_row_at(const PopupLayout& layout, const PopupContent& content,
                     int y);
+
+//! The part of a fader at `x` and `y` (of the whole content) when the pointer
+//! can come to it; else an invalid one
+RowRef popup_fader_at(const PopupLayout& layout, const PopupContent& content,
+                      int x, int y);
 
 //! `scroll` kept between the top and the last place that is worth showing
 int clamp_scroll(int scroll, int content_height, int view_height);
@@ -261,7 +278,9 @@ int scroll_to_show(int scroll, int top, int bottom, int view_height);
  * than the screen has room for is scrolled by the wheel and the keys. The rows
  * that the plugin gave an action are lit under the pointer and by the arrow
  * keys, and Return or a click calls the action; a row with a field takes the
- * typed text, and Return gives it to the action.
+ * typed text, and Return gives it to the action. The sliders of the faders are
+ * dragged, turned by the wheel and moved by the keys, and every change is told
+ * at once.
  */
 class PluginPopup : public tiny::Popover {
   public:
@@ -281,6 +300,20 @@ class PluginPopup : public tiny::Popover {
     void unmap() override;
 
     void set_action(Action function) { action = std::move(function); }
+
+    //! What the user changed on a fader: the number of the function of the
+    //! part and the new level (0 to 1) or balance (-1 to 1); for the mute
+    //! button 1 when it is to be muted and 0 when not
+    using FaderAction =
+            std::function<void(int action, FaderPart part, double value)>;
+
+    void set_fader_action(FaderAction function)
+    {
+        fader_action = std::move(function);
+    }
+
+    //! What is shown now, with the changes that the user made
+    const PopupContent& content() const { return shown; }
 
     //! A step of the wheel over the widget that the window is under, which the
     //! open window covers (see `wheel_step()`)
@@ -318,6 +351,7 @@ class PluginPopup : public tiny::Popover {
     void on_key(const XEvent& e);
     void on_press(const XEvent& e);
     void on_motion(const XEvent& e);
+    void on_release(const XEvent& e);
     void paint();
     void select(RowRef row);
     void move_selection(int step);
@@ -325,6 +359,23 @@ class PluginPopup : public tiny::Popover {
     void reveal_selected();
     void activate(RowRef row);
     const PopupRow* row_of(RowRef row) const;
+    const PopupFader* fader_of(RowRef row) const;
+    //! The heading of the section and the name of a target
+    std::string name_of(RowRef row) const;
+    //! What a target is known by when the window is shown again
+    std::string key_of(RowRef row) const;
+    //! The target with the key, or an invalid one
+    RowRef find_key(const std::string& key) const;
+    //! The top and the height of a target in the content
+    PopupLayout::Line line_of(RowRef row) const;
+    bool has_target(RowRef row) const;
+    void set_fader(RowRef row, double value);
+    void nudge_fader(RowRef row, int steps);
+    void toggle_mute(RowRef row);
+    //! Where the pointer is on the slider that is dragged
+    void drag_to(int x, int y);
+    //! The keys of a part of a fader; false for a key that is not one of them
+    bool on_fader_key(KeySym keysym);
     //! The text of the field as it is drawn, and where the cursor is in it
     std::string field_text(size_t* cursor) const;
 
@@ -333,6 +384,8 @@ class PluginPopup : public tiny::Popover {
     PopupContent shown;
     PopupLayout layout;
     Action action;
+    FaderAction fader_action;
+    RowRef dragged; //!< the slider that the pointer holds
     TextField field;
     std::string field_key; //!< the row that the text in the field was typed in
     std::unique_ptr<InputMethod> input;

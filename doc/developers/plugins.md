@@ -10,7 +10,7 @@ needs (`api` in `plugin.ini`); a shell that has an older level does not run it.
 | Level | What it added |
 | ----- | ------------- |
 | 1 | the interface of this page |
-| 2 | the wheel over a button (`on_scroll`), the on-screen display (`tiny.osd`) |
+| 2 | the wheel over a button (`on_scroll`), the on-screen display (`tiny.osd`), the faders of a mixer in a window |
 
 ## A plugin is a directory
 
@@ -224,13 +224,47 @@ button:popup{
 }
 ```
 
-A section has a `heading` and `rows`; a row has a `label` at the left, a `value`
+A section has a `heading`, `rows` and `faders` (see below); a row has a `label` at the left, a `value`
 at the right and an `icon` (the label of the rows of a section moves right when one
-of them has an icon). There are at most 8 sections of 40 rows. Calling `popup`
+of them has an icon). There are at most 8 sections of 40 rows and 24 faders. Calling `popup`
 again changes the window that is open. It also opens it, takes the keyboard focus
 and puts the window over the others, so a plugin that wants to show a late answer
 asks `w:popup_open()` first and calls `popup` only when it is `true`. A button
 with text but without an icon has the text in the middle; a label has it at the left.
+
+**Faders.** A section can have `faders`, the controls of a mixer. They stand
+side by side in columns (and in more lines when the window is too narrow), above
+the rows of the section. A column has the name, a vertical slider with the level,
+the value in percent, a horizontal slider of the balance and a button that
+mutes:
+
+```lua
+{heading = "Volume", faders = {
+    {id = "speakers", label = "Output", level = 0.6, muted = false,
+     balance = 0,                        -- -1 left, 0 the middle, 1 right
+     on_level = function(level) end,     -- 0 to 1
+     on_balance = function(balance) end, -- -1 to 1
+     on_mute = function(muted) end},     -- true when it is to be muted
+}}
+```
+
+| Field | |
+| ----- | - |
+| `label`, `id` | the name over the slider; `id` tells the columns apart when the window is shown again |
+| `level` | from 0 to 1; a higher one is shown as full, with its number |
+| `balance` | there is a slider of the balance only with this field |
+| `muted`, `dim` | the state of the button; `dim` shows the column weaker and nothing happens on it |
+| `icon`, `muted_icon` | the icons of the mute button, a speaker by default; without a `muted_icon` of its own, the `icon` is struck through |
+| `on_level`, `on_balance`, `on_mute` | called with the new value; a control without a function can't be used (there is no button without `on_mute`) |
+
+The sliders are dragged, turned by the wheel over them (5 % a step, the balance
+10 %) and used with the keyboard: Tab goes from control to control, Up and Down
+move a level, Left and Right a balance (or go to the fader beside), Home and End
+are the full and the empty level (Home the middle of the balance), `m` or Space
+on the button mute. Every change calls the function at once, also many times in
+a drag, so a plugin that runs a program for it should not start a second one
+before the first has ended. While a slider is held, a `popup` that the plugin
+calls does not move it.
 
 A row can have a `badge`, a small icon that is drawn before the `value` (a
 lock for a network that has a password).

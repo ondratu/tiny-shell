@@ -841,6 +841,7 @@ int l_widget_set_icon(lua_State* L)
 
 constexpr int popup_max_sections = 8;
 constexpr int popup_max_rows = 40;
+constexpr int popup_max_faders = 24;
 
 // The readers below leave the message on the top of the stack when they
 // return false (the rest of the stack is dropped by the error)
@@ -881,8 +882,8 @@ bool field_number(lua_State* L, int index, const char* name,
     return good;
 }
 
-//! The function in the field `name` of the table at `index` (of a row) is kept
-//! in the registry (`refs`) and `number` gets its place in it
+//! The function in the field `name` of the table at `index` (of a row or of a
+//! fader) is kept in the registry (`refs`) and `number` gets its place in it
 bool field_action(lua_State* L, int index, const char* name, int& number,
                   std::vector<int>& refs)
 {
@@ -936,6 +937,40 @@ bool read_row(lua_State* L, int index, PopupRow& row, std::vector<int>& refs)
            row_action(L, index, row, refs);
 }
 
+bool read_fader(lua_State* L, int index, PopupFader& fader,
+                std::vector<int>& refs)
+{
+    if (!lua_istable(L, index)) {
+        fail(L, "a fader must be a table {label, level}");
+        return false;
+    }
+    std::optional<double> level;
+    std::optional<double> balance;
+    if (!field_string(L, index, "label", fader.label) ||
+        !field_string(L, index, "id", fader.id) ||
+        !field_string(L, index, "icon", fader.icon) ||
+        !field_string(L, index, "muted_icon", fader.muted_icon) ||
+        !field_number(L, index, "level", level) ||
+        !field_number(L, index, "balance", balance) ||
+        !field_flag(L, index, "muted", fader.muted) ||
+        !field_flag(L, index, "dim", fader.dim) ||
+        !field_action(L, index, "on_level", fader.on_level, refs) ||
+        !field_action(L, index, "on_balance", fader.on_balance, refs) ||
+        !field_action(L, index, "on_mute", fader.on_mute, refs)) {
+        return false;
+    }
+    // what is not a number is zero; a level over 1 is kept, it is shown full
+    const auto kept = [](double value, double lowest, double highest) {
+        return std::isnan(value) ? 0.0
+                                 : std::max(lowest, std::min(value, highest));
+    };
+    fader.level = kept(level.value_or(0), 0, 10);
+    if (balance) {
+        fader.balance = kept(*balance, -1, 1);
+    }
+    return true;
+}
+
 //! The list in the field `name` of a section, at most `limit` of it, each read
 //! by `read`
 template <class Item, class Read>
@@ -973,10 +1008,15 @@ bool read_section(lua_State* L, int index, PopupSection& section,
                   std::vector<int>& refs)
 {
     if (!lua_istable(L, index)) {
-        fail(L, "a section must be a table {heading, rows}");
+        fail(L, "a section must be a table {heading, rows, faders}");
         return false;
     }
     return field_string(L, index, "heading", section.heading) &&
+           read_list(L, index, "faders", popup_max_faders,
+                     "too many faders in a section", section.faders,
+                     [&refs](lua_State* state, int at, PopupFader& fader) {
+                         return read_fader(state, at, fader, refs);
+                     }) &&
            read_list(L, index, "rows", popup_max_rows,
                      "too many rows in a section", section.rows,
                      [&refs](lua_State* state, int at, PopupRow& row) {
@@ -1069,6 +1109,19 @@ int l_widget_popup_impl(lua_State* L)
                 raw->button->on_wheel(step);
             }
         };
+        entry->popup->set_fader_action([p, raw](int number, FaderPart part,
+                                                double value) {
+            if (number < 0 ||
+                static_cast<size_t>(number) >= raw->action_refs.size()) {
+                return;
+            }
+            if (part == FaderPart::Mute) {
+                lua_pushboolean(p->L, value != 0 ? 1 : 0);
+            } else {
+                lua_pushnumber(p->L, value);
+            }
+            call_ref(*p, raw->action_refs[static_cast<size_t>(number)], 1);
+        });
         entry->popup->set_action([p, raw](int number, const std::string& text) {
             if (number < 0 ||
                 static_cast<size_t>(number) >= raw->action_refs.size()) {
