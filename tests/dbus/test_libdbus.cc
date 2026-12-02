@@ -64,6 +64,7 @@ TEST(DbusConnectTest, without_the_variable_the_socket_of_the_runtime_directory)
     EXPECT_EQ(bus_address(BusType::Session, nullptr, pattern),
               "unix:path=" + escaped + "/bus");
     close(server);
+    unlink((dir + "/bus").c_str()); // remove_all of OpenBSD keeps a socket
     std::filesystem::remove_all(dir);
 }
 

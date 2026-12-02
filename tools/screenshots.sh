@@ -154,7 +154,9 @@ session() {
         >>"$XDG_CONFIG_HOME/tiny-shell.ini"
     # more sections of the configuration, for the plugins
     printf '%s' "$EXTRA" >>"$XDG_CONFIG_HOME/tiny-shell.ini"
-    build/tiny-shell &
+    # no bus of this machine: no items of logind in the menu, no status icons
+    DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent \
+        DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent build/tiny-shell &
     SHELL_PID=$!
     sleep 2
     case $TERMINAL in
