@@ -110,3 +110,51 @@ TEST(SleepRequestTest, a_new_request_forgets_the_lock_of_the_last_one)
     request.begin(t0);
     EXPECT_EQ(request.check(Lock::Returned, t0), Step::Wait);
 }
+
+using tiny::wm::SleepDelay;
+
+TEST(SleepDelayTest, nothing_is_pending_at_the_start)
+{
+    SleepDelay delay;
+    EXPECT_FALSE(delay.pending());
+    EXPECT_FALSE(delay.check(Lock::Covering, t0));
+}
+
+TEST(SleepDelayTest, the_computer_may_sleep_when_the_screen_is_drawn)
+{
+    SleepDelay delay;
+    delay.begin(false, t0);
+    EXPECT_FALSE(delay.check(Lock::Starting, t0));
+    EXPECT_FALSE(delay.check(Lock::Covering, t0));
+    EXPECT_FALSE(delay.check(Lock::Starting, t0 + SleepDelay::drawn));
+    EXPECT_FALSE(delay.check(Lock::Covering, t0 + SleepDelay::drawn));
+    EXPECT_TRUE(delay.check(Lock::Covering, t0 + 2 * SleepDelay::drawn));
+    EXPECT_FALSE(delay.pending());
+}
+
+TEST(SleepDelayTest, a_lock_that_fails_holds_nothing_up)
+{
+    SleepDelay delay;
+    delay.begin(false, t0);
+    EXPECT_TRUE(delay.check(Lock::Failed, t0));
+}
+
+TEST(SleepDelayTest, the_sleep_is_not_held_up_for_ever)
+{
+    SleepDelay delay;
+    delay.begin(false, t0);
+    EXPECT_FALSE(delay.check(Lock::Returned, t0 + SleepDelay::drawn));
+    EXPECT_TRUE(delay.check(Lock::Returned, t0 + SleepDelay::limit));
+}
+
+TEST(SleepDelayTest, with_the_keyboard_held_before_a_cover_proves_nothing)
+{
+    SleepDelay delay;
+    delay.begin(true, t0);
+    EXPECT_FALSE(delay.check(Lock::Covering, t0));
+    EXPECT_FALSE(delay.check(Lock::Covering, t0 + 4 * SleepDelay::drawn));
+    EXPECT_TRUE(delay.check(Lock::Covering, t0 + SleepDelay::limit));
+    delay.begin(false, t0);
+    delay.cancel();
+    EXPECT_FALSE(delay.check(Lock::Failed, t0));
+}

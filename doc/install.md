@@ -14,7 +14,8 @@ How to build, install and try tiny-shell, and on which systems it runs.
 
 tiny-shell needs nothing from the system but the X libraries: no D-Bus, no
 systemd, no GLib and no GPU features. Lua is used for the [plugins](plugins.md)
-when it is installed, and is not needed without them.
+and libdbus-1 for what needs D-Bus when they are installed, and neither is
+needed without them.
 
 ## Building
 
@@ -63,6 +64,13 @@ with `liblua5.4-dev` (Debian and Ubuntu), `lua-devel` (Fedora), `lua5.4-dev`
 (`make LUA=no` does not, `make LUA=yes` insists on Lua). Without Lua the
 shell is built without plugins and the build says so. The plugin code is about
 80 kB of the program; Lua itself is a shared library of the system.
+
+D-Bus is optional in the same way: with `libdbus-1-dev` (Debian and Ubuntu),
+`dbus-devel` (Fedora), `dbus-dev` (Alpine), `dbus` (FreeBSD, OpenBSD, and
+`sysutils/dbus` of pkgsrc on NetBSD) installed, `make` builds the shell with it
+(`make DBUS=no` does not, `make DBUS=yes` insists on it). It is what the shell
+needs to work with [logind](configuration.md#restart-shutdown-and-sleep) of
+systemd or elogind. Without it the build says so. At run time no bus is needed.
 
 PAM is optional: with `libpam0g-dev` (Debian and Ubuntu), `pam-devel` (Fedora) or
 `linux-pam-dev` (Alpine) installed, `make` builds the screen lock with it

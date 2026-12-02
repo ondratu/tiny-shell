@@ -329,9 +329,10 @@ void Manager::register_actions()
     actions.add("shutdown", [this] { end_session(SessionKind::Shutdown); });
     actions.add("lock", [this] { lock_screen(); });
     actions.add("suspend",
-                [this] { sleep_computer("Suspend", suspend_command); });
-    actions.add("hibernate",
-                [this] { sleep_computer("Hibernate", hibernate_command); });
+                [this] { sleep_computer("Suspend", PowerAction::Suspend); });
+    actions.add("hibernate", [this] {
+        sleep_computer("Hibernate", PowerAction::Hibernate);
+    });
     actions.add("logout", [this] { end_session(SessionKind::Logout); });
     actions.add("applications", [this] {
         if (!wm_launcher.is_open()) { // the item opens it, never closes it
@@ -957,8 +958,97 @@ void Manager::set_sleep_commands(std::string suspend, std::string hibernate)
 {
     suspend_command = std::move(suspend);
     hibernate_command = std::move(hibernate);
-    wm_panel.menu_main.set_sleep_items(!suspend_command.empty(),
-                                       !hibernate_command.empty());
+    update_sleep_items();
+}
+
+void Manager::set_named_power_commands(std::set<PowerAction> named)
+{
+    named_commands = std::move(named);
+    update_sleep_items();
+}
+
+void Manager::update_sleep_items()
+{
+    wm_panel.menu_main.set_sleep_items(can_do(PowerAction::Suspend),
+                                       can_do(PowerAction::Hibernate));
+}
+
+bool Manager::logind_decides(PowerAction action) const
+{
+    if (!logind || named_commands.count(action) > 0) {
+        return false;
+    }
+    const std::optional<bool> offered = logind->offers(action);
+    // a restart that logind does not allow is left to the command, so the
+    // item that is always there does something
+    const bool optional_item =
+            action == PowerAction::Suspend || action == PowerAction::Hibernate;
+    return offered.has_value() && (optional_item || *offered);
+}
+
+const std::string& Manager::power_command(PowerAction action) const
+{
+    switch (action) {
+        case PowerAction::Reboot:
+            return restart_command;
+        case PowerAction::PowerOff:
+            return shutdown_command;
+        case PowerAction::Suspend:
+            return suspend_command;
+        case PowerAction::Hibernate:
+            break;
+    }
+    return hibernate_command;
+}
+
+bool Manager::can_do(PowerAction action) const
+{
+    if (logind_decides(action)) {
+        return logind->offers(action).value_or(false);
+    }
+    return !power_command(action).empty();
+}
+
+void Manager::do_power(PowerAction action, const std::string& title)
+{
+    if (!logind_decides(action)) {
+        run_power_command(title, power_command(action));
+        return;
+    }
+    const std::string asked_of = std::string("logind ") + power_method(action);
+    logind->perform(action, [this, title, asked_of](const std::string& reason) {
+        tiny::error("%s: %s failed: %s", title.c_str(), asked_of.c_str(),
+                    reason.c_str());
+        wm_session.show_failure(title, asked_of, "failed: " + reason);
+    });
+}
+
+void Manager::set_system_bus(std::unique_ptr<tiny::dbus::Bus> bus,
+                             const std::string& session_id)
+{
+    logind.reset();
+    system_bus = std::move(bus);
+    if (!system_bus) {
+        update_sleep_items();
+        return;
+    }
+    system_bus->on_closed = [] {
+        tiny::error("The system bus is gone, there is no logind");
+    };
+    logind = std::make_unique<Logind>(*system_bus, session_id, getpid());
+    logind->on_changed = [this] { update_sleep_items(); };
+    logind->on_sleep = [this](bool going) { on_prepare_for_sleep(going); };
+    logind->on_lock = [this] { on_lock_request(); };
+    logind->delay_sleep(lock_before_sleep);
+    update_sleep_items();
+}
+
+void Manager::set_lock_before_sleep(bool lock)
+{
+    lock_before_sleep = lock;
+    if (logind) {
+        logind->delay_sleep(lock);
+    }
 }
 
 int Manager::next_timeout_ms() const
@@ -2015,15 +2105,16 @@ void Manager::end_session(SessionKind kind)
 {
     // without the command nothing would end the session, and the windows
     // would be closed for nothing
-    if ((kind == SessionKind::Restart && restart_command.empty()) ||
-        (kind == SessionKind::Shutdown && shutdown_command.empty())) {
+    const PowerAction action = kind == SessionKind::Restart
+                                       ? PowerAction::Reboot
+                                       : PowerAction::PowerOff;
+    if (kind != SessionKind::Logout && !can_do(action)) {
         return;
     }
-    if (kind != SessionKind::Logout && session.idle()) {
+    if (kind != SessionKind::Logout && session.idle() &&
+        !logind_decides(action)) {
         // a command that this user can't run: say it before the windows close
-        const std::string& line = kind == SessionKind::Restart
-                                          ? restart_command
-                                          : shutdown_command;
+        const std::string& line = power_command(action);
         const std::string problem = command_problem(line);
         if (!problem.empty()) {
             wm_session.show_failure(kind, line, problem);
@@ -2179,9 +2270,9 @@ void Manager::session_finish()
         running = false;
         return;
     }
-    run_power_command(session_title(kind), kind == SessionKind::Restart
-                                                   ? restart_command
-                                                   : shutdown_command);
+    do_power(kind == SessionKind::Restart ? PowerAction::Reboot
+                                          : PowerAction::PowerOff,
+             session_title(kind));
 }
 
 void Manager::run_power_command(const std::string& title,
@@ -2544,30 +2635,110 @@ size_t Manager::pointer_monitor() const
 
 void Manager::lock_screen()
 {
+    lock_asked_at = SleepDelay::Clock::now();
     lock_guard->lock();
     if (lock_guard->running() && lock_timer == 0) {
+        if (logind) {
+            logind->set_locked_hint(true);
+        }
         // the lock is watched until it says it is unlocked
         lock_timer = timers.every(std::chrono::milliseconds(500), [this] {
             lock_guard->check();
             if (!lock_guard->running()) {
                 timers.cancel(lock_timer);
                 lock_timer = 0;
+                if (logind) {
+                    logind->set_locked_hint(false);
+                }
             }
         });
     }
 }
 
-void Manager::sleep_computer(const std::string& title,
-                             const std::string& command)
+void Manager::release_input()
 {
-    // one thing at a time: not while the session ends, nor asked twice
-    if (command.empty() || !session.idle() || sleep_request.pending()) {
+    close_switcher(false);
+    if (drag_by_click) {
+        end_click_drag(true);
+    }
+    stop_move_resize(false);
+    session_release_keyboard(); // the buttons of the question still work
+}
+
+void Manager::on_lock_request()
+{
+    if (!lock_guard->running() && lock_asked_at &&
+        SleepDelay::Clock::now() - *lock_asked_at < lock_request_pause) {
         return;
     }
-    const std::string problem = command_problem(command);
-    if (!problem.empty()) {
-        wm_session.show_failure(title, command, problem);
+    release_input();
+    lock_screen();
+}
+
+void Manager::on_prepare_for_sleep(bool going)
+{
+    sleep_delay.cancel();
+    timers.cancel(delay_timer);
+    delay_timer = 0;
+    if (!going) {
         return;
+    }
+    // the computer sleeps now: a suspend of the menu that still waits for the
+    // lock must not put it to sleep again after it woke up
+    sleep_request.cancel();
+    timers.cancel(sleep_timer);
+    sleep_timer = 0;
+    if (!lock_before_sleep) {
+        return; // nothing holds up the sleep
+    }
+    release_input();
+    const bool taken = !lock_guard->running() && keyboard_held();
+    lock_screen();
+    sleep_delay.begin(taken);
+    delay_timer = timers.every(std::chrono::milliseconds(100),
+                               [this] { check_sleep_delay(); });
+}
+
+void Manager::check_sleep_delay()
+{
+    const SleepRequest::Lock state = lock_state();
+    if (!sleep_delay.check(state)) {
+        return;
+    }
+    timers.cancel(delay_timer);
+    delay_timer = 0;
+    if (state != SleepRequest::Lock::Covering) {
+        tiny::error("The screen is not locked, the computer sleeps anyway");
+    }
+    if (logind) {
+        logind->sleep_ready();
+    }
+}
+
+SleepRequest::Lock Manager::lock_state()
+{
+    if (!lock_guard->running() && lock_guard->failed()) {
+        return SleepRequest::Lock::Failed;
+    }
+    if (screen_locked()) {
+        return SleepRequest::Lock::Covering;
+    }
+    return lock_guard->running() ? SleepRequest::Lock::Starting
+                                 : SleepRequest::Lock::Returned;
+}
+
+void Manager::sleep_computer(const std::string& title, PowerAction action)
+{
+    // one thing at a time: not while the session ends, nor asked twice
+    if (!can_do(action) || !session.idle() || sleep_request.pending()) {
+        return;
+    }
+    if (!logind_decides(action)) {
+        const std::string problem = command_problem(power_command(action));
+        if (!problem.empty()) {
+            wm_session.show_failure(title, power_command(action), problem);
+            return;
+        }
     }
     close_switcher(false); // the shell lets the keyboard go
     // a program that holds the keyboard keeps the lock out, but under the
@@ -2582,7 +2753,7 @@ void Manager::sleep_computer(const std::string& title,
         return;
     }
     sleep_title = title;
-    sleep_command = command;
+    sleep_action = action;
     lock_screen();
     sleep_request.begin();
     timers.cancel(sleep_timer);
@@ -2592,22 +2763,14 @@ void Manager::sleep_computer(const std::string& title,
 
 void Manager::check_sleep()
 {
-    auto state = SleepRequest::Lock::Starting;
-    if (!lock_guard->running() && lock_guard->failed()) {
-        state = SleepRequest::Lock::Failed;
-    } else if (screen_locked()) {
-        state = SleepRequest::Lock::Covering;
-    } else if (!lock_guard->running()) {
-        state = SleepRequest::Lock::Returned;
-    }
-    const auto step = sleep_request.check(state);
+    const auto step = sleep_request.check(lock_state());
     if (step == SleepRequest::Step::Wait && sleep_request.pending()) {
         return;
     }
     timers.cancel(sleep_timer);
     sleep_timer = 0;
     if (step == SleepRequest::Step::Sleep) {
-        run_power_command(sleep_title, sleep_command);
+        do_power(sleep_action, sleep_title);
     } else if (step == SleepRequest::Step::Abort) {
         tiny::error("%s: the screen is not locked, the computer stays awake",
                     sleep_title.c_str());

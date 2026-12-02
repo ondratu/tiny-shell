@@ -87,6 +87,18 @@ std::string command_text(const std::string& command)
     return command.empty() ? "none" : command;
 }
 
+//! Whether the shell was built with D-Bus. It is asked of the build, not of
+//! lib/dbus/: the other programs that read the settings do not link libdbus.
+const char* dbus_text()
+{
+#ifdef TINY_HAVE_DBUS
+    return "built in: logind does the power items that no command is written "
+           "for";
+#else
+    return "not built in";
+#endif
+}
+
 } // namespace
 
 std::string info_text(const Config& config,
@@ -131,6 +143,9 @@ std::string info_text(const Config& config,
           "\n"
           "Hibernate command: " +
           command_text(config.hibernate_command.value_or(system.hibernate)) +
+          "\n"
+          "D-Bus: " +
+          std::string(dbus_text()) +
           "\n"
           "Applications are read from:\n";
     for (const std::string& dir : app_dirs) {

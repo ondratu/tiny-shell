@@ -10,6 +10,13 @@ set and to forget.
 - `tiny-lock` from a terminal, a script or a launcher.
 - **After the display is switched off**, when `[lock] delay` is set (see
   [the section on the order of the display and the lock](#when-the-screen-goes-off-and-is-locked)).
+- **Before the computer sleeps**, with **Suspend** and **Hibernate** of the main
+  menu, and where logind runs also when the lid is closed or another program
+  puts the computer to sleep (`[lock] before_sleep`, see
+  [Restart, shutdown and sleep](configuration.md#restart-shutdown-and-sleep)).
+- `loginctl lock-session`, where logind runs. `loginctl unlock-session` is not
+  followed: only the password opens the screen. Do not set `[commands] lock` to
+  `loginctl lock-session`, it would only ask the shell to run it again.
 - `[commands] lock` in the [configuration](configuration.md#the-lock) says
   another program (`slock`, `i3lock`, `xsecurelock`), and then the key and the
   menu start that one.
@@ -147,7 +154,7 @@ open for an empty password.
 ## Configuration
 
 See [The lock](configuration.md#the-lock): `[commands] lock` and the section
-`[lock]` (`delay`, `auth`, `pam_service`, `checker`, `pwcheck`) and `[display]` (`off_after`).
+`[lock]` (`before_sleep`, `delay`, `auth`, `pam_service`, `checker`, `pwcheck`) and `[display]` (`off_after`).
 
 PAM is asked for the service `tiny-lock`. No file is needed for it: a service
 without a file uses `other`, and on Debian and Alpine that is the login
@@ -159,11 +166,14 @@ and Arch `auth include system-auth`), or set `pam_service = login`.
 
 - It does not stop a switch to a text console (Ctrl+Alt+F1) or Ctrl+Alt+Backspace
   where the X server allows them. No program that runs inside X can.
-- It locks before the computer sleeps only when you use **Suspend** or
-  **Hibernate** of the main menu (or the actions `suspend` and `hibernate`), not
-  when the lid is closed or another program puts the computer to sleep. That, and
-  letting another user log in from the lock screen, need logind (`TODO-LOCK.md`
-  has the plan).
+- Without logind (the BSD systems, a build without D-Bus) it locks before the
+  computer sleeps only when you use **Suspend** or **Hibernate** of the main
+  menu, not when the lid is closed or another program puts the computer to
+  sleep.
+- logind waits only a few seconds before the sleep. A locker that takes longer
+  to cover the screen may leave it open for a moment after the computer wakes.
+- It can't let another user log in from the lock screen (`TODO-LOCK.md` has the
+  plan).
 - A program of the same user can start `tiny-lock-pwcheck` or `unix_chkpwd` and
   try passwords; only the wait after a wrong one limits it. It is the same with
   every locker.

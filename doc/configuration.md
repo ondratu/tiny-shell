@@ -165,8 +165,17 @@ favorites = firefox.desktop;org.gnome.Nautilus.desktop
 
 ### Restart, shutdown and sleep
 
-Without the keys the commands of `[commands]` are these, chosen when tiny-shell
-is built:
+Where logind runs (systemd or elogind, and a build with
+[D-Bus](install.md#building)), it restarts, shuts down, suspends and hibernates
+the computer: nothing has to be set. **A command that you write in
+`[commands]` wins** over logind, also when it is the same as the default. logind
+says what you may do: Suspend and Hibernate are in the menu when it can do them
+for you, and where it wants a password it asks the polkit agent of your session
+(tiny-shell has none of its own, so without one it refuses and a dialog says
+why). A restart or a shutdown that logind does not allow is left to the command.
+
+Without logind and without the keys the commands of `[commands]` are these,
+chosen when tiny-shell is built:
 
 | System | `reboot`, `poweroff` | `suspend` | `hibernate` |
 | ------ | -------------------- | --------- | ----------- |
@@ -184,8 +193,9 @@ is built:
 - On **NetBSD** only root may put the computer to sleep, so there is no default;
   with a rule of `sudo` or `doas` for it set for example
   `suspend = sudo -n /sbin/sysctl -w hw.acpi.sleep.state=3`.
-- On **Linux without systemd** set `reboot` and `poweroff` (for example
-  `doas reboot`), and `suspend` and `hibernate` if you want the items.
+- On **Linux without systemd and without elogind** set `reboot` and `poweroff`
+  (for example `doas reboot`), and `suspend` and `hibernate` if you want the
+  items.
 
 **Suspend** and **Hibernate** are in the main menu only when they have a command;
 an empty value (`suspend =`) takes the item off. On Linux the defaults are there
@@ -194,8 +204,14 @@ first (`[commands] lock`) and the command runs when the lock has covered the
 screen for 3 seconds, or after a lock command that only asks another program to
 lock and ends with success at once. If the screen can't be locked (for example
 while another program holds the keyboard), or you unlock it in the meantime, the
-computer is not put to sleep and a dialog says so. Closing the lid or pressing the sleep key does not
-go through the shell, so it does not lock the screen.
+computer is not put to sleep and a dialog says so.
+
+A sleep that the shell did not start (a closed lid, the sleep key, another
+program) locks the screen too where logind runs: the shell asks logind to wait
+for it, which it does for a few seconds only (`InhibitDelayMaxSec` of
+`logind.conf`, 5 s by default). `[lock] before_sleep = no` leaves it out, for
+example when `xss-lock` does it already. Without logind a closed lid does not
+lock the screen.
 
 If the program of a command is given with its path and you may not run it, the
 dialog says so before any window is asked to close.
@@ -220,6 +236,7 @@ here.
 | Key | Value | What it says |
 | --- | ----- | ------------ |
 | `style` | `auto`, `light`, `dark` | the colors of the lock screen; `auto` follows `[theme] style`, the others stay the same in any theme (a black lock over the light theme, or a light one over the dark theme) |
+| `before_sleep` | `yes`, `no` | lock the screen before a sleep that the main menu did not start; `yes` is the default, it needs logind (see [Restart, shutdown and sleep](#restart-shutdown-and-sleep)) |
 | `delay` | `0`, `1`, `2`, `5`, `10`, `30`, `never` | minutes from the moment the display is switched off (`[display] off_after`) to the lock; `0` locks at once, `never` is the default (see [the order of the display and the lock](lock.md#when-the-screen-goes-off-and-is-locked)) |
 | `auth` | `auto`, `pam`, `checker`, `pwcheck` | how the password is checked; `auto` takes PAM where it can work, then `unix_chkpwd`, then `tiny-lock-pwcheck` |
 | `pam_service` | a name | the PAM service, `tiny-lock` by default; no file is needed for it |

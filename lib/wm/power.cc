@@ -10,6 +10,21 @@
 
 namespace tiny::wm {
 
+const char* power_method(PowerAction action)
+{
+    switch (action) {
+        case PowerAction::Reboot:
+            return "Reboot";
+        case PowerAction::PowerOff:
+            return "PowerOff";
+        case PowerAction::Suspend:
+            return "Suspend";
+        case PowerAction::Hibernate:
+            break;
+    }
+    return "Hibernate";
+}
+
 System build_system()
 {
 #ifdef __linux__

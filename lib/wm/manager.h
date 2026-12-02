@@ -36,6 +36,8 @@
 #include "wm/session_dialog.h"
 #include "wm/session_end.h"
 #include "wm/sleep_request.h"
+#include "dbus/bus.h"
+#include "wm/logind.h"
 #include "wm/unresponsive_dialog.h"
 #include "wm/symbolic_icons.h"
 #include "wm/dock.h"
@@ -75,6 +77,25 @@ class Manager : public tiny::Object {
     //! Commands of Suspend and Hibernate in the main menu; an empty one takes
     //! the item off the menu. The screen is locked before the command runs.
     void set_sleep_commands(std::string suspend, std::string hibernate);
+
+    //! The power actions whose command the settings name; the others are done
+    //! by logind when it offers them
+    void set_named_power_commands(std::set<PowerAction> named);
+
+    //! Lock the screen before a sleep that the main menu did not start
+    //! (`[lock] before_sleep`, needs logind)
+    void set_lock_before_sleep(bool lock);
+
+    /**
+     * @short The system bus, for logind: the lock before a sleep, the lock
+     * that `loginctl lock-session` asks for, and the items of the main menu
+     * that stop or pause the computer.
+     *
+     * The bus uses `get_timers()` and `get_fd_watch()`. `session_id` is
+     * `XDG_SESSION_ID`, "" when unknown.
+     */
+    void set_system_bus(std::unique_ptr<tiny::dbus::Bus> bus,
+                        const std::string& session_id);
 
     //! Ask before the logout, the restart and the shutdown (`[session]
     //! confirm`); the applications are asked to close either way
@@ -485,6 +506,16 @@ class Manager : public tiny::Object {
     //! Run a command that ends or pauses the system and watch whether it fails
     void run_power_command(const std::string& title,
                            const std::string& command);
+    //! Whether logind does the action: the settings name no command for it
+    //! and logind says it can or can't
+    bool logind_decides(PowerAction action) const;
+    //! Whether the action can be asked for: logind or a command does it
+    bool can_do(PowerAction action) const;
+    const std::string& power_command(PowerAction action) const;
+    //! Restart, shut down, suspend or hibernate, by logind or the command
+    void do_power(PowerAction action, const std::string& title);
+    //! The items Suspend and Hibernate of the main menu
+    void update_sleep_items();
     //! Logout, restart and shutdown: see doc/session.md#ending-the-session
     void end_session(SessionKind kind);
     //! The user agreed (or did not answer): ask the windows to close
@@ -517,8 +548,18 @@ class Manager : public tiny::Object {
 
     //! Lock the screen and watch the lock (see `LockGuard`)
     void lock_screen();
-    //! Lock the screen and then run the command of Suspend or Hibernate
-    void sleep_computer(const std::string& title, const std::string& command);
+    //! Let go of the keyboard and the pointer, so the lock can have them
+    void release_input();
+    //! logind: the computer goes to sleep (true) or woke up
+    void on_prepare_for_sleep(bool going);
+    //! Whether the sleep may go on: the screen is locked, or can't be
+    void check_sleep_delay();
+    //! logind: lock the session (`loginctl lock-session`)
+    void on_lock_request();
+    //! What the lock of the screen does at the moment
+    SleepRequest::Lock lock_state();
+    //! Lock the screen and then suspend or hibernate
+    void sleep_computer(const std::string& title, PowerAction action);
     //! Look whether the screen is locked, then run the command or give up
     void check_sleep();
     //! Is there a window over the whole screen of a program that holds the
@@ -856,7 +897,18 @@ class Manager : public tiny::Object {
     SleepRequest sleep_request; //!< waits for the lock
     tiny::Timers::Id sleep_timer = 0;
     std::string sleep_title; //!< of the request that waits
-    std::string sleep_command;
+    PowerAction sleep_action = PowerAction::Suspend;
+    std::set<PowerAction> named_commands;
+    bool lock_before_sleep = true;
+    SleepDelay sleep_delay; //!< a sleep that logind waits with
+    tiny::Timers::Id delay_timer = 0;
+    //! When the lock was asked for the last time
+    std::optional<SleepDelay::Clock::time_point> lock_asked_at;
+    //! A request of logind to lock that comes sooner after a lock is not
+    //! followed: a `[commands] lock` that asks logind would go round for ever
+    static constexpr std::chrono::seconds lock_request_pause{3};
+    std::unique_ptr<tiny::dbus::Bus> system_bus;
+    std::unique_ptr<Logind> logind; //!< after the bus: it goes first
 };
 
 } // namespace tiny::wm

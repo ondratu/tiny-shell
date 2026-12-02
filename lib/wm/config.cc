@@ -560,6 +560,13 @@ void apply(const Ini& ini, const std::string& name, Config& config,
             problem("[display] dpms must be yes or no");
         }
     }
+    if (const auto value = ini.get("lock", "before_sleep")) {
+        if (*value == "yes" || *value == "no") {
+            config.lock_before_sleep = *value == "yes";
+        } else {
+            problem("[lock] before_sleep must be yes or no");
+        }
+    }
     if (const auto value = ini.get("lock", "pam_service")) {
         if (valid_pam_service(*value)) {
             config.lock_pam_service = *value;
@@ -755,6 +762,31 @@ void apply(const Ini& ini, const std::string& name, Config& config,
 }
 
 } // namespace
+
+std::set<PowerAction> named_power_commands(const Config& config)
+{
+    const auto written = [&config](const char* key) {
+        const auto it = config.raw.find({"commands", key});
+        return it != config.raw.end() && !it->second.empty();
+    };
+    const Config defaults;
+    std::set<PowerAction> rv;
+    if (written("reboot") || config.reboot_command != defaults.reboot_command) {
+        rv.insert(PowerAction::Reboot);
+    }
+    if (written("poweroff") ||
+        config.poweroff_command != defaults.poweroff_command) {
+        rv.insert(PowerAction::PowerOff);
+    }
+    // an empty one is a choice too: no item
+    if (config.suspend_command) {
+        rv.insert(PowerAction::Suspend);
+    }
+    if (config.hibernate_command) {
+        rv.insert(PowerAction::Hibernate);
+    }
+    return rv;
+}
 
 Config parse_config(const std::vector<ConfigSource>& sources,
                     std::vector<std::string>* problems)

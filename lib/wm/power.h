@@ -8,6 +8,17 @@ namespace tiny::wm {
 //! The system the shell is built for, as far as the power commands differ
 enum class System { Linux, FreeBsd, OpenBsd, NetBsd, DragonFly, Other };
 
+//! What the main menu can do with the computer besides the session
+enum class PowerAction { Reboot, PowerOff, Suspend, Hibernate };
+
+constexpr PowerAction power_actions[] = {
+        PowerAction::Reboot, PowerAction::PowerOff, PowerAction::Suspend,
+        PowerAction::Hibernate};
+
+//! The method of `org.freedesktop.login1.Manager` that does it: "Reboot",
+//! "PowerOff", "Suspend" or "Hibernate"
+const char* power_method(PowerAction action);
+
 //! The commands of the main menu that stop or pause the computer; an empty one
 //! means the system has no command that can be used by default
 struct PowerCommands {

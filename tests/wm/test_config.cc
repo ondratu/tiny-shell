@@ -11,6 +11,7 @@
 #include <fstream>
 #include <iterator>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -1420,4 +1421,45 @@ TEST(ConfigTest, the_commands_to_sleep_can_be_set_and_taken_away)
     EXPECT_EQ(c.suspend_command, "doas zzz");
     EXPECT_EQ(c.hibernate_command, "");
     EXPECT_TRUE(problems.empty());
+}
+
+TEST(ConfigTest, the_screen_is_locked_before_a_sleep_unless_it_is_turned_off)
+{
+    EXPECT_TRUE(parse_config({}).lock_before_sleep);
+    EXPECT_FALSE(parse_config({{"a", "[lock]\nbefore_sleep = no\n"}})
+                         .lock_before_sleep);
+    EXPECT_TRUE(parse_config({{"a", "[lock]\nbefore_sleep = no\n"},
+                              {"b", "[lock]\nbefore_sleep = yes\n"}})
+                        .lock_before_sleep);
+    std::vector<std::string> problems;
+    EXPECT_TRUE(
+            parse_config({{"a", "[lock]\nbefore_sleep = maybe\n"}}, &problems)
+                    .lock_before_sleep);
+    ASSERT_EQ(problems.size(), 1u);
+    EXPECT_NE(problems[0].find("a: [lock] before_sleep must be"),
+              std::string::npos);
+}
+
+TEST(ConfigTest, the_power_commands_that_are_written_are_named)
+{
+    using tiny::wm::named_power_commands;
+    using tiny::wm::PowerAction;
+    EXPECT_TRUE(named_power_commands(parse_config({})).empty());
+    // the default written out is a choice of the user too
+    const Config written = parse_config(
+            {{"a", "[commands]\nreboot = " + Config().reboot_command +
+                           "\nsuspend =\n"}});
+    EXPECT_EQ(
+            named_power_commands(written),
+            (std::set<PowerAction>{PowerAction::Reboot, PowerAction::Suspend}));
+    const Config other = parse_config(
+            {{"a", "[commands]\npoweroff = doas halt\nhibernate = zzz\n"},
+             {"b", "[commands]\npoweroff =\n"}});
+    EXPECT_EQ(named_power_commands(other),
+              (std::set<PowerAction>{PowerAction::PowerOff,
+                                     PowerAction::Hibernate}));
+    Config set;
+    set.reboot_command = "doas reboot";
+    EXPECT_EQ(named_power_commands(set),
+              std::set<PowerAction>{PowerAction::Reboot});
 }

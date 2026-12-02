@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -49,6 +50,7 @@ namespace tiny::wm {
  * auth = auto
  * pam_service = tiny-lock
  * delay = 5
+ * before_sleep = yes
  *
  * [display]
  * off_after = 15
@@ -114,6 +116,9 @@ struct Config {
     std::optional<std::string> suspend_command;
     std::optional<std::string> hibernate_command;
     std::string lock_command = "tiny-lock"; //!< [commands] lock
+    //! [lock] before_sleep: lock the screen before a sleep that the main menu
+    //! did not start, such as a closed lid (yes or no, needs logind)
+    bool lock_before_sleep = true;
     std::string lock_auth =
             "auto"; //!< [lock] auth: auto, pam, checker, pwcheck
     std::string lock_pam_service = "tiny-lock"; //!< [lock] pam_service
@@ -206,6 +211,10 @@ struct Config {
     //! reads of the shell
     std::map<std::pair<std::string, std::string>, std::string> raw;
 };
+
+//! The power actions whose command the settings name: logind does not take
+//! them over
+std::set<PowerAction> named_power_commands(const Config& config);
 
 //! The ways the programs draw text, that `[xft]` sets (`Xft.*` of X resources)
 enum class XftOption { Antialias, Hinting, Rgba };

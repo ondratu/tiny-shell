@@ -63,8 +63,9 @@ tools/run-xephyr.sh       # try it in a nested X server, the safest way
 sudo make install         # into /usr/local
 ```
 
-Lua 5.3 or newer (`liblua5.4-dev`) is used for the [plugins](doc/plugins.md) when
-it is found; `make LUA=no` builds without it.
+Lua 5.3 or newer (`liblua5.4-dev`) is used for the [plugins](doc/plugins.md) and
+libdbus-1 (`libdbus-1-dev`) for logind when they are found; `make LUA=no DBUS=no`
+builds without them.
 
 To use it as your window manager, choose "Tiny Shell" on the login screen of a
 display manager, or end your `~/.xinitrc` with `exec tiny-shell-session`. More is

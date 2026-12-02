@@ -12,6 +12,7 @@
 
 #include <unistd.h>
 
+#include "dbus/connect.h"
 #include "object.h"
 #include "plugin/host.h"
 #include "spawn.h"
@@ -209,6 +210,8 @@ void apply_config(tiny::wm::Manager& manager, tiny::plugin::PluginHost& plugins,
                           config.launcher_style);
     }
     manager.set_power_commands(config.reboot_command, config.poweroff_command);
+    manager.set_named_power_commands(tiny::wm::named_power_commands(config));
+    manager.set_lock_before_sleep(config.lock_before_sleep);
     const tiny::wm::PowerCommands system = tiny::wm::system_power_commands();
     manager.set_sleep_commands(
             config.suspend_command.value_or(system.suspend),
@@ -297,6 +300,27 @@ void apply_config(tiny::wm::Manager& manager, tiny::plugin::PluginHost& plugins,
         old->monitor_placement != config.monitor_placement) {
         manager.set_monitors(config.monitor_primary, config.monitor_secondary,
                              config.monitor_placement);
+    }
+}
+
+//! Give the manager the buses it can reach; the shell works without them. A
+//! shell built without D-Bus says nothing.
+void connect_buses(tiny::wm::Manager& manager, const char* program)
+{
+    if (!tiny::dbus::available()) {
+        return;
+    }
+    std::string error;
+    auto system = tiny::dbus::connect(tiny::dbus::BusType::System,
+                                      manager.get_timers(),
+                                      manager.get_fd_watch(), &error);
+    if (system) {
+        const char* session = getenv("XDG_SESSION_ID");
+        manager.set_system_bus(std::move(system),
+                               session == nullptr ? "" : session);
+    } else {
+        fprintf(stderr, "%s: no system bus, there is no logind: %s\n", program,
+                error.c_str());
     }
 }
 
@@ -507,6 +531,7 @@ int main(int argc, char** argv)
         };
         services.version = tiny::wm::version_number();
         tiny::plugin::PluginHost plugins(std::move(services));
+        connect_buses(manager, argv[0]);
         apply_config(manager, plugins, config, nullptr, argv[0]);
         manager.set_reload([&manager, &plugins, &config, program = argv[0]] {
             reload_config(manager, plugins, config, program);
