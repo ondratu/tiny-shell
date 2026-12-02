@@ -185,7 +185,7 @@ int SettingsForm::min_height() const
     const int one_row = metrics_.margin + metrics_.row_height +
                         metrics_.note_height + metrics_.row_gap;
     const int footer =
-            metrics_.margin + 3 * metrics_.row_height + 2 * metrics_.row_gap;
+            metrics_.margin + 2 * metrics_.row_height + 2 * metrics_.row_gap;
     return std::max(sections, one_row + footer);
 }
 
@@ -222,7 +222,7 @@ void SettingsForm::follow_focus()
 
 int SettingsForm::form_height() const
 {
-    // the rows of the longest section, the message of two rows and the buttons
+    // the rows of the longest section, the message of a row and the buttons
     int longest = 0;
     for (size_t i = 0; i < section_count; ++i) {
         const auto section = static_cast<Section>(i);
@@ -231,7 +231,7 @@ int SettingsForm::form_height() const
                 (section == Section::Appearance ? thumbnail_rows : 0));
         longest = std::max(longest, rows * row_pitch(section));
     }
-    return 2 * metrics_.margin + longest + 3 * metrics_.row_height +
+    return 2 * metrics_.margin + longest + 2 * metrics_.row_height +
            metrics_.row_gap;
 }
 
@@ -937,10 +937,10 @@ Rect SettingsForm::thumbnail_rect() const
 
 Rect SettingsForm::message_rect() const
 {
-    // over the buttons, the problem and under it the hint
+    // over the buttons: the problem, or the hint when nothing is wrong
     const int x = metrics_.sidebar_width + metrics_.margin;
-    return {x, save_rect().y - metrics_.row_gap - 2 * metrics_.row_height,
-            std::max(1, width_ - x - metrics_.margin), 2 * metrics_.row_height};
+    return {x, save_rect().y - metrics_.row_gap - metrics_.row_height,
+            std::max(1, width_ - x - metrics_.margin), metrics_.row_height};
 }
 
 Rect SettingsForm::footer_rect() const
