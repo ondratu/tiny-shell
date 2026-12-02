@@ -2048,7 +2048,8 @@ TEST(SettingsFormTest, a_click_on_any_field_goes_to_that_field)
           Section::Applications, Section::Session, Section::Keyboard}) {
         form.set_section(section);
         for (const Field f : SettingsForm::section_fields(section)) {
-            const Rect r = form.field_rect(f);
+            const Rect r = SettingsForm::opens_list(f) ? form.button_rect(f)
+                                                       : form.field_rect(f);
             EXPECT_TRUE(click(form, {r.x + 2, r.y + 2, 1, 1}));
             if (f == Field::SessionPrograms) { // it opens its list
                 EXPECT_EQ(form.view(), View::Programs);
@@ -2230,12 +2231,12 @@ TEST(SettingsFormProgramsTest, the_field_opens_the_list_with_return_or_space)
     EXPECT_EQ(form.view(), View::Programs);
 }
 
-TEST(SettingsFormProgramsTest, a_click_on_the_field_opens_the_list)
+TEST(SettingsFormProgramsTest, a_click_on_the_button_opens_the_list)
 {
     SettingsForm form = make_programs();
     form.set_section(SettingsForm::Section::Session);
 
-    EXPECT_TRUE(click(form, form.field_rect(Field::SessionPrograms)));
+    EXPECT_TRUE(click(form, form.button_rect(Field::SessionPrograms)));
 
     EXPECT_EQ(form.view(), View::Programs);
 }
@@ -2778,11 +2779,11 @@ TEST(SettingsFormPluginsTest,
     EXPECT_EQ(form.view(), View::Plugins);
 }
 
-TEST(SettingsFormPluginsTest, a_click_on_the_field_opens_the_list)
+TEST(SettingsFormPluginsTest, a_click_on_the_button_opens_the_list)
 {
     SettingsForm form = make_plugins();
     form.set_section(SettingsForm::Section::Plugins);
-    click(form, form.field_rect(Field::Plugins));
+    click(form, form.button_rect(Field::Plugins));
     EXPECT_EQ(form.view(), View::Plugins);
 }
 
@@ -3216,7 +3217,7 @@ TEST(SettingsFormCommandsTest, a_click_and_space_open_it_too)
     SettingsForm form = make();
     form.resize(560, form.form_height());
     form.set_section(SettingsForm::Section::Power);
-    EXPECT_TRUE(click(form, form.field_rect(Field::Commands)));
+    EXPECT_TRUE(click(form, form.button_rect(Field::Commands)));
     EXPECT_EQ(form.view(), View::Commands);
 
     form.key(Key::Escape);
@@ -3398,4 +3399,60 @@ TEST(SettingsFormCommandsTest, a_command_with_a_tab_does_not_block_the_page)
 
     EXPECT_TRUE(form.page_value_valid(0));
     EXPECT_EQ(form.page_problem(), "");
+}
+
+TEST(SettingsFormPageFieldTest, the_fields_that_open_a_page_have_a_button)
+{
+    for (const Field f :
+         {Field::SessionPrograms, Field::KeyboardLayouts,
+          Field::KeyboardShortcuts, Field::Plugins, Field::Commands}) {
+        SettingsForm form = make();
+        form.set_section(SettingsForm::section_of(f));
+        EXPECT_TRUE(SettingsForm::opens_list(f));
+        EXPECT_FALSE(SettingsForm::is_choice(f));
+        EXPECT_STRNE(SettingsForm::button_label(f), "");
+        EXPECT_NE(form.summary(f), "");
+        const Rect text = form.field_rect(f);
+        const Rect button = form.button_rect(f);
+        EXPECT_LT(text.x + text.width, button.x);
+        EXPECT_EQ(button.y, text.y);
+        EXPECT_EQ(button.x + button.width,
+                  500 - SettingsForm::Metrics().margin);
+        // the note is under the button too
+        EXPECT_EQ(form.note_rect(f).x + form.note_rect(f).width,
+                  button.x + button.width);
+    }
+}
+
+TEST(SettingsFormPageFieldTest, only_the_button_opens_the_page)
+{
+    SettingsForm form = make();
+    form.set_section(SettingsForm::Section::Session);
+
+    EXPECT_FALSE(click(form, form.field_rect(Field::SessionPrograms)));
+    EXPECT_EQ(form.view(), View::Form);
+    EXPECT_TRUE(click(form, form.button_rect(Field::SessionPrograms)));
+    EXPECT_EQ(form.view(), View::Programs);
+}
+
+TEST(SettingsFormPageFieldTest, the_other_fields_have_no_summary)
+{
+    const SettingsForm form = make();
+
+    EXPECT_FALSE(SettingsForm::opens_list(Field::Font));
+    EXPECT_FALSE(SettingsForm::opens_list(Field::Theme));
+    EXPECT_STREQ(SettingsForm::button_label(Field::Font), "Choose…");
+    EXPECT_STREQ(SettingsForm::button_label(Field::Theme), "");
+    EXPECT_EQ(form.summary(Field::Theme), "");
+}
+
+TEST(SettingsFormPageFieldTest, the_summary_is_the_one_of_the_field)
+{
+    const SettingsForm form = make();
+
+    EXPECT_EQ(form.summary(Field::SessionPrograms), form.programs_summary());
+    EXPECT_EQ(form.summary(Field::KeyboardLayouts), form.layouts_summary());
+    EXPECT_EQ(form.summary(Field::Commands), form.commands_summary());
+    EXPECT_EQ(form.summary(Field::Plugins), form.plugins_summary());
+    EXPECT_EQ(form.summary(Field::KeyboardShortcuts), "11 shortcuts");
 }

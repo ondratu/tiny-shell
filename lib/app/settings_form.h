@@ -30,19 +30,23 @@ namespace tiny::app {
  * the cursor where the pointer is. Tab goes through the fields of the section,
  * Ctrl+Page Down and Ctrl+Page Up through the sections.
  *
+ * A field that opens a page of its own (Layouts, Shortcuts, Programs, Plugins,
+ * Commands) is not a value: it is a summary of what the page holds ("3 on, 1
+ * off") and a button after it ("Edit…"), which a click, Return or Space opens.
+ *
  * The list of fonts replaces the form: a search field above the families, one
  * family selected, and under the list the size and the style of the font and
  * a preview of a text in the selected family, size and style. Select (or
  * Return) takes the three into the form, Cancel (or Escape) goes back and
  * leaves them as they were.
  *
- * The field Programs of the Session opens another list that replaces the form:
+ * The button of Programs in the Session opens another list that replaces the form:
  * the programs of the autostart, a row for each, with the choice of a click or
  * Space to switch it on and off. Done (or Return) keeps the switches in the
  * form, Cancel (or Escape) brings them back. The owner reads `programs()` when
  * it saves.
  *
- * The field Plugins of the Plugins section opens a list of the plugins that
+ * The button of Plugins in the Plugins section opens a list of the plugins that
  * are installed: a click or Space switches one on or off, Right (or a click
  * at the end of the row, where "settings" is written) opens the settings of
  * the one that is selected (a list of its settings: a click or the arrows go
@@ -50,15 +54,15 @@ namespace tiny::app {
  * the user to be removed. Done (or Return) keeps what was done, Cancel (or
  * Escape) brings it back. The owner reads `plugins()` when it saves.
  *
- * The field Commands of the Power section opens a page like the settings of a
+ * The button of Commands in the Power section opens a page like the settings of a
  * plugin, with the commands of the main menu (see `command_page()`). Done (or
  * Return) keeps what was typed, Cancel (or Escape) brings it back.
  *
- * The field Layouts of the Keyboard opens a list in the same way: all the
+ * The button of Layouts in the Keyboard opens a list in the same way: all the
  * layouts and variants of the system, a click or Space chooses one (the
  * layouts are numbered in the order they were chosen, the first one is used
  * at the start and the others are switched to) and the letters that are typed
- * go to the first name that begins with them. The field Shortcuts opens a list
+ * go to the first name that begins with them. The button of Shortcuts opens a list
  * of the keys of the shell that only shows them.
  *
  * The owner (`tiny-settings`) tells the size of the window and the input,
@@ -320,7 +324,7 @@ class SettingsForm {
     /// The programs as the user switched them.
     const std::vector<Program>& programs() const { return programs_; }
 
-    /// How many start, for the field that opens the list: "3 on, 1 off".
+    /// How many start, the summary of the field: "3 on, 1 off".
     std::string programs_summary() const;
 
     /// The plugins that the list shows. Call it before the form is used.
@@ -332,7 +336,7 @@ class SettingsForm {
     /// The plugins as the user switched them.
     const std::vector<PluginRow>& plugins() const { return plugins_; }
 
-    /// How many run, for the field that opens the list: "2 on, 1 off".
+    /// How many run, the summary of the field: "2 on, 1 off".
     std::string plugins_summary() const;
 
     /// The page of settings that shows (the settings of a plugin, or the
@@ -355,8 +359,8 @@ class SettingsForm {
     /// for the other rows and pages.
     std::string placeholder(size_t row) const;
 
-    /// What the commands are, for the field that opens their page:
-    /// "Automatic" or "2 set".
+    /// What the commands are, the summary of the field: "Automatic" or
+    /// "2 set".
     std::string commands_summary() const;
 
     /// The commands of the files of the system, without the one of the user
@@ -384,9 +388,12 @@ class SettingsForm {
         return shortcuts_;
     }
 
-    /// The chosen layouts for the field that opens the list: "cz, us" or
+    /// The chosen layouts, the summary of the field: "cz, us" or
     /// "System default" when none is chosen.
     std::string layouts_summary() const;
+
+    /// How many shortcuts there are, the summary of the field: "11 shortcuts".
+    std::string shortcuts_summary() const;
 
     /// What was typed to find a name in the list of the layouts.
     const std::string& layouts_find() const { return find_; }
@@ -486,8 +493,24 @@ class SettingsForm {
 
     // The form
 
+    /// Whether the field is a summary with a button that opens a page, not a
+    /// value (see `summary()` and `button_label()`).
+    static bool opens_list(Field field);
+
+    /// What the page of such a field holds: "3 on, 1 off", "cz, us"...; empty
+    /// for the other fields.
+    std::string summary(Field field) const;
+
+    /// The text of the button of such a field; empty for the other fields.
+    static const char* button_label(Field field);
+
     Rect label_rect(Field field) const;
+    //! The text field or the choice; of a field that opens a page the place of
+    //! its summary
     Rect field_rect(Field field) const;
+    //! The button after the field: of a field that opens a page, and of the
+    //! font (see `choose_rect()`)
+    Rect button_rect(Field field) const;
     //! The place of the note under a field (see `note()`)
     Rect note_rect(Field field) const;
     Rect choose_rect() const;
@@ -719,7 +742,6 @@ class SettingsForm {
     bool switch_row();  //!< the row that is selected in the list that shows
     bool find_layout(); //!< select the first name that begins with `find_`
     void close_list(bool keep);
-    static bool opens_list(Field field);
     void open_field_list();
     size_t list_size() const; //!< the rows of the list that shows
     bool size_step(int direction);
