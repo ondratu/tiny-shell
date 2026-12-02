@@ -1,6 +1,7 @@
 #include "fake_client.h"
 #include "wm_helpers.h"
 #include "fake_logind.h"
+#include "fake_item.h"
 #include "wm/shell_theme.h"
 
 #include <X11/keysym.h>
@@ -29,6 +30,7 @@
 #include "wm/process.h"
 #include "wm/reload.h"
 #include "wm/run_dialog.h"
+#include "wm/session_status.h"
 #include "wm/window.h"
 #include "wm/client.h"
 
@@ -8767,4 +8769,87 @@ TEST_F(LogindManagerTest, a_lost_system_bus_is_said)
     const std::string said = ::testing::internal::GetCapturedStderr();
     EXPECT_NE(said.find("system bus is gone"), std::string::npos);
     EXPECT_FALSE(manager->can_do(tiny::wm::PowerAction::Suspend));
+}
+
+// ---- status icons ----
+
+namespace {
+
+//! A manager with a session bus, and a program with a status icon
+class StatusIconManagerTest : public ManagerTest {
+  protected:
+    void connect_session()
+    {
+        manager->set_status_area(std::make_unique<tiny::wm::SessionStatus>(
+                daemon.connect(manager->get_timers()), manager->get_panel(),
+                root_window(), manager->get_icons(), manager->get_timers()));
+    }
+
+    void start_with_session(bool tray = true)
+    {
+        start();
+        connect_session();
+        manager->set_system_tray(tray);
+        daemon.pump();
+    }
+
+    size_t icons() const
+    {
+        const auto* area = manager->get_status_area();
+        return area == nullptr ? 0 : area->size();
+    }
+
+    FakeDaemon daemon;
+    fake_item::Program program{daemon};
+};
+
+} // namespace
+
+TEST_F(StatusIconManagerTest, the_status_icons_come_with_the_system_tray)
+{
+    start_with_session();
+    program.add(":1.20");
+    EXPECT_EQ(icons(), 1u);
+
+    // the panel is made again: the watcher stays, the icon is shown again
+    manager->set_system_tray(true);
+    daemon.pump();
+    EXPECT_EQ(icons(), 1u);
+    EXPECT_EQ(daemon.sent_of("RequestName").size(), 1u);
+
+    manager->set_variant(tiny::Variant::Light);
+    manager->set_variant(tiny::Variant::Dark);
+    manager->arrange_shell();
+    manager->release_input();
+    EXPECT_EQ(icons(), 1u);
+
+    manager->set_system_tray(false);
+    EXPECT_EQ(icons(), 0u);
+    EXPECT_EQ(daemon.sent_of("ReleaseName").size(), 1u);
+    manager->release_input(); // nothing to close
+    manager->set_variant(tiny::Variant::Light);
+    manager->set_variant(tiny::Variant::Dark);
+}
+
+TEST_F(StatusIconManagerTest, without_the_tray_there_is_no_watcher)
+{
+    start_with_session(false);
+    EXPECT_EQ(icons(), 0u);
+    EXPECT_TRUE(daemon.sent_of("RequestName").empty());
+    manager->set_status_area(nullptr);
+    manager->set_system_tray(true);
+    EXPECT_EQ(manager->get_status_area(), nullptr);
+}
+
+TEST_F(StatusIconManagerTest, another_watcher_and_a_lost_bus_are_said)
+{
+    daemon.taken.insert("org.kde.StatusNotifierWatcher");
+    ::testing::internal::CaptureStderr();
+    start_with_session();
+    program.add(":1.20");
+    daemon.close();
+    const std::string said = ::testing::internal::GetCapturedStderr();
+    EXPECT_NE(said.find("Another StatusNotifierWatcher"), std::string::npos);
+    EXPECT_NE(said.find("session bus is gone"), std::string::npos);
+    EXPECT_EQ(icons(), 0u);
 }

@@ -391,6 +391,9 @@ void Manager::restyle_widgets()
     wm_run.restyle();
     wm_unresponsive.restyle();
     wm_session.restyle();
+    if (status_area) {
+        status_area->restyle();
+    }
     for (const auto& entry : wm_windows) {
         entry.second->restyle_frame();
     }
@@ -2437,8 +2440,15 @@ void Manager::set_keyboard_indicator(bool enable)
 
 void Manager::set_system_tray(bool enable)
 {
+    tray_wanted = enable;
+    make_xembed_tray();
+    show_status_area();
+}
+
+void Manager::make_xembed_tray()
+{
     wm_tray.reset();
-    if (!enable || !wm_panel.get_realized()) {
+    if (!tray_wanted || !wm_panel.get_realized()) {
         return;
     }
     auto tray = std::make_unique<Tray>(wm_panel, root, XDefaultScreen(display));
@@ -2451,6 +2461,21 @@ void Manager::set_system_tray(bool enable)
         return;
     }
     wm_tray = std::move(tray);
+}
+
+void Manager::set_status_area(std::unique_ptr<StatusArea> area)
+{
+    status_area = std::move(area);
+    show_status_area();
+}
+
+void Manager::show_status_area()
+{
+    if (!status_area || !wm_panel.get_realized()) {
+        return;
+    }
+    status_area->set_screen(monitors[choice.primary].area);
+    status_area->show(tray_wanted);
 }
 
 void Manager::set_xsettings(bool enable,
@@ -2596,6 +2621,9 @@ void Manager::arrange_shell()
     wm_session.set_screen(primary);
     wm_switcher.set_screen(primary);
     wm_launcher.set_screen(primary);
+    if (status_area) {
+        status_area->set_screen(primary);
+    }
     publish_panel_strut();
     update_work_area();
     update_dock_visibility();
@@ -2649,6 +2677,10 @@ void Manager::lock_screen()
 
 void Manager::release_input()
 {
+    wm_panel.menu_main.unmap();
+    if (status_area) {
+        status_area->close_menu();
+    }
     close_switcher(false);
     if (drag_by_click) {
         end_click_drag(true);

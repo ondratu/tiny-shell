@@ -40,7 +40,9 @@ comparison with other window managers is in the [comparison](comparison.md).
   Settings, Applications, Terminal, Force Quit, Suspend, Hibernate (locking the
   screen first), Restart, Shutdown, Lock Screen, Logout), the
   date and time at its right end (the names and the order follow `LANG`), the
-  system tray (the icons of programs, left of the clock), a dock with one icon
+  system tray (the icons of programs, left of the clock: XEMBED, and with D-Bus
+  the [status icons](configuration.md#status-icons-of-applications) of modern
+  applications, StatusNotifierItem, with their menus), a dock with one icon
   for every application (a dot under it for every window, also for an
   application that is not a favorite) and the favorite applications, which stay
   there when they do not run and can be moved by the mouse; the dock hides under
@@ -96,7 +98,9 @@ comparison with other window managers is in the [comparison](comparison.md).
   system through PAM, a checker such as `unix_chkpwd`, or the small
   `tiny-lock-pwcheck`; only the last one has any privileges. It covers every
   monitor, follows a change of the monitors, goes dark when the display would be off
-  and is started again if it dies (see [Screen lock](lock.md)).
+  and is started again if it dies (see [Screen lock](lock.md)). With logind the
+  screen is locked also before a sleep that the main menu did not start, such as
+  a closed lid, and by `loginctl lock-session`.
 - **Wallpaper:** `tiny-wallpaper` draws a PNG or JPEG as the background of the
   root window (fill, center or tile) and publishes it in `_XROOTPMAP_ID`, so a
   transparent terminal can show it; tiny-shell runs it at the start and when the
@@ -146,7 +150,8 @@ comparison with other window managers is in the [comparison](comparison.md).
   build time (`make LUA=no`).
 - **Other:** one `poll()` event loop for X events, signals and timers (finished
   children are collected by a `SIGCHLD` handler), commands of Restart,
-  Shutdown, Suspend and Hibernate, a configuration file (scale, commands, favorites of the dock),
+  Shutdown, Suspend and Hibernate (by logind where it runs), a configuration file
+  (scale, commands, favorites of the dock),
   taking over from another window manager (`--replace`) and handing over to one,
   Super + mouse moves a window, scaling of the whole theme for high-DPI screens,
   unit tests of the toolkit and the window manager against Xvfb.

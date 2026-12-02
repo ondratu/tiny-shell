@@ -32,3 +32,12 @@ for coming back. Not to be mixed with todo.txt (the work) and backlog.md
   not a compositor (see the README); the basic counter is enough to resize at
   the speed of the client, and the code for the second one would never run.
 - **Back when:** tiny-shell gets a compositor of its own.
+
+## The signal `Unlock` of logind
+
+- **Why not:** `loginctl unlock-session` asks the shell to open the screen
+  without the password. The lock is there so that only the password opens it; a
+  message on the bus, or a program that can send one, must not.
+- **Back when:** somebody needs it (a remote unlock, a fingerprint reader that
+  is handled by another program) and it can be switched on by a setting that is
+  off by default.

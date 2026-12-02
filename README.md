@@ -12,9 +12,11 @@ as it can give.
 
 > **Status:** a working prototype. It manages, decorates, moves, resizes,
 > minimizes, maximizes and closes windows, and has a panel, a dock, a run
-> dialog, an application launcher, a clock, a screen lock, suspend and
-> hibernate, the power saving of the display and Lua plugins of the panel (a battery, a weather, a network
-> with Wi-Fi and a monitor of the processor, memory, swap and network come with it). More pictures are in the [screenshots](doc/screenshots.md).
+> dialog, an application launcher, a clock, a system tray with the status icons of
+> modern applications, a screen lock, suspend and hibernate, the power saving of
+> the display and Lua plugins of the panel (a battery, a weather, a network
+> with Wi-Fi and a monitor of the processor, memory, swap and network come with
+> it). More pictures are in the [screenshots](doc/screenshots.md).
 
 ![The desktop of tiny-shell](doc/static/screenshots/desktop-day.png)
 
@@ -27,7 +29,7 @@ The documentation is in [doc/](doc/) and is published as a web site at
 | ---- | ------------- |
 | [Installation](doc/install.md) | requirements, build, install, trying it in a nested X server |
 | [Using the shell](doc/usage.md) | the panel, the dock, the launcher, the window menu, the keys |
-| [Configuration](doc/configuration.md) | the ini file, XSETTINGS, the tray, monitors, the command line |
+| [Configuration](doc/configuration.md) | the ini file, XSETTINGS, the tray and the status icons, sleep and logind, monitors, the command line |
 | [Applications](doc/applications.md) | `tiny-settings`, `tiny-fonts`, `tiny-about`, `tiny-wallpaper` |
 | [Plugins](doc/plugins.md) | Lua plugins of the panel (the battery, the network, the system monitor, the weather), where they are, how to switch them on and set them |
 | [The session](doc/session.md) | starting a session, the autostart programs and their switches, logout that lets programs save their work |
@@ -64,8 +66,8 @@ sudo make install         # into /usr/local
 ```
 
 Lua 5.3 or newer (`liblua5.4-dev`) is used for the [plugins](doc/plugins.md) and
-libdbus-1 (`libdbus-1-dev`) for logind when they are found; `make LUA=no DBUS=no`
-builds without them.
+libdbus-1 (`libdbus-1-dev`) for the status icons of modern applications and for
+logind when they are found; `make LUA=no DBUS=no` builds without them.
 
 To use it as your window manager, choose "Tiny Shell" on the login screen of a
 display manager, or end your `~/.xinitrc` with `exec tiny-shell-session`. More is

@@ -81,9 +81,17 @@
   every value before libdbus sees it, because libdbus ends the program on one
   that is wrong. What comes in is bounded: a message with more than 100000
   values is refused.
-- The manager knows an interface only, `PowerControl` (logind). `src/main.cc`
-  makes what is behind it in a build with D-Bus, so the linker leaves all of it
-  out of a build with `DBUS=no`.
+- What is built on it: `Logind` (`lib/wm/logind.*`), and the status icons:
+  `StatusNotifier` (the watcher and the properties of the items, no X),
+  `DbusMenu` (the protocol of their menus, no X), `StatusTray` and `TrayMenu`
+  (what is in the panel).
+- What a program sends is bounded: the number of items, the sizes of their
+  pictures, the entries and the depth of a menu. A file that an item names is
+  read only when it is a regular file, so a pipe can't stop the loop.
+- The manager knows two interfaces only, `PowerControl` (logind) and
+  `StatusArea` (the status icons). `src/main.cc` makes what is behind them in a
+  build with D-Bus, so the linker leaves all of it out of a build with
+  `DBUS=no`.
 - `lib/wm/` includes no header of libdbus. The tests of it use the bus of
   `tests/fake_bus.h`, so they need no daemon; `tests/dbus/test_libdbus.cc`
   starts a `dbus-daemon` of its own with a private configuration and is

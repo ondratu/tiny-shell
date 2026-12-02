@@ -27,6 +27,14 @@ names a dependency. Every item needs a test (see CONTRIBUTING.md).
   texts (`BEGIN_MESSAGE`), `_NET_SYSTEM_TRAY_VISUAL` for icons with an alpha
   channel, and a change of the clock while the shell runs must put the tray after it
   again (the clock is at the end only when it is set first).
+- Status icons (StatusNotifierItem, `lib/wm/status_*`, `lib/wm/dbus_menu.*`,
+  `lib/wm/tray_menu.*`), what is left: the tooltip (`ToolTip`, `Title`; after the
+  tooltips of the dock), the overlay icon, the animated attention icon
+  (`AttentionMovieName`), the icons of the entries of a menu (`icon-name`,
+  `icon-data`) and their keys, the menu by the keyboard, an activation token for
+  the window that a click opens (`ProvideXdgActivationToken`), the same size of
+  gap for the XEMBED icons and the status icons (they are two groups in the
+  panel).
 - Drawing: `on_expose` creates and frees a `GC` each time. Keep one `GC` per
   widget (or per display) and draw into a `Pixmap`, then `XCopyArea`, to stop
   the flicker of hover in the panel and the dock. `Widget` gets
@@ -59,6 +67,7 @@ keys are ignored by the reader, so keys can be added without a new format.
   the panel, the dock and the frames are computed once), and a key or a menu
   item for it.
 - `tiny-settings` (`src/settings.cc`, the logic in `lib/app/settings_form.*`).
+  A field for `[lock] before_sleep` is missing too.
   Still missing: applying a setting at once when it can (the monitors and the
   wallpaper are applied at once, a running shell is told over X: a
   `ClientMessage` or a property on the root window; the dock mode and the
@@ -216,8 +225,8 @@ next steps:
     type in and the scrolling are there), a widget that is as wide as its text
     (the panel does not move a widget when a child changes its size yet) or
     gives its place back when hidden, `tiny.http` without curl, and a generic
-    D-Bus binding (`tiny.dbus.call`, `get_property`, `subscribe`; after the D-Bus
-    base, see TODO-DBUS.md) so a plugin can use UPower, NetworkManager, bluez and
+    D-Bus binding (`tiny.dbus.call`, `get_property`, `subscribe` on top of
+    `lib/dbus/`, see TODO-DBUS.md) so a plugin can use UPower, NetworkManager, bluez and
     MPRIS when there is a bus and read files and run programs when there is not.
   - A plugin that reloads when its files change (now it needs to be switched off
     and on, or the version to change), and a "Reload" in the list of

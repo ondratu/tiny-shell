@@ -37,6 +37,7 @@
 #include "wm/session_end.h"
 #include "wm/sleep_request.h"
 #include "wm/power_control.h"
+#include "wm/status_area.h"
 #include "wm/unresponsive_dialog.h"
 #include "wm/symbolic_icons.h"
 #include "wm/dock.h"
@@ -91,6 +92,15 @@ class Manager : public tiny::Object {
      * pause the computer. Null for none.
      */
     void set_power_control(std::unique_ptr<PowerControl> control);
+
+    /**
+     * @short The status icons of applications, shown with the system tray
+     * (`set_system_tray()`). Null for none.
+     */
+    void set_status_area(std::unique_ptr<StatusArea> area);
+
+    //! The status icons, null without them
+    const StatusArea* get_status_area() const { return status_area.get(); }
 
     //! Ask before the logout, the restart and the shutdown (`[session]
     //! confirm`); the applications are asked to close either way
@@ -622,6 +632,10 @@ class Manager : public tiny::Object {
     //! Compute the work area again; windows and _NET_WORKAREA follow it
     void update_work_area();
 
+    //! The XEMBED tray and the status icons, as `[panel] system_tray` wants
+    void make_xembed_tray();
+    void show_status_area();
+
     //! Read the monitors and use them: the shell goes to the primary one, the
     //! windows to the monitors they are on. `force` does it also when the
     //! monitors are the same.
@@ -903,6 +917,8 @@ class Manager : public tiny::Object {
     //! followed: a `[commands] lock` that asks logind would go round for ever
     static constexpr std::chrono::seconds lock_request_pause{3};
     std::unique_ptr<PowerControl> logind; //!< null: none
+    std::unique_ptr<StatusArea> status_area;
+    bool tray_wanted = false; //!< `[panel] system_tray`
 };
 
 } // namespace tiny::wm

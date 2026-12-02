@@ -17,8 +17,7 @@ what was left out on purpose, with the reason, is in
   extension of GNOME Shell
 - More in the configuration file: key bindings, panel layout, plugins
 - No flicker: double buffered drawing of the panel and the dock
-- Optional D-Bus (libdbus-1): the base, the icons of modern applications
-  (StatusNotifierItem) and the activation of applications
+- The activation of applications over D-Bus (`DBusActivatable`)
 
 ## Could: nice to have
 
@@ -29,9 +28,10 @@ what was left out on purpose, with the reason, is in
   and plugins for bluetooth and volume. The plugins of the battery, the network,
   the load of the computer and the weather are done, see [Plugins](plugins.md)
 - Window snapping to the screen edges and half-screen maximize
-- Screen lock: lock before a sleep that the main menu did not start, such as a
-  closed lid (needs logind, see TODO-DBUS.md), a switch of the user from the
-  lock screen
+- Screen lock: a switch of the user from the lock screen
+- Status icons: tooltips and the overlay icon
+- Notifications, and the service that lets a video keep the display on (see
+  TODO-DBUS.md)
 - More in the settings: the repeat of keys and the mouse, default applications
 - A simple animation of minimizing, which can be turned off in the settings
 

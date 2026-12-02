@@ -20,6 +20,7 @@
 #ifdef TINY_HAVE_DBUS
 #include "dbus/connect.h"
 #include "wm/logind.h"
+#include "wm/session_status.h"
 #endif
 #include "wm/config.h"
 #include "wm/cursor_theme.h"
@@ -307,10 +308,11 @@ void apply_config(tiny::wm::Manager& manager, tiny::plugin::PluginHost& plugins,
 }
 
 #ifdef TINY_HAVE_DBUS
-//! Give the manager what the bus it can reach offers: logind. The shell works
-//! without it. All of D-Bus is behind this function, so a build without it
-//! links none of it.
-void connect_buses(tiny::wm::Manager& manager, const char* program)
+//! Give the manager what the buses it can reach offer: logind and the status
+//! icons. The shell works without them. All of D-Bus is behind this function,
+//! so a build without it links none of it.
+void connect_buses(tiny::wm::Manager& manager, ::Window root,
+                   const char* program)
 {
     std::string error;
     auto system = tiny::dbus::connect(tiny::dbus::BusType::System,
@@ -324,6 +326,19 @@ void connect_buses(tiny::wm::Manager& manager, const char* program)
     } else {
         fprintf(stderr, "%s: no system bus, there is no logind: %s\n", program,
                 error.c_str());
+    }
+    auto session = tiny::dbus::connect(tiny::dbus::BusType::Session,
+                                       manager.get_timers(),
+                                       manager.get_fd_watch(), &error);
+    if (session) {
+        manager.set_status_area(std::make_unique<tiny::wm::SessionStatus>(
+                std::move(session), manager.get_panel(), root,
+                manager.get_icons(), manager.get_timers()));
+    } else {
+        fprintf(stderr,
+                "%s: no session bus, there are no status icons of "
+                "applications: %s\n",
+                program, error.c_str());
     }
 }
 #endif
@@ -536,7 +551,7 @@ int main(int argc, char** argv)
         services.version = tiny::wm::version_number();
         tiny::plugin::PluginHost plugins(std::move(services));
 #ifdef TINY_HAVE_DBUS
-        connect_buses(manager, argv[0]);
+        connect_buses(manager, root, argv[0]);
 #endif
         apply_config(manager, plugins, config, nullptr, argv[0]);
         manager.set_reload([&manager, &plugins, &config, program = argv[0]] {
