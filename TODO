@@ -24,9 +24,8 @@ names a dependency. Every item needs a test (see CONTRIBUTING.md).
 ### Panel and shell
 
 - System tray, what is left: the balloon
-  texts (`BEGIN_MESSAGE`), `_NET_SYSTEM_TRAY_VISUAL` for icons with an alpha
-  channel, and a change of the clock while the shell runs must put the tray after it
-  again (the clock is at the end only when it is set first).
+  texts (`BEGIN_MESSAGE`) and `_NET_SYSTEM_TRAY_VISUAL` for icons with an alpha
+  channel.
 - Status icons (StatusNotifierItem, `lib/wm/status_*`, `lib/wm/dbus_menu.*`,
   `lib/wm/tray_menu.*`), what is left: the tooltip (`ToolTip`, `Title`; after the
   tooltips of the dock), the overlay icon, the animated attention icon
@@ -49,9 +48,7 @@ names a dependency. Every item needs a test (see CONTRIBUTING.md).
 The ini file is there (see doc/configuration.md); these are the next steps. Unknown
 keys are ignored by the reader, so keys can be added without a new format.
 
-- More keys: `[commands] logout`, `[panel]` (layout; `clock_format` is there).
-  `[theme] style = dark|light`, `[theme] font` and the `[plugin.<id>]` sections
-  are there.
+- More keys: `[commands] logout` and the layout of the panel in `[panel]`.
 - Key bindings: the actions are in `ActionRegistry` (`lib/wm/action_registry.*`).
   Missing: more actions (`close-window`, `maximize`, `minimize`), and the key
   table of `Manager::set_events` / `on_key_press` / `on_key_release` (now hard
