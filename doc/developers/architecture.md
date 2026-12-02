@@ -55,7 +55,7 @@
 - **Standards are data.** Atoms, window types and states are listed in one
   place (`display.h`). Do not spread `XInternAtom` calls over the code.
 - **D-Bus is a guest.** Everything that uses it has to work, or to leave its
-  item out, without a bus (see [D-Bus](#d-bus)).
+  item out, without a bus (see [the part about it](#d-bus)).
 - **Decide without X when you can.** What can be decided without a display
   (which buttons a window has, the order of Alt+Tab, parsing a `.desktop`
   file, a search match, a layout computation) belongs in a plain function
