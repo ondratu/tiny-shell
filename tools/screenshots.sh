@@ -106,7 +106,27 @@ case "$*" in
 *"radio wifi"*) echo enabled ;;
 esac
 FAKE
-chmod +x "$WORK/bin/ip" "$WORK/bin/nmcli"
+# The volume plugin: a `pactl` that tells of the same sound everywhere
+cat >"$WORK/bin/pactl" <<'FAKE'
+#!/bin/sh
+volume() {
+    printf '"channel_map":"front-left,front-right","volume":{"front-left":{"value":%d},"front-right":{"value":%d}}' "$1" "$2"
+}
+case "$*" in
+*info)
+    echo '{"default_sink_name":"speakers","default_source_name":"microphone"}' ;;
+*"list sinks")
+    printf '[{"index":1,"name":"speakers","description":"Built-in Speakers","mute":false,%s},{"index":2,"name":"headset","description":"USB Headset","mute":false,%s}]\n' \
+        "$(volume 29491 22938)" "$(volume 45875 45875)" ;;
+*"list sources")
+    printf '[{"index":3,"name":"microphone","description":"Built-in Microphone","mute":false,%s}]\n' \
+        "$(volume 52429 52429)" ;;
+*"list sink-inputs")
+    printf '[{"index":4,"mute":false,%s,"properties":{"application.name":"Firefox"}},{"index":5,"mute":true,%s,"properties":{"application.name":"Music"}}]\n' \
+        "$(volume 65536 65536)" "$(volume 36045 36045)" ;;
+esac
+FAKE
+chmod +x "$WORK/bin/ip" "$WORK/bin/nmcli" "$WORK/bin/pactl"
 cp -r data/tiny-shell/plugins/network "$WORK/data/tiny-shell/plugins/"
 sed -i -e "s|\"/sys/class/net/\"|\"$NET/\"|" -e "s|\"/proc/net/wireless\"|\"$WORK/wireless\"|" \
     "$WORK/data/tiny-shell/plugins/network/sys.lua"
@@ -282,6 +302,9 @@ EXTRA='
 [plugin.network]
 enabled = no
 
+[plugin.volume]
+enabled = no
+
 [plugin.battery]
 percent = yes
 '
@@ -289,6 +312,9 @@ plugin_shots battery 300x114+1140+0
 
 EXTRA='
 [plugin.battery]
+enabled = no
+
+[plugin.volume]
 enabled = no
 '
 plugin_shots network 360x606+1080+0 1425
@@ -298,6 +324,9 @@ EXTRA='
 enabled = no
 
 [plugin.battery]
+enabled = no
+
+[plugin.volume]
 enabled = no
 
 [plugin.system-monitor]
@@ -325,8 +354,29 @@ enabled = no
 [plugin.battery]
 enabled = no
 
+[plugin.volume]
+enabled = no
+
 [plugin.weather]
 enabled = yes
 location = Prague
 '
 plugin_shots weather 360x490+1080+0 1425
+
+EXTRA='
+[plugin.network]
+enabled = no
+
+[plugin.battery]
+enabled = no
+'
+plugin_shots volume 400x760+1040+0 1425
+
+# the on-screen display that the wheel over the volume shows
+for style in light dark; do
+    session $style
+    xdotool mousemove 1425 14 click 4
+    sleep 1
+    crop "osd-volume-$style" 600x130+420+700
+    finish
+done

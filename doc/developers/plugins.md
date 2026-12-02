@@ -496,6 +496,21 @@ The files with the output of `ifconfig` of FreeBSD, OpenBSD and NetBSD are the
 output of real machines; the ones with a Wi-Fi are written by hand after the
 documented output.
 
+## A plugin that changes things: the volume
+
+The plugin `volume` (`data/tiny-shell/plugins/volume`) has the same parts and
+shows what a plugin does when the user can change things quickly:
+
+- A slider that is dragged calls its function many times, so only one program
+  for a control runs at a time and of the changes that wait only the newest is
+  kept (`send` in `plugin.lua`).
+- The plugin shows what the user set at once, and an answer of the system that
+  is older than the last change is thrown away.
+- It tries the backends one after the other and keeps the first that answers;
+  without any of them the icon stays, dimmed, and the window says why.
+- Some programs end with the status 0 also when they failed (`mixer`,
+  `mixerctl`), so the backend looks at what they wrote.
+
 ## A plugin for each system: the system monitor
 
 The plugin `system-monitor` (`data/tiny-shell/plugins/system-monitor`) reads

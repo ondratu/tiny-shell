@@ -152,12 +152,18 @@ nothing.
 
 ## The volume
 
+![The volume in the panel and its mixer, the light style](static/screenshots/plugin-volume-light.png)
+![The volume in the panel and its mixer, the dark style](static/screenshots/plugin-volume-dark.png)
+
 The icon in the panel is the speaker with as many waves as the volume is high,
 and a crossed speaker while the sound is muted. **The wheel over the icon**
 changes the volume by 5 % a step; the new level is shown for a moment in a pill
 at the bottom of the screen. Turning the volume up also ends the mute. The wheel
 stops at 100 %; a higher level that another program set is kept until you turn it
 down.
+
+![The on-screen display of the volume, the light style](static/screenshots/osd-volume-light.png)
+![The on-screen display of the volume, the dark style](static/screenshots/osd-volume-dark.png)
 
 **A click opens the mixer:**
 

@@ -23,9 +23,9 @@ what was left out on purpose, with the reason, is in
 
 - Virtual desktops (there is one desktop now), with moving windows between
   them like GNOME
-- More [Lua plugins](plugins.md), for example bluetooth and volume, and what
-  they need: a slider and a switch in the window of a widget, key bindings and
-  window events for scripts, a generic D-Bus binding
+- More [Lua plugins](plugins.md), for example bluetooth, and what they need: a
+  switch in the window of a widget, key bindings and window events for scripts,
+  a generic D-Bus binding
 - Window snapping to the screen edges and half-screen maximize
 - Screen lock: a switch of the user from the lock screen
 - Status icons: tooltips and the overlay icon
