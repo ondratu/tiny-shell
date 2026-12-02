@@ -526,3 +526,378 @@ TEST_F(PopupTest, a_window_that_fits_is_not_scrolled)
     press(10, Button5);
     EXPECT_EQ(popup.scrolled(), 0);
 }
+
+// ---- the faders of a mixer ----
+
+namespace {
+
+//! An output with a balance and two programs, then the devices
+PopupContent mixer_content()
+{
+    PopupContent content;
+    PopupSection mixer;
+    mixer.heading = "Volume";
+    PopupFader output;
+    output.id = "out";
+    output.label = "Output";
+    output.level = 0.5;
+    output.balance = 0.0;
+    output.on_level = 0;
+    output.on_balance = 1;
+    output.on_mute = 2;
+    PopupFader program;
+    program.label = "Player";
+    program.level = 0.25;
+    program.on_level = 3;
+    program.on_mute = 4;
+    PopupFader fixed; // only shown
+    fixed.label = "Fixed";
+    fixed.level = 1;
+    fixed.dim = true;
+    fixed.on_level = 5;
+    mixer.faders = {output, program, fixed};
+    content.sections.push_back(mixer);
+    PopupSection devices;
+    devices.rows.push_back(action_row("Speakers", 6));
+    content.sections.push_back(devices);
+    return content;
+}
+
+RowRef fader_part(int fader, FaderPart part)
+{
+    return {0, fader, part};
+}
+
+class MixerTest : public PopupTest {
+  protected:
+    MixerTest()
+    {
+        popup.set_fader_action(
+                [this](int number, FaderPart part, double value) {
+                    changes.push_back({number, part, value});
+                });
+    }
+
+    const FaderPlace& place(size_t fader) const
+    {
+        return popup.placed().faders.at(0).at(fader);
+    }
+
+    const PopupFader& fader(size_t index) const
+    {
+        return popup.content().sections.at(0).faders.at(index);
+    }
+
+    void pointer(int type, int x, int y, unsigned button = Button1)
+    {
+        XEvent e = make_event(type);
+        if (type == MotionNotify) {
+            e.xmotion.window = popup.get_window();
+            e.xmotion.x = x;
+            e.xmotion.y = y;
+        } else {
+            e.xbutton.window = popup.get_window();
+            e.xbutton.button = button;
+            e.xbutton.x = x;
+            e.xbutton.y = y;
+        }
+        send(popup.get_window(), e);
+    }
+
+    //! Press or turn the wheel in the middle of a part
+    void on(size_t index, FaderPart part, unsigned button = Button1)
+    {
+        const tiny::Rect& at = place(index).part(part);
+        pointer(ButtonPress, at.x + at.width / 2, at.y + at.height / 2, button);
+    }
+
+    struct Change {
+        int number;
+        FaderPart part;
+        double value;
+    };
+    std::vector<Change> changes;
+};
+
+} // namespace
+
+TEST(Faders, stand_in_columns_with_the_balance_and_the_mute_below)
+{
+    const PopupContent content = mixer_content();
+    const PopupLayout layout = layout_of(content);
+    ASSERT_EQ(layout.faders.at(0).size(), 3U);
+    const FaderPlace& first = layout.faders[0][0];
+    const FaderPlace& second = layout.faders[0][1];
+    EXPECT_EQ(first.column.y, second.column.y);
+    EXPECT_GE(second.column.x, first.column.x + first.column.width);
+    EXPECT_GE(first.balance.y, first.level.y + first.level.height);
+    EXPECT_GE(first.mute.y, first.balance.y + first.balance.height);
+    EXPECT_EQ(first.mute.y, second.mute.y); // the buttons are in one line
+    EXPECT_EQ(second.balance.width, 0);     // it has none
+    EXPECT_EQ(layout.faders[0][2].mute.width, 0);
+    EXPECT_GE(layout.rows[1][0].y, first.column.y + first.column.height);
+    EXPECT_GE(layout.width, 3 * first.column.width);
+}
+
+TEST(Faders, go_to_a_next_line_where_the_window_is_too_narrow)
+{
+    const PopupLayout layout = layout_of(mixer_content(), 180);
+    const auto& faders = layout.faders.at(0);
+    EXPECT_EQ(faders[0].column.x, faders[2].column.x);
+    EXPECT_GT(faders[2].column.y, faders[0].column.y);
+}
+
+TEST(Faders, tell_the_level_and_the_balance_at_a_place)
+{
+    const tiny::Rect slider{10, 100, 60, 110};
+    EXPECT_DOUBLE_EQ(level_at(slider, 5, 105), 1);
+    EXPECT_DOUBLE_EQ(level_at(slider, 5, 205), 0);
+    EXPECT_DOUBLE_EQ(level_at(slider, 5, 155), 0.5);
+    EXPECT_DOUBLE_EQ(level_at(slider, 5, -100), 1);
+    EXPECT_DOUBLE_EQ(level_at(slider, 5, 900), 0);
+    EXPECT_EQ(knob_y(slider, 5, 0.5), 155);
+    EXPECT_EQ(knob_y(slider, 5, 7), 105);
+
+    const tiny::Rect across{0, 0, 120, 16};
+    const int middle = balance_x(across, 16, 0);
+    EXPECT_EQ(balance_at(across, 16, middle), 0);
+    EXPECT_EQ(balance_at(across, 16, middle + 1), 0); // near it is it
+    EXPECT_EQ(balance_at(across, 16, 0), -1);
+    EXPECT_EQ(balance_at(across, 16, 500), 1);
+    EXPECT_GT(balance_at(across, 16, middle + 20), 0.3);
+    EXPECT_EQ(percent_text(0.456), "46%");
+    EXPECT_EQ(percent_text(-1), "0%");
+}
+
+TEST(Faders, are_targets_with_a_part_each_before_the_rows)
+{
+    const std::vector<RowRef> targets = popup_targets(mixer_content());
+    const std::vector<RowRef> wanted = {
+            fader_part(0, FaderPart::Level), fader_part(0, FaderPart::Balance),
+            fader_part(0, FaderPart::Mute),  fader_part(1, FaderPart::Level),
+            fader_part(1, FaderPart::Mute),  {1, 0}};
+    EXPECT_EQ(targets, wanted);
+}
+
+TEST_F(MixerTest, a_slider_is_set_where_it_is_pressed_and_follows_a_drag)
+{
+    show(mixer_content());
+    const tiny::Rect at = place(0).level;
+    pointer(ButtonPress, at.x + 3, at.y);
+    ASSERT_EQ(changes.size(), 1U);
+    EXPECT_EQ(changes[0].number, 0);
+    EXPECT_EQ(changes[0].value, 1);
+    pointer(MotionNotify, at.x + 300, at.y + at.height + 50); // anywhere
+    ASSERT_EQ(changes.size(), 2U);
+    EXPECT_EQ(changes[1].value, 0);
+    EXPECT_EQ(fader(0).level, 0);
+    pointer(ButtonRelease, at.x, at.y);
+    pointer(MotionNotify, at.x, at.y);
+    EXPECT_EQ(changes.size(), 2U);
+}
+
+TEST_F(MixerTest, a_late_answer_does_not_move_the_slider_that_is_held)
+{
+    show(mixer_content());
+    const tiny::Rect at = place(1).level;
+    pointer(ButtonPress, at.x + 3, at.y);
+    show(mixer_content()); // what the system said a moment ago
+    EXPECT_EQ(fader(1).level, 1);
+    pointer(MotionNotify, at.x + 3, at.y + at.height);
+    EXPECT_EQ(fader(1).level, 0);
+    pointer(ButtonRelease, at.x, at.y);
+    show(mixer_content());
+    EXPECT_EQ(fader(1).level, 0.25);
+}
+
+TEST_F(MixerTest, the_balance_is_dragged_and_the_button_mutes)
+{
+    show(mixer_content());
+    const tiny::Rect at = place(0).balance;
+    pointer(ButtonPress, at.x + at.width - 1, at.y + 2);
+    pointer(ButtonRelease, at.x, at.y);
+    ASSERT_EQ(changes.size(), 1U);
+    EXPECT_EQ(changes[0].part, FaderPart::Balance);
+    EXPECT_EQ(changes[0].number, 1);
+    EXPECT_EQ(changes[0].value, 1);
+    on(1, FaderPart::Mute);
+    ASSERT_EQ(changes.size(), 2U);
+    EXPECT_EQ(changes[1].number, 4);
+    EXPECT_EQ(changes[1].value, 1);
+    EXPECT_TRUE(fader(1).muted);
+    on(1, FaderPart::Mute);
+    EXPECT_EQ(changes.back().value, 0);
+    on(2, FaderPart::Level); // a dim one
+    EXPECT_EQ(changes.size(), 3U);
+}
+
+TEST_F(MixerTest, the_wheel_moves_the_slider_under_the_pointer)
+{
+    show(mixer_content());
+    on(0, FaderPart::Level, Button4);
+    EXPECT_NEAR(fader(0).level, 0.55, 0.001);
+    on(0, FaderPart::Mute, Button5); // over the button: the level
+    EXPECT_NEAR(fader(0).level, 0.5, 0.001);
+    on(0, FaderPart::Balance, Button5);
+    EXPECT_NEAR(*fader(0).balance, -0.1, 0.001);
+    const size_t before = changes.size();
+    pointer(ButtonPress, 1, 1, Button4); // elsewhere: it only scrolls
+    on(0, FaderPart::Level, Button3);
+    EXPECT_EQ(changes.size(), before);
+}
+
+TEST_F(MixerTest, a_level_over_the_full_one_is_not_cut_by_a_step_up)
+{
+    PopupContent content = mixer_content();
+    content.sections[0].faders[0].level = 1.2;
+    show(content);
+    on(0, FaderPart::Level, Button4);
+    EXPECT_TRUE(changes.empty());
+    on(0, FaderPart::Level, Button5); // the function is never told more than 1
+    ASSERT_EQ(changes.size(), 1U);
+    EXPECT_EQ(changes[0].value, 1);
+}
+
+TEST_F(MixerTest, a_motion_after_the_release_is_not_a_part_of_the_drag)
+{
+    show(mixer_content());
+    const tiny::Rect at = place(1).level;
+    pointer(ButtonPress, at.x + 3, at.y);
+    // all of them wait in the queue when the first one is handled
+    Display* const display = tiny::get_display();
+    const auto queue = [&](int type, int y) {
+        XEvent e = make_event(type);
+        if (type == MotionNotify) {
+            e.xmotion.window = popup.get_window();
+            e.xmotion.x = at.x + 3;
+            e.xmotion.y = y;
+        } else {
+            e.xbutton.window = popup.get_window();
+            e.xbutton.button = Button1;
+        }
+        XPutBackEvent(display, &e);
+    };
+    XSync(display, False);
+    queue(MotionNotify, at.y); // the last of the queue
+    queue(ButtonRelease, 0);
+    queue(MotionNotify, at.y + at.height); // the drag goes to the bottom
+    pointer(MotionNotify, at.x + 3, at.y + at.height / 2);
+    EXPECT_EQ(fader(1).level, 0);
+    XEvent e;
+    while (XCheckWindowEvent(display, popup.get_window(),
+                             ButtonReleaseMask | PointerMotionMask,
+                             &e) != False) {}
+}
+
+TEST_F(MixerTest, two_faders_of_the_same_name_are_not_mistaken)
+{
+    PopupContent content = mixer_content();
+    content.sections[0].faders[0].id.clear();
+    content.sections[0].faders[0].label = "Player";
+    PopupSection again = content.sections[0];
+    again.heading = "More";
+    content.sections.push_back(again);
+    show(content);
+    const tiny::Rect at = place(1).level; // the second "Player"
+    pointer(ButtonPress, at.x + 3, at.y);
+    show(content);
+    EXPECT_EQ(popup.selected_row(), fader_part(1, FaderPart::Level));
+    EXPECT_EQ(fader(0).level, 0.5);
+    EXPECT_EQ(fader(1).level, 1);
+    pointer(ButtonRelease, at.x, at.y);
+    const tiny::Rect other = popup.placed().faders.at(2).at(1).level;
+    pointer(ButtonPress, other.x + 3, other.y - popup.scrolled());
+    show(content);
+    EXPECT_EQ(popup.selected_row(), (RowRef{2, 1, FaderPart::Level}));
+}
+
+TEST_F(MixerTest, the_keys_show_the_whole_fader_of_a_scrolled_window)
+{
+    PopupContent content = mixer_content();
+    content.sections.push_back(many_rows(200).sections[0]);
+    show(content);
+    key(XK_Tab);
+    for (int i = 0; i < 20; ++i) {
+        key(XK_Next); // Page Down
+    }
+    ASSERT_GT(popup.scrolled(), place(0).column.y);
+    key(XK_Right);
+    EXPECT_EQ(popup.selected_row(), fader_part(1, FaderPart::Level));
+    EXPECT_LE(popup.scrolled(), popup.placed().headings.at(0).y);
+}
+
+TEST_F(MixerTest, the_keys_move_the_sliders_and_go_between_them)
+{
+    show(mixer_content());
+    key(XK_Tab);
+    EXPECT_EQ(popup.selected_row(), fader_part(0, FaderPart::Level));
+    key(XK_Up);
+    EXPECT_NEAR(fader(0).level, 0.55, 0.001);
+    key(XK_End);
+    EXPECT_EQ(fader(0).level, 0);
+    key(XK_Home);
+    EXPECT_EQ(fader(0).level, 1);
+    key(XK_Right);
+    EXPECT_EQ(popup.selected_row(), fader_part(1, FaderPart::Level));
+    key(XK_Right); // the dim one is not a place
+    EXPECT_EQ(popup.selected_row(), fader_part(1, FaderPart::Level));
+    key(XK_m);
+    EXPECT_TRUE(fader(1).muted);
+    key(XK_Left);
+    key(XK_Tab);
+    EXPECT_EQ(popup.selected_row(), fader_part(0, FaderPart::Balance));
+    key(XK_Left);
+    EXPECT_NEAR(*fader(0).balance, -0.1, 0.001);
+    key(XK_Home);
+    EXPECT_EQ(*fader(0).balance, 0);
+    key(XK_Down);
+    EXPECT_EQ(popup.selected_row(), fader_part(0, FaderPart::Mute));
+    key(XK_space);
+    EXPECT_TRUE(fader(0).muted);
+    key(XK_Right);
+    EXPECT_EQ(popup.selected_row(), fader_part(1, FaderPart::Mute));
+    key(XK_Return);
+    EXPECT_FALSE(fader(1).muted);
+    key(XK_Up);
+    EXPECT_EQ(popup.selected_row(), fader_part(1, FaderPart::Level));
+    key(XK_Tab);
+    key(XK_Down); // from the button to the rows
+    EXPECT_EQ(popup.selected_row(), (RowRef{1, 0}));
+    key(XK_Return);
+    ASSERT_EQ(actions.size(), 1U);
+    EXPECT_EQ(actions[0].first, 6);
+    key(XK_Up);
+    EXPECT_EQ(popup.selected_row(), fader_part(1, FaderPart::Mute));
+    key(XK_Up);
+    key(XK_Left);
+    key(XK_Tab);
+    key(XK_Up);
+    EXPECT_EQ(popup.selected_row(), fader_part(0, FaderPart::Level));
+    show(mixer_content()); // what is lit stays
+    EXPECT_EQ(popup.selected_row(), fader_part(0, FaderPart::Level));
+    key(XK_Escape);
+    EXPECT_FALSE(popup.get_maped());
+}
+
+TEST_F(MixerTest, draws_the_sliders_also_muted_ones_and_with_icons)
+{
+    tiny::wm::SymbolicIcons icons(tiny::get_display(), root_window(), {"data"});
+    PluginPopup drawn(&icons);
+    drawn.realize(root_window());
+    drawn.set_events();
+    PopupContent content = mixer_content();
+    content.sections[0].faders[0].muted = true;
+    content.sections[0].faders[1].muted = true;
+    content.sections[0].faders[1].icon = "audio-input-microphone";
+    drawn.open(content, anchor.get_window(), root_window());
+    send(drawn.get_window(), make_event(Expose));
+    const XWindowAttributes at = attributes_of(drawn.get_window());
+    const Image image(drawn.get_window(), at.width, at.height);
+    // the track of the first slider has the color of a part that is muted
+    const FaderPlace& first = drawn.placed().faders[0][0];
+    const auto bg = tiny::wm::shell_theme.panel_widgets.normal_bg;
+    EXPECT_NE(image.at(first.level.x + first.level.width / 2,
+                       first.level.y + first.level.height - 12),
+              bg);
+    EXPECT_NE(image.at(first.mute.x + 1, first.mute.y + 1), bg); // pressed
+}

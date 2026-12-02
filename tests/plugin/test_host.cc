@@ -814,6 +814,72 @@ TEST_F(HostTest, a_row_with_a_wrong_action_or_flag_is_an_error_of_the_plugin)
     }
 }
 
+TEST_F(HostTest, the_faders_of_a_window_tell_the_changes_to_the_plugin)
+{
+    tree.add("mix",
+             "b = tiny.panel.button{text = 'go', on_click = function()\n"
+             "  b:popup{sections = {{heading = 'H', faders = {\n"
+             "    {id = 'o', label = 'Out', level = 0.5, balance = 0,\n"
+             "     on_level = function(v) tiny.log('level', v) end,\n"
+             "     on_balance = function(v) tiny.log('balance', v) end,\n"
+             "     on_mute = function(m) tiny.log('mute', m) end},\n"
+             "    {label = 'odd', level = 0/0, balance = -9, muted = true},\n"
+             "  }}}}\n"
+             "end}\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    panel.map_all();
+    const ::Window button = children_of(panel.get_window()).back();
+    const auto before = mapped_children_of(root_window());
+    send(button, make_event(EnterNotify));
+    send(button, make_event(ButtonRelease));
+    ::Window window = None;
+    for (const ::Window w : mapped_children_of(root_window())) {
+        if (attributes_of(w).c_class == InputOutput &&
+            std::find(before.begin(), before.end(), w) == before.end()) {
+            window = w;
+        }
+    }
+    ASSERT_NE(window, static_cast<::Window>(None));
+    type_key(window, XK_Tab);
+    type_key(window, XK_Up);
+    EXPECT_TRUE(logged("plugin mix: level 0.55"));
+    type_key(window, XK_Tab);
+    type_key(window, XK_Right);
+    EXPECT_TRUE(logged("plugin mix: balance 0.1"));
+    type_key(window, XK_m);
+    EXPECT_TRUE(logged("plugin mix: mute true"));
+}
+
+TEST_F(HostTest, a_wrong_fader_is_an_error_of_the_plugin)
+{
+    const std::vector<std::pair<std::string, std::string>> wrong = {
+            {"faders = 5", "faders must be a table"},
+            {"faders = {5}", "a fader must be a table"},
+            {"faders = {{level = 'x'}}", "level must be a number"},
+            {"faders = {{balance = {}}}", "balance must be a number"},
+            {"faders = {{muted = 1}}", "muted must be true or false"},
+            {"faders = {{on_level = 1}}", "on_level must be a function"},
+            {"faders = {{on_mute = 1}}", "on_mute must be a function"},
+    };
+    std::string script = "b = tiny.panel.button{text = 'x'}\n";
+    for (const auto& one : wrong) {
+        script += "tiny.log(select(2, pcall(b.popup, b, {sections = {{" +
+                  one.first + "}}})))\n";
+    }
+    script += "local many = {}\n"
+              "for i = 1, 25 do many[i] = {label = 'a'} end\n"
+              "tiny.log(select(2, pcall(b.popup, b, "
+              "{sections = {{faders = many}}})))\n";
+    tree.add("wrong", script);
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    for (const auto& one : wrong) {
+        EXPECT_TRUE(logged(one.second)) << one.second;
+    }
+    EXPECT_TRUE(logged("too many faders"));
+}
+
 TEST_F(HostTest, a_window_has_one_entry_at_most)
 {
     tree.add("two",

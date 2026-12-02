@@ -5,6 +5,7 @@
 #include <X11/keysym.h>
 
 #include <algorithm>
+#include <cmath>
 
 #include "display.h"
 #include "wm/shell_theme.h"
@@ -339,7 +340,6 @@ popup_layout(const PopupContent& content, int line, int icon_size, int big_line,
     PopupLayout out;
     out.field_width = text_width("mmmmmmmmmmmmmmmm");
     int wide = 240;
-    int y = pad;
 
     const bool has_header = !content.icon.empty() || !content.title.empty() ||
                             !content.subtitle.empty() || !content.value.empty();
@@ -352,6 +352,35 @@ popup_layout(const PopupContent& content, int line, int icon_size, int big_line,
         need += icon != 0 ? icon + pad : 0;
         need += content.value.empty() ? 0 : big_width(content.value) + pad;
         wide = std::max(wide, need);
+    }
+    const FaderSizes sizes =
+            fader_sizes(line, icon_size, text_width("mmmmmmm"));
+    // the width first: the faders are placed in it
+    for (const PopupSection& section : content.sections) {
+        if (!section.heading.empty()) {
+            wide = std::max(wide, 2 * pad + text_width(section.heading));
+        }
+        if (!section.faders.empty()) {
+            const auto count = static_cast<int>(section.faders.size());
+            wide = std::max(wide, 2 * pad + std::min(count, fader_columns) *
+                                                    sizes.column);
+        }
+        const bool icons =
+                std::any_of(section.rows.begin(), section.rows.end(),
+                            [](const PopupRow& r) { return !r.icon.empty(); });
+        for (const PopupRow& row : section.rows) {
+            const int badge = row.badge.empty() ? 0 : icon_size + gap;
+            const int value =
+                    row.entry ? out.field_width : text_width(row.value) + badge;
+            wide = std::max(wide, 2 * pad + (icons ? icon_size + gap : 0) +
+                                          text_width(row.label) + 2 * pad +
+                                          value);
+        }
+    }
+    out.width = std::min(wide, std::max(limit, 1));
+
+    int y = pad;
+    if (has_header) {
         y += out.header_height + pad;
     }
     for (const PopupSection& section : content.sections) {
@@ -360,30 +389,24 @@ popup_layout(const PopupContent& content, int line, int icon_size, int big_line,
             heading.y = y;
             heading.height = line + gap;
             y += heading.height;
-            wide = std::max(wide, 2 * pad + text_width(section.heading));
         }
         out.headings.push_back(heading);
+        int faders_high = 0;
+        out.faders.push_back(place_faders(section.faders, sizes, pad,
+                                          out.width - 2 * pad, y,
+                                          &faders_high));
+        y += faders_high;
         std::vector<PopupLayout::Line> rows;
-        const bool icons =
-                std::any_of(section.rows.begin(), section.rows.end(),
-                            [](const PopupRow& r) { return !r.icon.empty(); });
-        for (const PopupRow& row : section.rows) {
+        for (size_t i = 0; i < section.rows.size(); ++i) {
             PopupLayout::Line one;
             one.y = y;
             one.height = std::max(line, icon_size) + gap;
             y += one.height;
             rows.push_back(one);
-            const int badge = row.badge.empty() ? 0 : icon_size + gap;
-            const int value =
-                    row.entry ? out.field_width : text_width(row.value) + badge;
-            wide = std::max(wide, 2 * pad + (icons ? icon_size + gap : 0) +
-                                          text_width(row.label) + 2 * pad +
-                                          value);
         }
         out.rows.push_back(std::move(rows));
         y += gap;
     }
-    out.width = std::min(wide, std::max(limit, 1));
     out.height = std::max(y, 2 * pad);
     return out;
 }
@@ -392,10 +415,28 @@ std::vector<RowRef> popup_targets(const PopupContent& content)
 {
     std::vector<RowRef> found;
     for (size_t s = 0; s < content.sections.size(); ++s) {
+        const auto section = static_cast<int>(s);
+        const auto& faders = content.sections[s].faders;
+        for (size_t f = 0; f < faders.size(); ++f) {
+            const PopupFader& fader = faders[f];
+            const auto index = static_cast<int>(f);
+            if (fader.dim) {
+                continue;
+            }
+            if (fader.on_level >= 0) {
+                found.push_back({section, index, FaderPart::Level});
+            }
+            if (fader.balance && fader.on_balance >= 0) {
+                found.push_back({section, index, FaderPart::Balance});
+            }
+            if (fader.on_mute >= 0) {
+                found.push_back({section, index, FaderPart::Mute});
+            }
+        }
         const auto& rows = content.sections[s].rows;
         for (size_t r = 0; r < rows.size(); ++r) {
             if (rows[r].target()) {
-                found.push_back({static_cast<int>(s), static_cast<int>(r)});
+                found.push_back({section, static_cast<int>(r)});
             }
         }
     }
@@ -408,11 +449,31 @@ RowRef popup_row_at(const PopupLayout& layout, const PopupContent& content,
     for (const RowRef& row : popup_targets(content)) {
         const auto s = static_cast<size_t>(row.section);
         const auto r = static_cast<size_t>(row.row);
-        if (s >= layout.rows.size() || r >= layout.rows[s].size()) {
+        if (row.part != FaderPart::Row || s >= layout.rows.size() ||
+            r >= layout.rows[s].size()) {
             continue;
         }
         const PopupLayout::Line& line = layout.rows[s][r];
         if (y >= line.y && y < line.y + line.height) {
+            return row;
+        }
+    }
+    return {};
+}
+
+RowRef popup_fader_at(const PopupLayout& layout, const PopupContent& content,
+                      int x, int y)
+{
+    for (const RowRef& row : popup_targets(content)) {
+        const auto s = static_cast<size_t>(row.section);
+        const auto f = static_cast<size_t>(row.row);
+        if (row.part == FaderPart::Row || s >= layout.faders.size() ||
+            f >= layout.faders[s].size()) {
+            continue;
+        }
+        const Rect& at = layout.faders[s][f].part(row.part);
+        if (x >= at.x && x < at.x + at.width && y >= at.y &&
+            y < at.y + at.height) {
             return row;
         }
     }
@@ -449,6 +510,10 @@ size_t characters(const std::string& text)
 //! The longest text that a field takes, in bytes
 constexpr size_t field_limit = 256;
 
+//! A step of a key or of the wheel on the sliders of a level and of a balance
+constexpr double level_step = 0.05;
+constexpr double balance_step = 0.1;
+
 } // namespace
 
 PluginPopup::PluginPopup(wm::SymbolicIcons* icons_arg):
@@ -465,6 +530,7 @@ PluginPopup::~PluginPopup()
         disconnect(Expose);
         disconnect(KeyPress);
         disconnect(ButtonPress);
+        disconnect(ButtonRelease);
         disconnect(MotionNotify);
     }
     field.wipe();
@@ -489,10 +555,12 @@ void PluginPopup::realize(::Window root, int x, int y)
 void PluginPopup::set_events(long mask)
 {
     tiny::Popover::set_events(mask | ExposureMask | KeyPressMask |
-                              ButtonPressMask | PointerMotionMask);
+                              ButtonPressMask | ButtonReleaseMask |
+                              PointerMotionMask);
     connect(Expose, [this](const XEvent& e) { on_expose(e, nullptr); });
     connect(KeyPress, [this](const XEvent& e) { on_key(e); });
     connect(ButtonPress, [this](const XEvent& e) { on_press(e); });
+    connect(ButtonRelease, [this](const XEvent& e) { on_release(e); });
     connect(MotionNotify, [this](const XEvent& e) { on_motion(e); });
 }
 
@@ -500,12 +568,86 @@ void PluginPopup::unmap()
 {
     field.wipe(); // a password is not kept for the next time
     field_key.clear();
+    dragged = {};
     tiny::Popover::unmap();
+}
+
+const PopupFader* PluginPopup::fader_of(RowRef row) const
+{
+    if (!row.valid() || row.part == FaderPart::Row ||
+        static_cast<size_t>(row.section) >= shown.sections.size()) {
+        return nullptr;
+    }
+    const auto& faders =
+            shown.sections[static_cast<size_t>(row.section)].faders;
+    return static_cast<size_t>(row.row) < faders.size()
+                   ? &faders[static_cast<size_t>(row.row)]
+                   : nullptr;
+}
+
+std::string PluginPopup::name_of(RowRef row) const
+{
+    std::string own;
+    if (const PopupFader* fader = fader_of(row)) {
+        own = "f" + std::to_string(static_cast<int>(row.part)) + fader->key();
+    } else if (const PopupRow* one = row_of(row)) {
+        own = "r" + one->key();
+    } else {
+        return "";
+    }
+    return shown.sections[static_cast<size_t>(row.section)].heading + '\n' +
+           own;
+}
+
+std::string PluginPopup::key_of(RowRef row) const
+{
+    const std::string wanted = name_of(row);
+    if (wanted.empty()) {
+        return "";
+    }
+    // two of the same name: which of them it is
+    int before = 0;
+    for (const RowRef& other : popup_targets(shown)) {
+        if (other == row) {
+            break;
+        }
+        before += name_of(other) == wanted ? 1 : 0;
+    }
+    return std::to_string(before) + '\n' + wanted;
+}
+
+RowRef PluginPopup::find_key(const std::string& key) const
+{
+    if (!key.empty()) {
+        for (const RowRef& row : popup_targets(shown)) {
+            if (key_of(row) == key) {
+                return row;
+            }
+        }
+    }
+    return {};
+}
+
+bool PluginPopup::has_target(RowRef row) const
+{
+    const std::vector<RowRef> targets = popup_targets(shown);
+    return std::find(targets.begin(), targets.end(), row) != targets.end();
+}
+
+PopupLayout::Line PluginPopup::line_of(RowRef row) const
+{
+    const auto s = static_cast<size_t>(row.section);
+    const auto r = static_cast<size_t>(row.row);
+    if (row.part == FaderPart::Row) {
+        return layout.rows[s][r];
+    }
+    const Rect& at = layout.faders[s][r].part(row.part);
+    return {at.y, at.height};
 }
 
 const PopupRow* PluginPopup::row_of(RowRef row) const
 {
-    if (!row.valid() ||
+    if (!row.valid() || row.part != FaderPart::Row ||
         static_cast<size_t>(row.section) >= shown.sections.size()) {
         return nullptr;
     }
@@ -547,9 +689,15 @@ void PluginPopup::open(const PopupContent& content, ::Window anchor,
     // came late): the lit row, the text typed in the field and the place
     const bool again = is_maped;
     std::string lit;
+    std::string held;
+    double held_value = 0;
     if (again) {
-        if (const PopupRow* row = row_of(selected)) {
-            lit = row->key();
+        lit = key_of(selected);
+        if (const PopupFader* fader = fader_of(dragged)) {
+            held = key_of(dragged);
+            held_value = dragged.part == FaderPart::Balance
+                                 ? fader->balance.value_or(0)
+                                 : fader->level;
         }
     } else {
         field.wipe();
@@ -561,7 +709,7 @@ void PluginPopup::open(const PopupContent& content, ::Window anchor,
     std::string entry_key;
     for (const RowRef& row : popup_targets(shown)) {
         const PopupRow* const one = row_of(row);
-        if (one->entry && entry_key.empty()) {
+        if (one != nullptr && one->entry && entry_key.empty()) {
             entry_key = one->key();
             selected = row; // the user goes to type
         }
@@ -572,11 +720,21 @@ void PluginPopup::open(const PopupContent& content, ::Window anchor,
         field.wipe();
         field_key = entry_key;
     }
-    if (again && !lit.empty() && !new_field) {
-        for (const RowRef& row : popup_targets(shown)) {
-            if (row_of(row)->key() == lit) {
-                selected = row;
-            }
+    if (!new_field) {
+        const RowRef before = find_key(lit);
+        if (before.valid()) {
+            selected = before;
+        }
+    }
+    // a slider that the pointer holds stays where the pointer put it
+    dragged = find_key(held);
+    if (fader_of(dragged) != nullptr) {
+        PopupFader& fader = shown.sections[static_cast<size_t>(dragged.section)]
+                                    .faders[static_cast<size_t>(dragged.row)];
+        if (dragged.part == FaderPart::Balance) {
+            fader.balance = held_value;
+        } else {
+            fader.level = held_value;
         }
     }
 
@@ -708,6 +866,15 @@ void PluginPopup::paint()
             text_at(draw, faint, font, pad, layout.headings[i].y + off,
                     layout.headings[i].height - gap / 2, section.heading);
         }
+        const FaderPaint with{display, picture, target, draw,
+                              font,    icons,   fg,     bg};
+        for (size_t f = 0; f < section.faders.size(); ++f) {
+            const bool on = selected.section == static_cast<int>(i) &&
+                            selected.row == static_cast<int>(f) &&
+                            selected.part != FaderPart::Row;
+            paint_fader(with, section.faders[f], layout.faders[i][f], off,
+                        on ? selected.part : FaderPart::Row);
+        }
         const bool icons_here =
                 std::any_of(section.rows.begin(), section.rows.end(),
                             [](const PopupRow& r) { return !r.icon.empty(); });
@@ -770,19 +937,107 @@ void PluginPopup::select(RowRef row)
     paint();
 }
 
+void PluginPopup::set_fader(RowRef row, double value)
+{
+    if (fader_of(row) == nullptr || row.part == FaderPart::Mute) {
+        return;
+    }
+    PopupFader& fader = shown.sections[static_cast<size_t>(row.section)]
+                                .faders[static_cast<size_t>(row.row)];
+    const bool balance = row.part == FaderPart::Balance;
+    const double before = balance ? fader.balance.value_or(0) : fader.level;
+    if (std::fabs(value - before) < 0.001) {
+        return;
+    }
+    if (balance) {
+        fader.balance = value;
+    } else {
+        fader.level = value;
+    }
+    // the number is copied: the plugin may show the window again from the
+    // function, which replaces the faders
+    const int number = balance ? fader.on_balance : fader.on_level;
+    paint();
+    if (fader_action) {
+        fader_action(number, row.part, value);
+    }
+}
+
+void PluginPopup::nudge_fader(RowRef row, int steps)
+{
+    const PopupFader* const fader = fader_of(row);
+    if (fader == nullptr) {
+        return;
+    }
+    const bool balance = row.part == FaderPart::Balance;
+    const double step = balance ? balance_step : level_step;
+    double value = (balance ? fader->balance.value_or(0) : fader->level) +
+                   steps * step;
+    value = std::round(value * 100) / 100;
+    // a level that something else set over 100 % does not fall by a step up
+    if (!balance && steps > 0 && fader->level > 1) {
+        return;
+    }
+    value = std::max(balance ? -1.0 : 0.0, std::min(value, 1.0));
+    set_fader(row, value);
+}
+
+void PluginPopup::toggle_mute(RowRef row)
+{
+    row.part = FaderPart::Mute;
+    if (!has_target(row)) {
+        return;
+    }
+    PopupFader& fader = shown.sections[static_cast<size_t>(row.section)]
+                                .faders[static_cast<size_t>(row.row)];
+    fader.muted = !fader.muted;
+    const int number = fader.on_mute;
+    const bool now = fader.muted;
+    paint();
+    if (fader_action) {
+        fader_action(number, FaderPart::Mute, now ? 1 : 0);
+    }
+}
+
+void PluginPopup::drag_to(int x, int y)
+{
+    if (fader_of(dragged) == nullptr) {
+        return;
+    }
+    const Rect& at = layout.faders[static_cast<size_t>(dragged.section)]
+                                  [static_cast<size_t>(dragged.row)]
+                                          .part(dragged.part);
+    if (dragged.part == FaderPart::Balance) {
+        set_fader(dragged, balance_at(at, line_height, x));
+    } else {
+        set_fader(dragged,
+                  level_at(at, std::max(4, line_height / 3), y + scroll));
+    }
+}
+
 void PluginPopup::reveal_selected()
 {
     if (!selected.valid()) {
         return;
     }
-    const PopupLayout::Line& at =
-            layout.rows[static_cast<size_t>(selected.section)]
-                       [static_cast<size_t>(selected.row)];
+    const PopupLayout::Line at = line_of(selected);
     const std::vector<RowRef> targets = popup_targets(shown);
     // the first and the last of them show what is before and after them
-    const int top = selected == targets.front() ? 0 : at.y;
+    int top = selected == targets.front() ? 0 : at.y;
     const int bottom =
             selected == targets.back() ? layout.height : at.y + at.height;
+    if (top > 0 && selected.part != FaderPart::Row) {
+        // with the name of the fader, and the heading over the first line of
+        // them, when it all fits
+        const auto s = static_cast<size_t>(selected.section);
+        const auto& places = layout.faders[s];
+        const int column = places[static_cast<size_t>(selected.row)].column.y;
+        const PopupLayout::Line& heading = layout.headings[s];
+        const int over = heading.height > 0 && column == places.front().column.y
+                                 ? heading.y
+                                 : column;
+        top = bottom - over <= view_height ? over : top;
+    }
     scroll = clamp_scroll(scroll_to_show(scroll, top, bottom, view_height),
                           layout.height, view_height);
 }
@@ -858,31 +1113,69 @@ void PluginPopup::on_wheel_outside(const XButtonEvent& e)
 
 void PluginPopup::on_press(const XEvent& e)
 {
-    switch (e.xbutton.button) {
-        case Button4: // wheel up
-            scroll_by(-3 * line_height);
-            break;
-        case Button5: // wheel down
-            scroll_by(3 * line_height);
-            break;
-        case Button1: {
-            const RowRef row =
-                    popup_row_at(layout, shown, e.xbutton.y + scroll);
-            if (row.valid()) {
-                select(row);
-                if (!row_of(row)->entry) {
-                    activate(row);
-                }
-            }
-            break;
+    const int x = e.xbutton.x;
+    const int y = e.xbutton.y + scroll;
+    const int step = wheel_step(e.xbutton.button);
+    if (step != 0) {
+        // over a slider the wheel moves it, elsewhere it scrolls
+        RowRef at = popup_fader_at(layout, shown, x, y);
+        if (at.part == FaderPart::Mute) {
+            at.part = FaderPart::Level;
         }
-        default:
-            break;
+        if (at.valid() && has_target(at)) {
+            nudge_fader(at, step);
+        } else {
+            scroll_by(-step * 3 * line_height);
+        }
+        return;
+    }
+    if (e.xbutton.button != Button1) {
+        return;
+    }
+    const RowRef part = popup_fader_at(layout, shown, x, y);
+    if (part.valid()) {
+        select(part);
+        if (part.part == FaderPart::Mute) {
+            toggle_mute(part);
+        } else {
+            dragged = part;
+            drag_to(x, e.xbutton.y);
+        }
+        return;
+    }
+    const RowRef row = popup_row_at(layout, shown, y);
+    if (row.valid()) {
+        select(row);
+        if (!row_of(row)->entry) {
+            activate(row);
+        }
+    }
+}
+
+void PluginPopup::on_release(const XEvent& e)
+{
+    if (e.xbutton.button == Button1) {
+        dragged = {};
     }
 }
 
 void PluginPopup::on_motion(const XEvent& e)
 {
+    if (dragged.valid()) {
+        // only the last of the motions that wait one after the other matters; what
+        // follows a release of the button is not a part of the drag
+        XEvent last = e;
+        XEvent next;
+        while (XEventsQueued(display, QueuedAfterReading) > 0) {
+            XPeekEvent(display, &next);
+            if (next.type != MotionNotify || next.xmotion.window != window) {
+                break;
+            }
+            XNextEvent(display, &last);
+        }
+        drag_to(last.xmotion.x, last.xmotion.y);
+        return;
+    }
     // a hand that brushes the mouse must not take the keys from the field
     // while a password is typed: only a click or Up and Down leave it
     const PopupRow* const lit = row_of(selected);
@@ -895,6 +1188,108 @@ void PluginPopup::on_motion(const XEvent& e)
     }
 }
 
+bool PluginPopup::on_fader_key(KeySym keysym)
+{
+    if (fader_of(selected) == nullptr) {
+        return false;
+    }
+    const RowRef at = selected;
+    const auto with = [&at](FaderPart part) {
+        return RowRef{at.section, at.row, part};
+    };
+    //! The same part of the fader to a side
+    const auto beside = [this, &at](int direction) {
+        const auto count = static_cast<int>(
+                shown.sections[static_cast<size_t>(at.section)].faders.size());
+        for (int i = at.row + direction; i >= 0 && i < count; i += direction) {
+            const RowRef other{at.section, i, at.part};
+            if (has_target(other)) {
+                select(other);
+                reveal_selected();
+                paint();
+                return;
+            }
+        }
+    };
+    const auto go = [this](RowRef to) {
+        select(to);
+        reveal_selected();
+        paint();
+    };
+    if (keysym == XK_m || keysym == XK_M) {
+        toggle_mute(at);
+        return true;
+    }
+    switch (at.part) {
+        case FaderPart::Level:
+            if (keysym == XK_Up || keysym == XK_Down) {
+                nudge_fader(at, keysym == XK_Up ? 1 : -1);
+                return true;
+            }
+            if (keysym == XK_Left || keysym == XK_Right) {
+                beside(keysym == XK_Left ? -1 : 1);
+                return true;
+            }
+            if (keysym == XK_Home || keysym == XK_End) {
+                set_fader(at, keysym == XK_Home ? 1 : 0);
+                return true;
+            }
+            break;
+        case FaderPart::Balance:
+            if (keysym == XK_Left || keysym == XK_Right) {
+                nudge_fader(at, keysym == XK_Left ? -1 : 1);
+                return true;
+            }
+            if (keysym == XK_Home) {
+                set_fader(at, 0); // the middle
+                return true;
+            }
+            if (keysym == XK_Up && has_target(with(FaderPart::Level))) {
+                go(with(FaderPart::Level));
+                return true;
+            }
+            if (keysym == XK_Down && has_target(with(FaderPart::Mute))) {
+                go(with(FaderPart::Mute));
+                return true;
+            }
+            break;
+        case FaderPart::Mute:
+            if (keysym == XK_space || keysym == XK_Return ||
+                keysym == XK_KP_Enter) {
+                toggle_mute(at);
+                return true;
+            }
+            if (keysym == XK_Left || keysym == XK_Right) {
+                beside(keysym == XK_Left ? -1 : 1);
+                return true;
+            }
+            if (keysym == XK_Up) {
+                for (const FaderPart part :
+                     {FaderPart::Balance, FaderPart::Level}) {
+                    if (has_target(with(part))) {
+                        go(with(part));
+                        return true;
+                    }
+                }
+            }
+            if (keysym == XK_Down) { // past the other faders
+                for (const RowRef& row : popup_targets(shown)) {
+                    if (row.section > at.section ||
+                        (row.section == at.section &&
+                         row.part == FaderPart::Row)) {
+                        go(row);
+                        return true;
+                    }
+                }
+                return true;
+            }
+            break;
+        case FaderPart::Row:
+            break;
+    }
+    return false;
+}
+
 void PluginPopup::on_key(const XEvent& e)
 {
     KeySym keysym = NoSymbol;
@@ -903,6 +1298,9 @@ void PluginPopup::on_key(const XEvent& e)
         typed = input->lookup(e.xkey, keysym);
     } else {
         keysym = XLookupKeysym(const_cast<XKeyEvent*>(&e.xkey), 0);
+    }
+    if (on_fader_key(keysym)) {
+        return;
     }
     const PopupRow* const row = row_of(selected);
     const bool in_field = row != nullptr && row->entry;
