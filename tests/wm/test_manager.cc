@@ -8761,6 +8761,32 @@ TEST_F(LogindManagerTest, a_lock_command_that_asks_logind_does_not_go_round)
     EXPECT_FALSE(std::filesystem::exists(marker));
 }
 
+TEST_F(LogindManagerTest,
+       a_lock_that_comes_during_a_drag_ends_the_drag_for_the_client)
+{
+    start_with_logind();
+    manager->set_lock_command("sleep 5");
+    manager->is_button_down = []() { return true; };
+    FakeClient& c = add_client();
+    run_loop();
+    pump_events();
+    c.watch_structure();
+    const WmWindow* window = manager->wm_windows[c.window];
+    request_move_resize(c.window, tiny::wm::MOVE_BY_POINTER, 100, 100);
+    run_loop();
+    manager->move_resize_to(150, 160);
+    XConfigureEvent notify;
+    c.synthetic_configure(notify); // what came before the end
+
+    login.lock_session();
+
+    EXPECT_EQ(manager->dragged, nullptr);
+    ASSERT_TRUE(c.synthetic_configure(notify));
+    const XWindowAttributes frame = attributes_of(window->frame());
+    EXPECT_EQ(notify.x, frame.x + frame.border_width + c.attrs().x);
+    EXPECT_EQ(notify.y, frame.y + frame.border_width + c.attrs().y);
+}
+
 TEST_F(LogindManagerTest, a_lost_system_bus_is_said)
 {
     start_with_logind();

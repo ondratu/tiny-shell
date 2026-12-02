@@ -2685,7 +2685,7 @@ void Manager::release_input()
     if (drag_by_click) {
         end_click_drag(true);
     }
-    stop_move_resize(false);
+    stop_move_resize();         // the client is told where it is now
     session_release_keyboard(); // the buttons of the question still work
 }
 
