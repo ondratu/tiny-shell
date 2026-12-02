@@ -8,6 +8,7 @@
 
 #include "display.h"
 #include "wm/shell_theme.h"
+#include "x_util.h"
 
 namespace tiny::plugin {
 
@@ -602,7 +603,7 @@ void PluginPopup::open(const PopupContent& content, ::Window anchor,
     left = std::max(bx, std::min(left, bx + inside.width - layout.width -
                                                2 * get_border()));
     popup(left + layout.width / 2, ay + at.height);
-    on_expose(XEvent(), nullptr);
+    paint();
 }
 
 std::string PluginPopup::field_text(size_t* cursor) const
@@ -629,17 +630,14 @@ std::string PluginPopup::field_text(size_t* cursor) const
 
 void PluginPopup::on_expose(const XEvent&, void*)
 {
-    paint(0, view_height);
+    paint();
 }
 
-//! Only what is between `from` and `to` (pixels of the window) is cleared and
-//! drawn again, so a change of the lit row does not make the window flash
-void PluginPopup::paint(int from, int to)
+void PluginPopup::paint()
 {
     if (!is_maped) {
         return;
     }
-    const bool whole = from <= 0 && to >= view_height;
     const uint8_t state = get_theme_state();
     const Style& style = get_style();
     const uint32_t fg = style.get_fg(state);
@@ -654,34 +652,43 @@ void PluginPopup::paint(int from, int to)
     const int right = layout.width - pad;
     const int off = -scroll; // the content is moved up by what is scrolled
 
-    XSetWindowBackground(display, window, bg);
-    if (whole) {
-        XClearWindow(display, window);
-    } else {
-        XClearArea(display, window, 0, from,
-                   static_cast<unsigned>(layout.width),
-                   static_cast<unsigned>(std::max(to - from, 0)), False);
-    }
+    // drawn off the screen and copied, so a slider that is dragged does not
+    // flicker
     const int screen = XDefaultScreen(display);
-    XftDraw* draw =
-            XftDrawCreate(display, window, XDefaultVisual(display, screen),
-                          XDefaultColormap(display, screen));
-    const XRectangle clip = {
-            0, static_cast<short>(from),
-            static_cast<unsigned short>(layout.width),
-            static_cast<unsigned short>(std::max(to - from, 0))};
-    XftDrawSetClipRectangles(draw, 0, 0, &clip, 1);
+    Visual* const visual = XDefaultVisual(display, screen);
+    const auto depth = static_cast<unsigned>(XDefaultDepth(display, screen));
+    const Pixmap picture =
+            XCreatePixmap(display, window, tiny::x_dim(layout.width),
+                          tiny::x_dim(view_height), depth);
+    GC gc = XCreateGC(display, picture, 0, nullptr);
+    XSetForeground(display, gc, bg);
+    XFillRectangle(display, picture, gc, 0, 0, tiny::x_dim(layout.width),
+                   tiny::x_dim(view_height));
+    const XRenderPictFormat* format = XRenderFindVisualFormat(display, visual);
+    const Picture target = format == nullptr
+                                   ? None
+                                   : XRenderCreatePicture(display, picture,
+                                                          format, 0, nullptr);
+    const auto draw_icon = [&](const std::string& icon, int size,
+                               uint32_t color, int box_width, int box_height,
+                               int x, int y) {
+        if (icons != nullptr && target != None && !icon.empty()) {
+            icons->compose(target, icon, size, color, box_width, box_height, x,
+                           y);
+        }
+    };
+    XftDraw* draw = XftDrawCreate(display, picture, visual,
+                                  XDefaultColormap(display, screen));
     const Ink ink(display, fg);
     const Ink faint(display, muted(fg, bg));
     const Ink lit(display, mixed(bg, fg, 16));
 
-    if (whole && layout.header_height > 0) {
+    if (layout.header_height > 0) {
         int x = pad;
         const int top = pad + off;
         if (!shown.icon.empty() && icons != nullptr) {
             const int size = 2 * icon_size;
-            icons->draw(window, shown.icon, size, fg, size,
-                        layout.header_height, x, top);
+            draw_icon(shown.icon, size, fg, size, layout.header_height, x, top);
             x += size + pad;
         }
         const int lines = shown.subtitle.empty() ? 1 : 2;
@@ -697,7 +704,7 @@ void PluginPopup::paint(int from, int to)
     }
     for (size_t i = 0; i < shown.sections.size(); ++i) {
         const PopupSection& section = shown.sections[i];
-        if (whole && !section.heading.empty()) {
+        if (!section.heading.empty()) {
             text_at(draw, faint, font, pad, layout.headings[i].y + off,
                     layout.headings[i].height - gap / 2, section.heading);
         }
@@ -708,9 +715,8 @@ void PluginPopup::paint(int from, int to)
             const PopupRow& row = section.rows[r];
             const PopupLayout::Line& at = layout.rows[i][r];
             const int top = at.y + off;
-            if (top + at.height <= from || top >= to || top + at.height < 0 ||
-                top > view_height) {
-                continue; // scrolled away, or not what is drawn again
+            if (top + at.height < 0 || top > view_height) {
+                continue; // scrolled away
             }
             const bool on = selected ==
                             RowRef{static_cast<int>(i), static_cast<int>(r)};
@@ -720,11 +726,8 @@ void PluginPopup::paint(int from, int to)
             const Ink& main = row.dim ? faint : ink;
             int x = pad;
             if (icons_here) {
-                if (!row.icon.empty() && icons != nullptr) {
-                    icons->draw(window, row.icon, icon_size,
-                                row.dim ? soft : fg, icon_size, at.height, x,
-                                top);
-                }
+                draw_icon(row.icon, icon_size, row.dim ? soft : fg, icon_size,
+                          at.height, x, top);
                 x += icon_size + gap;
             }
             text_at(draw, main, font, x, top, at.height, row.label);
@@ -737,14 +740,11 @@ void PluginPopup::paint(int from, int to)
             }
             const int w = extent(display, font, row.value);
             text_at(draw, faint, font, right - w, top, at.height, row.value);
-            if (!row.badge.empty() && icons != nullptr) {
-                icons->draw(window, row.badge, icon_size, soft, icon_size,
-                            at.height, right - w - gap - icon_size, top);
-            }
+            draw_icon(row.badge, icon_size, soft, icon_size, at.height,
+                      right - w - gap - icon_size, top);
         }
     }
-    if (whole &&
-        layout.height > view_height) { // where the window is in the content
+    if (layout.height > view_height) { // where the window is in the content
         const int bar =
                 std::max(2 * pad, view_height * view_height / layout.height);
         const int at = (view_height - bar) * scroll /
@@ -752,6 +752,13 @@ void PluginPopup::paint(int from, int to)
         fill_rect(draw, faint.color, layout.width - 3, at, 3, bar);
     }
     XftDrawDestroy(draw);
+    if (target != None) {
+        XRenderFreePicture(display, target);
+    }
+    XCopyArea(display, picture, window, gc, 0, 0, tiny::x_dim(layout.width),
+              tiny::x_dim(view_height), 0, 0);
+    XFreeGC(display, gc);
+    XFreePixmap(display, picture);
 }
 
 void PluginPopup::select(RowRef row)
@@ -759,23 +766,8 @@ void PluginPopup::select(RowRef row)
     if (row == selected) {
         return;
     }
-    const RowRef before = selected;
     selected = row;
-    repaint_rows(before, row);
-}
-
-//! Draws two rows again (the one that is not lit now and the one that is)
-void PluginPopup::repaint_rows(RowRef a, RowRef b)
-{
-    for (const RowRef& row : {a, b}) {
-        if (!row.valid()) {
-            continue;
-        }
-        const PopupLayout::Line& at =
-                layout.rows[static_cast<size_t>(row.section)]
-                           [static_cast<size_t>(row.row)];
-        paint(at.y - scroll, at.y - scroll + at.height);
-    }
+    paint();
 }
 
 void PluginPopup::reveal_selected()
@@ -809,15 +801,9 @@ void PluginPopup::move_selection(int step)
                 0, std::min(count - 1,
                             static_cast<int>(found - targets.begin()) + step));
     }
-    const RowRef before = selected;
-    const int old_scroll = scroll;
     selected = targets[static_cast<size_t>(index)];
     reveal_selected();
-    if (scroll != old_scroll) {
-        on_expose(XEvent(), nullptr);
-    } else {
-        repaint_rows(before, selected);
-    }
+    paint();
 }
 
 void PluginPopup::scroll_by(int delta)
@@ -825,7 +811,7 @@ void PluginPopup::scroll_by(int delta)
     const int now = scroll;
     scroll = clamp_scroll(scroll + delta, layout.height, view_height);
     if (scroll != now) {
-        on_expose(XEvent(), nullptr);
+        paint();
     }
 }
 
@@ -976,7 +962,7 @@ void PluginPopup::on_key(const XEvent& e)
         }
     }
     if (changed) {
-        on_expose(XEvent(), nullptr);
+        paint();
     }
 }
 
