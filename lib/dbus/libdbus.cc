@@ -53,6 +53,7 @@ bool sendable(const Value& value, int depth)
             return dbus_signature_validate(value.as_string().c_str(),
                                            nullptr) != FALSE;
         case 'h':
+            // cppcheck-suppress pointerPositive ; get() of a Descriptor is an int
             return value.as_descriptor() && value.as_descriptor()->get() >= 0;
         case 'a': {
             if (dbus_signature_validate_single(value.signature().c_str(),
