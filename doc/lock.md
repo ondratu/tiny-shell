@@ -159,8 +159,11 @@ and Arch `auth include system-auth`), or set `pam_service = login`.
 
 - It does not stop a switch to a text console (Ctrl+Alt+F1) or Ctrl+Alt+Backspace
   where the X server allows them. No program that runs inside X can.
-- It does not lock before the computer sleeps and does not let another user log
-  in from the lock screen. These need logind (`TODO-LOCK.md` has the plan).
+- It locks before the computer sleeps only when you use **Suspend** or
+  **Hibernate** of the main menu (or the actions `suspend` and `hibernate`), not
+  when the lid is closed or another program puts the computer to sleep. That, and
+  letting another user log in from the lock screen, need logind (`TODO-LOCK.md`
+  has the plan).
 - A program of the same user can start `tiny-lock-pwcheck` or `unix_chkpwd` and
   try passwords; only the wait after a wrong one limits it. It is the same with
   every locker.

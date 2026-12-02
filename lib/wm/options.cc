@@ -80,10 +80,20 @@ std::string usage_text(const std::string& program)
            "wins; see --info.\n";
 }
 
+namespace {
+
+std::string command_text(const std::string& command)
+{
+    return command.empty() ? "none" : command;
+}
+
+} // namespace
+
 std::string info_text(const Config& config,
                       const std::vector<std::string>& files,
                       const std::vector<std::string>& app_dirs)
 {
+    const PowerCommands system = system_power_commands();
     std::string rv = version_text() +
                      "\n"
                      "A very small window manager and desktop shell for X11,\n"
@@ -115,6 +125,12 @@ std::string info_text(const Config& config,
           "\n"
           "Poweroff command: " +
           config.poweroff_command +
+          "\n"
+          "Suspend command: " +
+          command_text(config.suspend_command.value_or(system.suspend)) +
+          "\n"
+          "Hibernate command: " +
+          command_text(config.hibernate_command.value_or(system.hibernate)) +
           "\n"
           "Applications are read from:\n";
     for (const std::string& dir : app_dirs) {

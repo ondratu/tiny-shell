@@ -284,6 +284,8 @@ Manager::Manager(::Display* display_arg, ::Window root_arg):
     connect_item(menu.applications, "applications");
     connect_item(menu.terminal, "terminal");
     connect_item(menu.force_quit, "force-quit");
+    connect_item(menu.suspend, "suspend");
+    connect_item(menu.hibernate, "hibernate");
     connect_item(menu.restart, "restart");
     connect_item(menu.shutdown, "shutdown");
     connect_item(menu.lock, "lock");
@@ -326,6 +328,10 @@ void Manager::register_actions()
     actions.add("restart", [this] { end_session(SessionKind::Restart); });
     actions.add("shutdown", [this] { end_session(SessionKind::Shutdown); });
     actions.add("lock", [this] { lock_screen(); });
+    actions.add("suspend",
+                [this] { sleep_computer("Suspend", suspend_command); });
+    actions.add("hibernate",
+                [this] { sleep_computer("Hibernate", hibernate_command); });
     actions.add("logout", [this] { end_session(SessionKind::Logout); });
     actions.add("applications", [this] {
         if (!wm_launcher.is_open()) { // the item opens it, never closes it
@@ -945,6 +951,14 @@ void Manager::set_power_commands(const std::string& restart,
     if (!shutdown.empty()) {
         shutdown_command = shutdown;
     }
+}
+
+void Manager::set_sleep_commands(std::string suspend, std::string hibernate)
+{
+    suspend_command = std::move(suspend);
+    hibernate_command = std::move(hibernate);
+    wm_panel.menu_main.set_sleep_items(!suspend_command.empty(),
+                                       !hibernate_command.empty());
 }
 
 int Manager::next_timeout_ms() const
@@ -2005,6 +2019,20 @@ void Manager::end_session(SessionKind kind)
         (kind == SessionKind::Shutdown && shutdown_command.empty())) {
         return;
     }
+    if (kind != SessionKind::Logout && session.idle()) {
+        // a command that this user can't run: say it before the windows close
+        const std::string& line = kind == SessionKind::Restart
+                                          ? restart_command
+                                          : shutdown_command;
+        const std::string problem = command_problem(line);
+        if (!problem.empty()) {
+            wm_session.show_failure(kind, line, problem);
+            return;
+        }
+    }
+    sleep_request.cancel(); // the end of the session comes first
+    timers.cancel(sleep_timer);
+    sleep_timer = 0;
     if (!session.begin(kind)) {
         return; // it is ending already
     }
@@ -2151,13 +2179,20 @@ void Manager::session_finish()
         running = false;
         return;
     }
-    session_command_line =
-            kind == SessionKind::Restart ? restart_command : shutdown_command;
-    session_command_kind = kind;
+    run_power_command(session_title(kind), kind == SessionKind::Restart
+                                                   ? restart_command
+                                                   : shutdown_command);
+}
+
+void Manager::run_power_command(const std::string& title,
+                                const std::string& command)
+{
+    session_command_line = command;
+    session_command_title = title;
     session_command_pid = run_system_command(session_command_line);
     session_command_at = SessionEnd::Clock::now();
     if (session_command_pid < 0) {
-        wm_session.show_failure(kind, session_command_line,
+        wm_session.show_failure(title, session_command_line,
                                 std::string("can't be started: ") +
                                         strerror(errno));
         return;
@@ -2177,7 +2212,7 @@ void Manager::session_watch_command()
                       session_command_wait;
     if (failed) {
         wm_session.show_failure(
-                session_command_kind, session_command_line,
+                session_command_title, session_command_line,
                 WIFEXITED(status)
                         ? "failed (exit status " +
                                   std::to_string(WEXITSTATUS(status)) + ")."
@@ -2520,6 +2555,109 @@ void Manager::lock_screen()
             }
         });
     }
+}
+
+void Manager::sleep_computer(const std::string& title,
+                             const std::string& command)
+{
+    // one thing at a time: not while the session ends, nor asked twice
+    if (command.empty() || !session.idle() || sleep_request.pending()) {
+        return;
+    }
+    const std::string problem = command_problem(command);
+    if (!problem.empty()) {
+        wm_session.show_failure(title, command, problem);
+        return;
+    }
+    close_switcher(false); // the shell lets the keyboard go
+    // a program that holds the keyboard keeps the lock out, but under the
+    // window of the lock its grab would look like the one of the lock
+    if (!lock_guard->running() && keyboard_held()) {
+        tiny::error("%s: another program holds the keyboard, the computer "
+                    "stays awake",
+                    title.c_str());
+        wm_session.show_message(title + " failed",
+                                "The screen could not be locked.",
+                                "Another program holds the keyboard.");
+        return;
+    }
+    sleep_title = title;
+    sleep_command = command;
+    lock_screen();
+    sleep_request.begin();
+    timers.cancel(sleep_timer);
+    sleep_timer = timers.every(std::chrono::milliseconds(100),
+                               [this] { check_sleep(); });
+}
+
+void Manager::check_sleep()
+{
+    auto state = SleepRequest::Lock::Starting;
+    if (!lock_guard->running() && lock_guard->failed()) {
+        state = SleepRequest::Lock::Failed;
+    } else if (screen_locked()) {
+        state = SleepRequest::Lock::Covering;
+    } else if (!lock_guard->running()) {
+        state = SleepRequest::Lock::Returned;
+    }
+    const auto step = sleep_request.check(state);
+    if (step == SleepRequest::Step::Wait && sleep_request.pending()) {
+        return;
+    }
+    timers.cancel(sleep_timer);
+    sleep_timer = 0;
+    if (step == SleepRequest::Step::Sleep) {
+        run_power_command(sleep_title, sleep_command);
+    } else if (step == SleepRequest::Step::Abort) {
+        tiny::error("%s: the screen is not locked, the computer stays awake",
+                    sleep_title.c_str());
+        wm_session.show_message(sleep_title + " failed",
+                                "The screen is not locked.",
+                                "See [commands] lock and tiny-lock --probe.");
+    }
+}
+
+bool Manager::screen_locked()
+{
+    ::Window root_return = None;
+    ::Window parent_return = None;
+    ::Window* children = nullptr;
+    unsigned int count = 0;
+    XWindowAttributes screen;
+    if (XGetWindowAttributes(display, root, &screen) == 0 ||
+        XQueryTree(display, root, &root_return, &parent_return, &children,
+                   &count) == 0) {
+        return false;
+    }
+    bool covered = false;
+    for (unsigned int i = 0; i < count && !covered; ++i) {
+        XWindowAttributes window;
+        covered =
+                (!screen_blank || children[i] != screen_blank->get_window()) &&
+                XGetWindowAttributes(display, children[i], &window) != 0 &&
+                window.override_redirect && window.c_class == InputOutput &&
+                window.map_state == IsViewable && window.x <= 0 &&
+                window.y <= 0 && window.x + window.width >= screen.width &&
+                window.y + window.height >= screen.height;
+    }
+    if (children != nullptr) {
+        XFree(children);
+    }
+    // the lock holds the keyboard
+    return covered && keyboard_held();
+}
+
+bool Manager::keyboard_held()
+{
+    // a try of ours is let go at once, and tiny-lock tries again when it comes
+    // in that moment
+    const int grab = XGrabKeyboard(display, root, False, GrabModeAsync,
+                                   GrabModeAsync, CurrentTime);
+    if (grab == GrabSuccess) {
+        XUngrabKeyboard(display, CurrentTime);
+        XFlush(display);
+    }
+    return grab == AlreadyGrabbed;
 }
 
 bool Manager::idle_counter()

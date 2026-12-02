@@ -15,19 +15,38 @@ TEST(MainMenuTest, realize_stacks_the_items_in_groups_with_lines_between)
 
     const int item = tiny::wm::shell_theme.popup_item_height;
     const int gap = tiny::wm::shell_theme.menu_separator;
-    const ::Window win = menu.get_window();
-    EXPECT_EQ(child_at(win, 0, 0), menu.about.get_window());
-    EXPECT_EQ(child_at(win, 0, item + gap), menu.settings.get_window());
-    EXPECT_EQ(child_at(win, 0, 2 * item + 2 * gap),
-              menu.applications.get_window());
-    EXPECT_EQ(child_at(win, 0, 3 * item + 2 * gap), menu.terminal.get_window());
-    EXPECT_EQ(child_at(win, 0, 4 * item + 3 * gap),
-              menu.force_quit.get_window());
-    EXPECT_EQ(child_at(win, 0, 5 * item + 4 * gap), menu.restart.get_window());
-    EXPECT_EQ(child_at(win, 0, 6 * item + 4 * gap), menu.shutdown.get_window());
-    EXPECT_EQ(child_at(win, 0, 7 * item + 5 * gap), menu.lock.get_window());
-    EXPECT_EQ(child_at(win, 0, 8 * item + 5 * gap), menu.logout.get_window());
-    EXPECT_EQ(children_of(win).size(), 14u); // the items and the lines
+    const auto top = [](const tiny::Widget& widget) {
+        return attributes_of(widget).y;
+    };
+    EXPECT_EQ(top(menu.about), 0);
+    EXPECT_EQ(top(menu.settings), item + gap);
+    EXPECT_EQ(top(menu.applications), 2 * item + 2 * gap);
+    EXPECT_EQ(top(menu.terminal), 3 * item + 2 * gap);
+    EXPECT_EQ(top(menu.force_quit), 4 * item + 3 * gap);
+    EXPECT_EQ(top(menu.restart), 5 * item + 4 * gap);
+    EXPECT_EQ(top(menu.shutdown), 6 * item + 4 * gap);
+    EXPECT_EQ(top(menu.lock), 7 * item + 5 * gap);
+    EXPECT_EQ(top(menu.logout), 8 * item + 5 * gap);
+    // the items, Suspend and Hibernate that are not shown, and the lines
+    EXPECT_EQ(children_of(menu.get_window()).size(), 16u);
+}
+
+TEST(MainMenuTest, suspend_and_hibernate_set_before_realize_are_in_the_menu)
+{
+    tiny::wm::MainMenu menu;
+    menu.set_sleep_items(true, true);
+
+    menu.realize(root_window());
+    XSync(tiny::get_display(), False);
+
+    const int item = tiny::wm::shell_theme.popup_item_height;
+    const int gap = tiny::wm::shell_theme.menu_separator;
+    EXPECT_EQ(attributes_of(menu.suspend).y, 5 * item + 4 * gap);
+    EXPECT_EQ(attributes_of(menu.hibernate).y, 6 * item + 4 * gap);
+    EXPECT_EQ(attributes_of(menu.restart).y, 7 * item + 4 * gap);
+    EXPECT_EQ(attributes_of(menu).height, 11 * item + 5 * gap);
+    EXPECT_EQ(menu.suspend.get_text(), "Suspend");
+    EXPECT_EQ(menu.hibernate.get_text(), "Hibernate");
 }
 
 TEST(MainMenuTest, is_as_high_as_the_items_and_the_gaps)
@@ -49,7 +68,7 @@ TEST(MainMenuTest, realize_twice_keeps_one_set_of_lines)
     menu.realize(root_window());
     menu.realize(root_window());
 
-    EXPECT_EQ(children_of(menu.get_window()).size(), 14u);
+    EXPECT_EQ(children_of(menu.get_window()).size(), 16u);
 }
 
 TEST(MainMenuTest, items_have_no_border)

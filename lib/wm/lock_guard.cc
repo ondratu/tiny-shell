@@ -7,9 +7,11 @@ namespace tiny::wm {
 void LockGuard::start()
 {
     checks = 0;
+    gave_up = false;
     pid = hooks.start();
     if (pid < 0) {
         pid = 0;
+        gave_up = true;
         hooks.report("The screen was not locked: tiny-lock can't be started");
     }
 }
@@ -41,6 +43,7 @@ void LockGuard::check()
     }
     if (WIFEXITED(status) && WEXITSTATUS(status) == cant_lock_status) {
         pid = 0;
+        gave_up = true;
         hooks.report("The screen was not locked, see the messages of "
                      "tiny-lock (tiny-lock --probe says if the password can be "
                      "checked)");
@@ -49,6 +52,7 @@ void LockGuard::check()
     // a crash or a kill: the screen must not stay open
     if (restarts >= max_restarts) {
         pid = 0;
+        gave_up = true;
         hooks.report("tiny-lock keeps ending without an unlock; it is not "
                      "started again");
         return;

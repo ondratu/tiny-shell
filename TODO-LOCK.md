@@ -8,7 +8,8 @@ the work is accepted; this file keeps the reasons and the details.
 
 ## Not done
 
-- **logind** (after the D-Bus base, see TODO-DBUS.md): the signals `Lock` and
+- **logind** (after the D-Bus base, see TODO-DBUS.md; Suspend and Hibernate of
+  the main menu lock first without it): the signals `Lock` and
   `Unlock` of the session (the user ran `loginctl lock-session`), `LockSession`,
   `SetLockedHint`, and `PrepareForSleep` with a delay inhibitor, so that the
   screen is locked before the computer sleeps. The shell starts `tiny-lock`, as

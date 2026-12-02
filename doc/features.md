@@ -37,8 +37,8 @@ comparison with other window managers is in the [comparison](comparison.md).
     `_MOTIF_WM_HINTS` (functions and decorations), Desktop Entry and the Icon
     Theme specification (PNG, SVG, XPM).
 - **Shell:** top panel with the logo, which opens the main menu (About,
-  Settings, Applications, Terminal, Force Quit, Restart, Shutdown, Lock Screen,
-  Logout), the
+  Settings, Applications, Terminal, Force Quit, Suspend, Hibernate (locking the
+  screen first), Restart, Shutdown, Lock Screen, Logout), the
   date and time at its right end (the names and the order follow `LANG`), the
   system tray (the icons of programs, left of the clock), a dock with one icon
   for every application (a dot under it for every window, also for an
@@ -145,8 +145,8 @@ comparison with other window managers is in the [comparison](comparison.md).
   have rows that are clicked, a field for a password and a scrolled list. Optional at
   build time (`make LUA=no`).
 - **Other:** one `poll()` event loop for X events, signals and timers (finished
-  children are collected by a `SIGCHLD` handler), commands of Restart and
-  Shutdown, a configuration file (scale, commands, favorites of the dock),
+  children are collected by a `SIGCHLD` handler), commands of Restart,
+  Shutdown, Suspend and Hibernate, a configuration file (scale, commands, favorites of the dock),
   taking over from another window manager (`--replace`) and handing over to one,
   Super + mouse moves a window, scaling of the whole theme for high-DPI screens,
   unit tests of the toolkit and the window manager against Xvfb.

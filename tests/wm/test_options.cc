@@ -103,6 +103,8 @@ TEST(OptionsTest, info_has_the_settings_and_the_directories)
     config.scale = 1.5;
     config.reboot_command = "my-reboot";
     config.poweroff_command = "my-poweroff";
+    config.suspend_command = "my-suspend";
+    config.hibernate_command = "";
     config.font = "My Font";
     config.terminal_line = "my-term -e";
     config.style = tiny::Variant::Light;
@@ -116,6 +118,8 @@ TEST(OptionsTest, info_has_the_settings_and_the_directories)
     EXPECT_NE(text.find("My Font"), std::string::npos);
     EXPECT_NE(text.find("my-term -e"), std::string::npos);
     EXPECT_NE(text.find("my-poweroff"), std::string::npos);
+    EXPECT_NE(text.find("Suspend command: my-suspend"), std::string::npos);
+    EXPECT_NE(text.find("Hibernate command: none"), std::string::npos);
     EXPECT_NE(text.find("Wallpaper: /p/sky.jpg"), std::string::npos);
     EXPECT_NE(tiny::wm::info_text(tiny::wm::Config(), {}, {})
                       .find("Wallpaper: none"),

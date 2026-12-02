@@ -51,6 +51,10 @@ class LockGuard {
     //! Whether a lock is running
     bool running() const { return pid > 0; }
 
+    //! Whether the last lock could not lock the screen, as far as the guard
+    //! knows; false after one that ended with 0 and while one runs
+    bool failed() const { return gave_up; }
+
   private:
     void start();
 
@@ -58,6 +62,7 @@ class LockGuard {
     pid_t pid = 0;
     int restarts = 0; //!< starts in a row after a crash
     int checks = 0;   //!< calls of `check()` since the last start
+    bool gave_up = false;
 };
 
 } // namespace tiny::wm

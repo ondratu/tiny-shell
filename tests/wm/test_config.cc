@@ -41,8 +41,12 @@ TEST(ConfigTest, the_defaults_work_without_any_file)
     const Config c = parse_config({});
 
     EXPECT_EQ(c.scale, 1.0);
-    EXPECT_EQ(c.reboot_command, "systemctl reboot");
-    EXPECT_EQ(c.poweroff_command, "systemctl poweroff");
+    EXPECT_EQ(
+            c.reboot_command,
+            tiny::wm::default_power_commands(tiny::wm::build_system()).reboot);
+    EXPECT_EQ(c.poweroff_command,
+              tiny::wm::default_power_commands(tiny::wm::build_system())
+                      .poweroff);
     EXPECT_EQ(c.terminal, (Strings{"xterm", "-e"}));
     EXPECT_EQ(c.terminal_line, "xterm -e");
     EXPECT_EQ(c.font, "DejaVu Sans,sans");
@@ -162,8 +166,12 @@ TEST(ConfigTest, an_empty_command_is_a_problem_and_keeps_the_default)
             {{"a", "[commands]\nreboot =\npoweroff =\nterminal =\n"}},
             &problems);
 
-    EXPECT_EQ(c.reboot_command, "systemctl reboot");
-    EXPECT_EQ(c.poweroff_command, "systemctl poweroff");
+    EXPECT_EQ(
+            c.reboot_command,
+            tiny::wm::default_power_commands(tiny::wm::build_system()).reboot);
+    EXPECT_EQ(c.poweroff_command,
+              tiny::wm::default_power_commands(tiny::wm::build_system())
+                      .poweroff);
     EXPECT_EQ(c.terminal, (Strings{"xterm", "-e"}));
     EXPECT_EQ(problems.size(), 3u);
 }
@@ -1397,4 +1405,19 @@ TEST(ConfigTest, the_raw_values_are_what_the_files_say_without_the_plugins)
     EXPECT_EQ(c.raw.at({"theme", "scale"}), "2");
     EXPECT_EQ(c.raw.size(), 2u);
     EXPECT_TRUE(parse_config({}).raw.empty());
+}
+
+TEST(ConfigTest, the_commands_to_sleep_can_be_set_and_taken_away)
+{
+    EXPECT_FALSE(Config().suspend_command.has_value()); // the one of the system
+    EXPECT_FALSE(Config().hibernate_command.has_value());
+
+    std::vector<std::string> problems;
+    const Config c = parse_config(
+            {{"a", "[commands]\nsuspend = doas zzz\nhibernate =\n"}},
+            &problems);
+
+    EXPECT_EQ(c.suspend_command, "doas zzz");
+    EXPECT_EQ(c.hibernate_command, "");
+    EXPECT_TRUE(problems.empty());
 }

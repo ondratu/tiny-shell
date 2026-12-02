@@ -15,8 +15,11 @@ status icons of modern applications and activation of applications.
 1. **The base of D-Bus.** The connection, the integration into the event loop,
    the optional build (see below), a fake bus for the tests.
 2. **logind** (`org.freedesktop.login1`): `PrepareForSleep`, `Lock`/`Unlock`,
-   `Inhibit`, and `PowerOff`/`Reboot`/`Suspend` from the menu without `sudo`.
-   It is small and useful at once.
+   `Inhibit`, and `PowerOff`/`Reboot`/`Suspend` from the menu through the bus.
+   It is small and useful at once. The menu already has Suspend and Hibernate
+   that lock first (commands of `[commands]`); logind adds the lock before a
+   sleep that the shell did not start (the lid, another program) and asks
+   whether hibernation can work.
 3. **`org.freedesktop.ScreenSaver` and `org.freedesktop.Notifications`.** They
    are independent. Notifications is the bigger one (its own window, drawing,
    timers).
@@ -65,8 +68,8 @@ GLib, sdbus-c++ pulls in sd-bus; none of them fits.
 ### Session and the system (logind, ScreenSaver)
 - `org.freedesktop.login1` (the system bus): `PrepareForSleep` (lock before
   sleep), `Lock`/`Unlock` signals, `Inhibit` (do not sleep while something is
-  playing), the methods `PowerOff`, `Reboot`, `Suspend` for the menu. This
-  solves "reboot and poweroff in the form" of tiny-settings without setuid.
+  playing), the methods `PowerOff`, `Reboot`, `Suspend`, `Hibernate` and
+  `CanHibernate` for the menu, instead of the commands of `[commands]`.
 - `org.freedesktop.ScreenSaver` and `org.gnome.SessionManager.Inhibit`: video
   players and browsers ask not to blank the screen. Without the service it does
   not work: the shell would have to keep the display on (`DisplayPower`, set from

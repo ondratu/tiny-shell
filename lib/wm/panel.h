@@ -16,9 +16,10 @@ class DockLine;
  * ways to leave it.
  *
  * The items are in groups with a line between them: About; Settings;
- * Applications and Terminal; Force Quit; Restart and Shutdown; Lock Screen and Logout. The
- * owner connects
- * `on_click` of the items (and hides the menu).
+ * Applications and Terminal; Force Quit; Suspend, Hibernate, Restart and
+ * Shutdown; Lock Screen and Logout. Suspend and Hibernate are shown only when
+ * asked for (`set_sleep_items()`). The owner connects `on_click` of the items
+ * (and hides the menu).
  */
 class MainMenu : public tiny::Popover {
   public:
@@ -28,18 +29,32 @@ class MainMenu : public tiny::Popover {
 
     void realize(::Window parent, int x = 0, int y = 0) override;
 
+    //! Without the items that are not shown
+    void map_all() override;
+
+    //! Which of Suspend and Hibernate the menu has; none at the start
+    void set_sleep_items(bool with_suspend, bool with_hibernate);
+
     tiny::LabelButton about;
     tiny::LabelButton settings;
     tiny::LabelButton applications;
     tiny::LabelButton terminal;
     tiny::LabelButton force_quit;
+    tiny::LabelButton suspend;
+    tiny::LabelButton hibernate;
     tiny::LabelButton restart;
     tiny::LabelButton shutdown;
     tiny::LabelButton lock;
     tiny::LabelButton logout;
 
   private:
+    //! Put the items and the lines at their places and size the menu
+    void arrange();
+    bool shown(const tiny::LabelButton& item) const;
+
     std::vector<std::unique_ptr<DockLine>> lines;
+    bool has_suspend = false;
+    bool has_hibernate = false;
 };
 
 /**

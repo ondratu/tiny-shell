@@ -7,7 +7,8 @@ namespace tiny::wm {
 
 namespace {
 
-//! The number of the items and of the lines between their groups
+//! The number of the items that are always there and of the lines between
+//! their groups
 constexpr int main_menu_items = 9;
 constexpr int main_menu_lines = 5;
 
@@ -25,6 +26,9 @@ MainMenu::MainMenu():
     terminal(shell_theme.menu_width, shell_theme.popup_item_height, "Terminal"),
     force_quit(shell_theme.menu_width, shell_theme.popup_item_height,
                "Force Quit"),
+    suspend(shell_theme.menu_width, shell_theme.popup_item_height, "Suspend"),
+    hibernate(shell_theme.menu_width, shell_theme.popup_item_height,
+              "Hibernate"),
     restart(shell_theme.menu_width, shell_theme.popup_item_height, "Restart"),
     shutdown(shell_theme.menu_width, shell_theme.popup_item_height, "Shutdown"),
     lock(shell_theme.menu_width, shell_theme.popup_item_height, "Lock Screen"),
@@ -43,30 +47,83 @@ void MainMenu::realize(::Window parent_arg, int x, int y)
     }
     tiny::Popover::realize(parent_arg, x, y);
 
-    tiny::LabelButton* const groups[][2] = {
-            {&about, nullptr},          {&settings, nullptr},
-            {&applications, &terminal}, {&force_quit, nullptr},
-            {&restart, &shutdown},      {&lock, &logout}};
+    for (int i = 0; i < main_menu_lines; ++i) {
+        lines.push_back(std::make_unique<DockLine>(shell_theme.panel_separator,
+                                                   shell_theme.menu_width,
+                                                   shell_theme.dock_line));
+        add(lines.back().get(), 0, 0);
+    }
+    for (tiny::LabelButton* item :
+         {&about, &settings, &applications, &terminal, &force_quit, &suspend,
+          &hibernate, &restart, &shutdown, &lock, &logout}) {
+        item->set_text_padding(shell_theme.menu_padding);
+        item->set_border(0);
+        add(item, 0, 0);
+    }
+    arrange();
+}
+
+bool MainMenu::shown(const tiny::LabelButton& item) const
+{
+    return (&item != &suspend || has_suspend) &&
+           (&item != &hibernate || has_hibernate);
+}
+
+void MainMenu::arrange()
+{
+    const std::vector<std::vector<tiny::LabelButton*>> groups = {
+            {&about},
+            {&settings},
+            {&applications, &terminal},
+            {&force_quit},
+            {&suspend, &hibernate, &restart, &shutdown},
+            {&lock, &logout}};
     const int separator = shell_theme.menu_separator;
     int top = 0;
+    size_t line = 0;
     for (const auto& group : groups) {
         if (top > 0) { // the line is in the middle of the space between
-            lines.push_back(std::make_unique<DockLine>(
-                    shell_theme.panel_separator, shell_theme.menu_width,
-                    shell_theme.dock_line));
-            add(lines.back().get(), 0,
-                top + (separator - shell_theme.dock_line) / 2);
+            XMoveWindow(display, lines.at(line++)->get_window(), 0,
+                        top + (separator - shell_theme.dock_line) / 2);
             top += separator;
         }
         for (tiny::LabelButton* item : group) {
-            if (item == nullptr) {
+            if (!shown(*item)) {
+                item->unmap();
                 continue;
             }
-            item->set_text_padding(shell_theme.menu_padding);
-            item->set_border(0);
-            add(item, 0, top);
+            XMoveWindow(display, item->get_window(), 0, top);
+            if (is_maped) {
+                item->map_all();
+            }
             top += shell_theme.popup_item_height;
         }
+    }
+    resize(width, top);
+    height = top; // the server tells it later
+}
+
+void MainMenu::map_all()
+{
+    tiny::Popover::map_all();
+    for (tiny::LabelButton* item : {&suspend, &hibernate}) {
+        if (!shown(*item)) {
+            item->unmap();
+        }
+    }
+}
+
+void MainMenu::set_sleep_items(bool with_suspend, bool with_hibernate)
+{
+    has_suspend = with_suspend;
+    has_hibernate = with_hibernate;
+    if (is_realized) {
+        arrange();
+    } else {
+        height = shell_theme.popup_item_height *
+                         (main_menu_items + (has_suspend ? 1 : 0) +
+                          (has_hibernate ? 1 : 0)) +
+                 shell_theme.menu_separator * main_menu_lines;
     }
 }
 

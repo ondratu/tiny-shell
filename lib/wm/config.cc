@@ -521,6 +521,13 @@ void apply(const Ini& ini, const std::string& name, Config& config,
             config.poweroff_command = *value;
         }
     }
+    // an empty one is a choice: no item in the main menu
+    if (const auto value = ini.get("commands", "suspend"); value) {
+        config.suspend_command = *value;
+    }
+    if (const auto value = ini.get("commands", "hibernate"); value) {
+        config.hibernate_command = *value;
+    }
     if (const auto value = ini.get("commands", "lock"); value) {
         if (value->empty()) {
             problem("[commands] lock must be a command");
