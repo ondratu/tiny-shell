@@ -935,7 +935,7 @@ TEST_F(HostTest, a_plugin_shows_the_on_screen_display)
     EXPECT_EQ(shown[0].icon, "a");
     EXPECT_EQ(shown[0].icon_under, "b");
     EXPECT_EQ(shown[0].text, "25 %");
-    EXPECT_EQ(*shown[0].level, 0.25);
+    EXPECT_EQ(shown[0].level.value_or(-1), 0.25);
     EXPECT_FALSE(shown[1].level);
     EXPECT_EQ(times, (std::vector<std::chrono::milliseconds::rep>{
                              3000, 1500, 100, 10000, 100}));

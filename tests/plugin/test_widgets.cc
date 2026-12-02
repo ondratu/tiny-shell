@@ -739,7 +739,7 @@ TEST_F(MixerTest, the_wheel_moves_the_slider_under_the_pointer)
     on(0, FaderPart::Mute, Button5); // over the button: the level
     EXPECT_NEAR(fader(0).level, 0.5, 0.001);
     on(0, FaderPart::Balance, Button5);
-    EXPECT_NEAR(*fader(0).balance, -0.1, 0.001);
+    EXPECT_NEAR(fader(0).balance.value_or(-9), -0.1, 0.001);
     const size_t before = changes.size();
     pointer(ButtonPress, 1, 1, Button4); // elsewhere: it only scrolls
     on(0, FaderPart::Level, Button3);
@@ -847,9 +847,9 @@ TEST_F(MixerTest, the_keys_move_the_sliders_and_go_between_them)
     key(XK_Tab);
     EXPECT_EQ(popup.selected_row(), fader_part(0, FaderPart::Balance));
     key(XK_Left);
-    EXPECT_NEAR(*fader(0).balance, -0.1, 0.001);
+    EXPECT_NEAR(fader(0).balance.value_or(-9), -0.1, 0.001);
     key(XK_Home);
-    EXPECT_EQ(*fader(0).balance, 0);
+    EXPECT_EQ(fader(0).balance.value_or(-9), 0);
     key(XK_Down);
     EXPECT_EQ(popup.selected_row(), fader_part(0, FaderPart::Mute));
     key(XK_space);
