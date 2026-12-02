@@ -154,14 +154,16 @@ size_t commands_set(const SettingsForm::PluginRow& page)
     Values values;
     read_command_page(page, values);
     size_t count = 0;
-    for (const std::string& command :
-         {values.lock_command, values.reboot_command,
-          values.poweroff_command}) {
-        count += file_value("", command) ? 1 : 0;
+    for (const auto& value :
+         {file_value("", values.lock_command),
+          file_value("", values.reboot_command),
+          file_value("", values.poweroff_command),
+          file_value(values.suspend_item, values.suspend_command),
+          file_value(values.hibernate_item, values.hibernate_command)}) {
+        if (value) {
+            ++count;
+        }
     }
-    count += file_value(values.suspend_item, values.suspend_command) ? 1 : 0;
-    count +=
-            file_value(values.hibernate_item, values.hibernate_command) ? 1 : 0;
     return count;
 }
 
