@@ -31,7 +31,9 @@ class StatusNotifierTest : public ::testing::Test {
         notifier->on_removed = [this](const std::string& gone) {
             removed.push_back(gone);
         };
-        notifier->on_refused = [this] { ++refused; };
+        notifier->on_refused = [this](const std::string& problem) {
+            refused.push_back(problem);
+        };
         daemon.pump();
         return *notifier;
     }
@@ -52,7 +54,7 @@ class StatusNotifierTest : public ::testing::Test {
     std::unique_ptr<StatusNotifier> notifier;
     std::vector<std::string> changes;
     std::vector<std::string> removed;
-    int refused = 0;
+    std::vector<std::string> refused; //!< the problems, "" for another one
 };
 
 TEST_F(StatusNotifierTest,
@@ -72,8 +74,25 @@ TEST_F(StatusNotifierTest, another_watcher_is_left_alone)
     daemon.taken.insert(watcher);
     const StatusNotifier& shell = start();
     EXPECT_FALSE(shell.active());
-    EXPECT_EQ(refused, 1);
+    EXPECT_EQ(refused, std::vector<std::string>{""});
     EXPECT_TRUE(daemon.sent_of("StatusNotifierHostRegistered").empty());
+}
+
+TEST_F(StatusNotifierTest, a_name_that_can_not_be_asked_for_is_told_why)
+{
+    daemon.fail("RequestName", "org.freedesktop.DBus.Error.AccessDenied",
+                "not for you");
+    const StatusNotifier& shell = start();
+    EXPECT_FALSE(shell.active());
+    EXPECT_EQ(refused, std::vector<std::string>{"not for you"});
+}
+
+TEST_F(StatusNotifierTest, a_bus_that_goes_away_is_no_other_watcher)
+{
+    daemon.ignore("RequestName");
+    start();
+    daemon.close();
+    EXPECT_TRUE(refused.empty());
 }
 
 TEST_F(StatusNotifierTest, the_name_is_given_back)
