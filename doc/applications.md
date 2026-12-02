@@ -62,8 +62,15 @@ and Tab brings the focused field into view; Cancel and Save stay in place.
   or 60 minutes (`[display] off_after`), and DPMS, Yes or No (`[display] dpms`,
   see [the power saving of the display](configuration.md#the-power-saving-of-the-display));
   both are read after `tiny-shell --reload`. A short note under each field
-  says what it does. Other things about power (what happens on a low charge)
-  will come here.
+  says what it does. Commands opens a page with the commands of the main menu
+  (`[commands] lock`, `reboot`, `poweroff`, `suspend` and `hibernate`, see
+  [Restart, shutdown and sleep](configuration.md#restart-shutdown-and-sleep)):
+  an empty one is automatic (logind or the command of the system, `tiny-lock`
+  for the lock) and takes the key out of your file, so a command of the global
+  file applies again; Suspend item and Hibernate item set to Hidden take the
+  item off the menu. Done keeps the page, Cancel brings it back, and Save tells
+  the shell, which uses the commands at once. Other things about power (what
+  happens on a low charge) will come here.
 - **Applications:** the terminal, and App theme, Yes or No (`[theme]
   xsettings`: GTK and Qt programs are told the theme and the font, see
   [GTK and Qt applications](configuration.md#settings-for-gtk-and-qt-xsettings)). Save
@@ -84,6 +91,11 @@ and Tab brings the focused field into view; Cancel and Save stay in place.
   Save tells the shell, which follows it at once.
 - **Plugins:** the list of the plugins (System, User or User replacing a system one), a switch for
   each, and the settings of a plugin when it has some; see [Plugins](plugins.md).
+
+A few keys are only in the [configuration file](configuration.md): how the
+lock checks the password (`[lock] auth`, `pam_service`, `checker`, `pwcheck`),
+where a wrong value can keep you from unlocking the screen, and the favorites
+of the dock, which you change in [the dock](usage.md#the-dock-and-the-favorite-applications).
 
 A click on a section, or Ctrl+Page Down and Ctrl+Page Up, shows it. The form
 shows the values in use now (the global file and the one of the user together).

@@ -480,6 +480,27 @@ TEST_F(ConfigFilesTest, save_values_sets_the_values_and_keeps_the_others)
     EXPECT_EQ(c.favorites, (Strings{"a"}));
 }
 
+TEST_F(ConfigFilesTest, save_values_takes_a_key_out)
+{
+    const std::string file =
+            write("tiny-shell.ini",
+                  "[commands]\nreboot = r\nsuspend =\n[theme]\nscale = 2\n");
+
+    std::string error;
+    ASSERT_TRUE(tiny::wm::save_values(file,
+                                      {{"commands", "reboot", "", true},
+                                       {"commands", "suspend", "", true},
+                                       {"commands", "missing", "", true}},
+                                      &error))
+            << error;
+
+    const Config c = tiny::wm::load_config({file});
+    EXPECT_EQ(c.reboot_command, Config().reboot_command);
+    EXPECT_FALSE(c.suspend_command);
+    EXPECT_EQ(c.raw.count({"commands", "reboot"}), 0u);
+    EXPECT_EQ(c.scale, 2.0);
+}
+
 TEST_F(ConfigFilesTest, save_values_refuses_what_would_break_the_file)
 {
     const std::string file = write("tiny-shell.ini", "[theme]\nscale = 2\n");

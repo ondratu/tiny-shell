@@ -874,7 +874,11 @@ bool save_values(const std::string& file, const std::vector<IniValue>& values,
     Ini ini;
     ini.parse(read_file(file).value_or(""));
     for (const IniValue& v : values) {
-        ini.set(v.section, v.key, v.value);
+        if (v.remove) {
+            ini.erase(v.section, v.key);
+        } else {
+            ini.set(v.section, v.key, v.value);
+        }
     }
 
     // the directory of a new file; its parent is the one of the session

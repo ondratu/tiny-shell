@@ -21,7 +21,7 @@ display is in `lib/`.
 | ------- | ------ | ----- |
 | `tiny-shell`, the window manager itself | `src/main.cc` | `lib/wm/` |
 | `tiny-fonts`, the font viewer | `src/fonts.cc` | `lib/app/font_browser.*` |
-| `tiny-settings`, the settings form | `src/settings.cc` | `lib/app/settings_form.*` |
+| `tiny-settings`, the settings form | `src/settings.cc` | `lib/app/settings_form.*`, `lib/app/command_page.*`, `lib/app/plugin_list.*` |
 | `tiny-about`, the about window | `src/about.cc` | `lib/app/about.*` |
 | `tiny-wallpaper`, draws the wallpaper | `src/wallpaper.cc` | `lib/app/wallpaper.*`, the decoder of photos in `lib/image/photo.*` |
 | `tiny-lock`, `tiny-lock-auth`, `tiny-lock-pwcheck`, the screen lock | `src/lock.cc`, `src/lock_auth.cc`, `src/lock_pwcheck.cc` | `lib/app/lock_*.*`, `lib/app/pwcheck.*`; see [The screen lock](screen-lock.md) |

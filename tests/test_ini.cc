@@ -183,3 +183,17 @@ TEST(IniTest, lists_the_sections_and_the_items_of_a_section)
     EXPECT_TRUE(ini.items("missing").empty());
     EXPECT_TRUE(tiny::Ini().sections().empty());
 }
+
+TEST(IniTest, a_key_that_is_erased_is_not_there_and_not_written)
+{
+    Ini ini;
+    ini.parse("[commands]\nreboot = r\nlock = l\n[theme]\nscale = 2\n");
+
+    ini.erase("commands", "reboot");
+    ini.erase("theme", "scale");
+    ini.erase("theme", "missing");
+
+    EXPECT_FALSE(ini.get("commands", "reboot"));
+    EXPECT_EQ(ini.get("commands", "lock"), "l");
+    EXPECT_EQ(ini.dump(), "[commands]\nlock = l\n");
+}
