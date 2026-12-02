@@ -1,0 +1,294 @@
+[
+ {
+  "id": 53,
+  "type": "PipeWire:Interface:Device",
+  "info": {
+   "props": {
+    "media.class": "Audio/Device"
+   },
+   "params": {
+    "Route": [
+     {
+      "index": 2,
+      "direction": "Output",
+      "device": 2,
+      "available": "no",
+      "props": {
+       "mute": false,
+       "channelVolumes": [
+        1.0,
+        1.0
+       ]
+      }
+     },
+     {
+      "index": 3,
+      "direction": "Output",
+      "device": 3,
+      "available": "unknown",
+      "props": {
+       "mute": false,
+       "channelVolumes": [
+        0.125,
+        0.015625
+       ]
+      }
+     },
+     {
+      "index": 5,
+      "direction": "Input",
+      "device": 5,
+      "available": "unknown",
+      "props": {
+       "mute": true,
+       "channelVolumes": [
+        0.512,
+        0.512
+       ]
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "id": 54,
+  "type": "PipeWire:Interface:Node",
+  "info": {
+   "props": {
+    "media.class": "Audio/Sink",
+    "node.name": "alsa_output.hdmi3",
+    "node.description": "Card HDMI 3",
+    "device.id": 53,
+    "card.profile.device": 0
+   },
+   "params": {
+    "Props": [
+     {
+      "volume": 1.0,
+      "mute": false,
+      "channelVolumes": [
+       1.0,
+       1.0
+      ],
+      "channelMap": [
+       "FL",
+       "FR"
+      ]
+     },
+     {
+      "params": []
+     }
+    ]
+   }
+  }
+ },
+ {
+  "id": 56,
+  "type": "PipeWire:Interface:Node",
+  "info": {
+   "props": {
+    "media.class": "Audio/Sink",
+    "node.name": "alsa_output.hdmi1",
+    "node.description": "Card HDMI 1",
+    "device.id": 53,
+    "card.profile.device": 2
+   },
+   "params": {
+    "Props": [
+     {
+      "volume": 1.0,
+      "mute": false,
+      "channelVolumes": [
+       1.0,
+       1.0
+      ],
+      "channelMap": [
+       "FL",
+       "FR"
+      ]
+     },
+     {
+      "params": []
+     }
+    ]
+   }
+  }
+ },
+ {
+  "id": 57,
+  "type": "PipeWire:Interface:Node",
+  "info": {
+   "props": {
+    "media.class": "Audio/Sink",
+    "node.name": "alsa_output.speaker",
+    "node.description": "Card Speaker",
+    "device.id": 53,
+    "card.profile.device": 3
+   },
+   "params": {
+    "Props": [
+     {
+      "volume": 1.0,
+      "mute": false,
+      "channelVolumes": [
+       0.125,
+       0.015625
+      ],
+      "channelMap": [
+       "FL",
+       "FR"
+      ]
+     },
+     {
+      "params": []
+     }
+    ]
+   }
+  }
+ },
+ {
+  "id": 59,
+  "type": "PipeWire:Interface:Node",
+  "info": {
+   "props": {
+    "media.class": "Audio/Source",
+    "node.name": "alsa_input.mic",
+    "node.description": "Card Microphone",
+    "device.id": 53,
+    "card.profile.device": 5
+   },
+   "params": {
+    "Props": [
+     {
+      "volume": 1.0,
+      "mute": false,
+      "channelVolumes": [
+       1.0,
+       1.0
+      ],
+      "channelMap": [
+       "FL",
+       "FR"
+      ]
+     },
+     {
+      "params": []
+     }
+    ]
+   }
+  }
+ },
+ {
+  "id": 90,
+  "type": "PipeWire:Interface:Node",
+  "info": {
+   "props": {
+    "media.class": "Audio/Sink",
+    "node.name": "virtual.sink",
+    "node.description": "A virtual output"
+   },
+   "params": {
+    "Props": [
+     {
+      "volume": 1.0,
+      "mute": false,
+      "channelVolumes": [
+       0.027,
+       0.027
+      ],
+      "channelMap": [
+       "FL",
+       "FR"
+      ]
+     },
+     {
+      "params": []
+     }
+    ]
+   }
+  }
+ },
+ {
+  "id": 120,
+  "type": "PipeWire:Interface:Node",
+  "info": {
+   "props": {
+    "media.class": "Stream/Output/Audio",
+    "node.name": "Player",
+    "application.name": "Player"
+   },
+   "params": {
+    "Props": [
+     {
+      "volume": 1.0,
+      "mute": false,
+      "channelVolumes": [
+       1.0,
+       1.0
+      ],
+      "channelMap": [
+       "FL",
+       "FR"
+      ]
+     },
+     {
+      "params": []
+     }
+    ]
+   }
+  }
+ },
+ {
+  "id": 121,
+  "type": "PipeWire:Interface:Node",
+  "info": {
+   "props": {
+    "media.class": "Stream/Input/Audio",
+    "node.name": "Recorder"
+   },
+   "params": {
+    "Props": [
+     {
+      "volume": 1.0,
+      "mute": false,
+      "channelVolumes": [
+       1.0
+      ],
+      "channelMap": [
+       "FL"
+      ]
+     },
+     {
+      "params": []
+     }
+    ]
+   }
+  }
+ },
+ {
+  "id": 40,
+  "type": "PipeWire:Interface:Metadata",
+  "props": {
+   "metadata.name": "default"
+  },
+  "metadata": [
+   {
+    "subject": 0,
+    "key": "default.audio.sink",
+    "type": "Spa:String:JSON",
+    "value": {
+     "name": "alsa_output.speaker"
+    }
+   },
+   {
+    "subject": 0,
+    "key": "default.audio.source",
+    "type": "Spa:String:JSON",
+    "value": {
+     "name": "alsa_input.mic"
+    }
+   }
+  ]
+ }
+]

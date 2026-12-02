@@ -1,0 +1,554 @@
+#include "host_fixture.h"
+
+#include <filesystem>
+#include <fstream>
+
+#ifdef TINY_HAVE_LUA
+
+// The volume plugin is Lua. Most of the tests copy its files into a plugin of
+// their own and replace plugin.lua by a script that looks at the model, the
+// window and the parsers of the backends; the script says when it is done. The
+// others run the whole plugin with the programs of the system (pactl, wpctl,
+// pw-dump, pw-cli, amixer) replaced by scripts that print the files of
+// tests/plugin/volume/ and write down how they were called.
+
+namespace {
+
+namespace fs = std::filesystem;
+
+const char* const prelude = R"LUA(
+local function eq(got, want, what)
+    if got ~= want then
+        tiny.log("FAIL " .. what .. ": got " .. tostring(got) .. ", want " .. tostring(want))
+    end
+end
+local function near(got, want, what)
+    if type(got) ~= "number" or math.abs(got - want) > 0.001 then
+        tiny.log("FAIL " .. what .. ": got " .. tostring(got) .. ", want " .. tostring(want))
+    end
+end
+local function yes(value, what)
+    if not value then
+        tiny.log("FAIL " .. what)
+    end
+end
+local function fixture(name)
+    return assert(tiny.read_file(tiny.plugin.dir .. "/fixtures/" .. name))
+end
+local function json(name)
+    return assert(tiny.json.decode(fixture(name)))
+end
+local function done()
+    tiny.log("DONE")
+end
+)LUA";
+
+class VolumeTest : public HostTest {
+  protected:
+    void SetUp() override
+    {
+        source = "data/tiny-shell/plugins/volume";
+        if (!fs::exists(source)) {
+            GTEST_SKIP() << "run from the directory of the sources";
+        }
+        root = tree.path / "fake";
+        bin = root / "bin";
+        calls = root / "calls.txt";
+        fs::create_directories(bin);
+        services.show_osd = [this](const tiny::wm::OsdContent& content,
+                                   std::chrono::milliseconds) {
+            shown.push_back(content);
+        };
+        services.hide_osd = [] {};
+    }
+
+    //! Runs the script in the plugin; true when it said DONE and nothing FAIL
+    bool run(const std::string& body)
+    {
+        const fs::path dir = tree.path / "vol";
+        tree.add("vol", std::string(prelude) + body);
+        for (const auto& entry : fs::directory_iterator(source)) {
+            if (entry.path().extension() == ".lua" &&
+                entry.path().filename() != "plugin.lua") {
+                fs::copy_file(entry.path(), dir / entry.path().filename(),
+                              fs::copy_options::overwrite_existing);
+            }
+        }
+        fs::create_directories(dir / "fixtures");
+        for (const auto& entry :
+             fs::directory_iterator("tests/plugin/volume")) {
+            fs::copy_file(entry.path(),
+                          dir / "fixtures" / entry.path().filename(),
+                          fs::copy_options::overwrite_existing);
+        }
+        PluginHost host(services);
+        host.apply(tree.find(), config);
+        const bool finished =
+                loop.run_until([&] { return logged("plugin vol: DONE"); });
+        for (const std::string& line : lines) {
+            if (line.find("FAIL") != std::string::npos) {
+                ADD_FAILURE() << line;
+            }
+        }
+        EXPECT_EQ(host.error_of("vol"), "");
+        EXPECT_TRUE(finished) << "the script did not finish";
+        host.stop();
+        return finished;
+    }
+
+    //! A program that notes how it was called and then does `body`
+    void program(const std::string& name, const std::string& body)
+    {
+        const fs::path path = bin / name;
+        std::ofstream(path)
+                << "#!/bin/sh\necho \"" << name << " $*\" >> \""
+                << calls.string() << "\"\nF=\""
+                << fs::absolute("tests/plugin/volume").string() << "\"\n"
+                << body;
+        fs::permissions(path, fs::perms::owner_all);
+    }
+
+    void pactl(const std::string& on_change = "")
+    {
+        program("pactl",
+                "case \"$*\" in\n"
+                "  *info) /bin/cat \"$F/pactl-info.json\" ;;\n"
+                "  *'list sinks') /bin/cat \"$F/pactl-sinks.json\" ;;\n"
+                "  *'list sources') /bin/cat \"$F/pactl-sources.json\" ;;\n"
+                "  *'list sink-inputs') /bin/cat "
+                "\"$F/pactl-inputs.json\" ;;\n"
+                "  *) :\n" +
+                        on_change + " ;;\nesac\n");
+    }
+
+    std::string written() const
+    {
+        std::ifstream in(calls);
+        return {std::istreambuf_iterator<char>(in),
+                std::istreambuf_iterator<char>()};
+    }
+
+    bool wait_for(const std::string& call)
+    {
+        return loop.run_until(
+                [&] { return written().find(call) != std::string::npos; });
+    }
+
+    //! Starts the whole plugin; its button
+    ::Window start()
+    {
+        tree.add("vol", "",
+                 "[plugin]\nenabled = yes\napi = 2\n"
+                 "settings = percent;step;interval\n"
+                 "[setting.percent]\ntype = bool\ndefault = yes\n"
+                 "[setting.step]\ntype = number\ndefault = 5\n"
+                 "[setting.interval]\ntype = number\n"
+                 "default = 60\n");
+        for (const auto& entry : fs::directory_iterator(source)) {
+            if (entry.path().extension() == ".lua") {
+                fs::copy_file(entry.path(),
+                              tree.path / "vol" / entry.path().filename(),
+                              fs::copy_options::overwrite_existing);
+            }
+        }
+        running = std::make_unique<PluginHost>(services);
+        running->apply(tree.find(), config);
+        panel.map_all();
+        EXPECT_EQ(running->error_of("vol"), "");
+        return children_of(panel.get_window()).back();
+    }
+
+    static void wheel(::Window button, unsigned direction)
+    {
+        XEvent e = make_event(ButtonPress);
+        e.xbutton.window = button;
+        e.xbutton.button = direction;
+        send(button, e);
+    }
+
+    //! Clicks the button; the window that opens
+    static ::Window open(::Window button)
+    {
+        const auto before = mapped_children_of(root_window());
+        send(button, make_event(EnterNotify));
+        send(button, make_event(ButtonRelease));
+        for (const ::Window w : mapped_children_of(root_window())) {
+            if (attributes_of(w).c_class == InputOutput &&
+                std::find(before.begin(), before.end(), w) == before.end()) {
+                return w;
+            }
+        }
+        return None;
+    }
+
+    //! Lets the loop run for a while
+    void wait(std::chrono::milliseconds time)
+    {
+        loop.run_until([] { return false; }, time);
+    }
+
+    void TearDown() override
+    {
+        if (running) {
+            EXPECT_EQ(running->error_of("vol"), "");
+            running->stop();
+        }
+        for (const std::string& line : lines) {
+            EXPECT_EQ(line.find("stack traceback"), std::string::npos) << line;
+            EXPECT_EQ(line.find("attempt to"), std::string::npos) << line;
+        }
+    }
+
+    fs::path source;
+    fs::path root;
+    fs::path bin;
+    fs::path calls;
+    std::vector<tiny::wm::OsdContent> shown;
+    std::unique_ptr<PluginHost> running;
+};
+
+//! The path with the fake programs first
+std::string with_first(const fs::path& bin)
+{
+    return bin.string() + ":" + getenv("PATH");
+}
+
+} // namespace
+
+TEST_F(VolumeTest,
+       the_model_keeps_the_balance_and_does_not_pass_the_full_volume)
+{
+    EXPECT_TRUE(run(R"LUA(
+local model = require("model")
+eq(model.level({volumes = {0.2, 0.7}}), 0.7, "the louder channel")
+eq(model.balance({0.5, 0.5}), 0, "the middle")
+near(model.balance({0.5, 0.25}), -0.5, "to the left")
+near(model.balance({0.25, 0.5}), 0.5, "to the right")
+eq(model.balance({0, 0}), nil, "silence")
+eq(model.balance({1}), nil, "one channel")
+local two = model.balanced(0.8, 0.25)
+near(two[1], 0.6, "left of right balance")
+near(two[2], 0.8, "right of right balance")
+two = model.balanced(0.8, -1)
+near(two[2], 0, "only the left")
+two = model.scaled({0.5, 0.25}, 1)
+near(two[2], 0.5, "the ratio stays")
+two = model.scaled({0, 0}, 0.4, -0.5)
+near(two[2], 0.2, "the balance of before silence")
+local six = model.scaled({0, 0, 0, 0, 0, 0}, 0.4)
+near(six[6], 0.4, "all of them")
+eq(#model.flat({}, 0.3), 1, "at least one channel")
+near(model.step(0.5, 0.05), 0.55, "up")
+eq(model.step(0.98, 0.05), 1, "not over the full")
+eq(model.step(1.3, 0.05), 1.3, "a higher one is not cut")
+near(model.step(1.3, -0.05), 1.25, "but it goes down")
+eq(model.step(0.02, -0.05), 0, "not under silence")
+local function icons(dev)
+    local icon, under = model.icon(dev)
+    return tostring(icon) .. " " .. tostring(under)
+end
+eq(icons(nil), "nil audio-volume-muted", "no sound")
+eq(icons({volumes = {0.5}, muted = true}), "audio-volume-muted nil", "muted")
+eq(icons({volumes = {0.001}}), "audio-volume-muted nil", "nothing")
+eq(icons({volumes = {0.2}}), "audio-volume-low audio-volume-high", "low")
+eq(icons({volumes = {0.5}}), "audio-volume-medium audio-volume-high", "medium")
+eq(icons({volumes = {1}}), "audio-volume-high nil", "high")
+eq(model.clean("a\nb"), "a b", "a name with a new line")
+eq(model.percent(0.456), 46, "percent")
+model.run({"/nonexistent-program"}, function(output, why)
+    eq(output, nil, "no program")
+    eq(why, "/nonexistent-program failed", "why")
+    done()
+end)
+)LUA"));
+}
+
+TEST_F(VolumeTest, the_window_is_a_mixer_with_the_devices)
+{
+    EXPECT_TRUE(run(R"LUA(
+local view = require("view")
+local ui = {on = {}, balance_of = function() return 0.5 end}
+local out = {kind = "sink", id = "a", label = "Speaker", volumes = {0.5, 0.25}, default = true}
+local mic = {kind = "source", id = "m", label = "Mic", volumes = {1, 1}, muted = true, default = true}
+local other = {kind = "sink", id = "b", label = "HDMI", volumes = {1, 1}}
+local state = {output = out, input = mic, outputs = {out, other}, inputs = {mic}, can_select = true,
+    streams = {{kind = "stream", id = "1", label = "Player", volumes = {1, 1}}},
+    controls = {{kind = "control", id = "PCM,0", label = "PCM", volumes = {1, 1}, can_mute = false}}}
+local window = view.popup(state, nil, ui)
+eq(window.value, "50%", "the value")
+eq(window.subtitle, "Speaker", "the output")
+local main = window.sections[1].faders
+eq(#main, 2, "output and microphone")
+near(main[1].balance, -0.5, "the balance of the output")
+yes(main[1].on_balance, "it can be moved")
+eq(main[2].balance, nil, "only the output has it")
+eq(main[2].icon, "audio-input-microphone", "the icon of the microphone")
+eq(main[2].muted, true, "muted")
+eq(window.sections[2].heading, "Applications", "programs")
+eq(window.sections[3].faders[1].on_mute, nil, "a control without a switch")
+local rows = window.sections[4].rows
+eq(rows[1].value, "✓", "the one in use")
+eq(rows[1].on_click, nil, "it is chosen already")
+yes(rows[2].on_click, "the other one")
+state.can_select = false
+eq(view.popup(state, nil, ui).sections[4].rows[2].on_click, nil, "no choice")
+out.volumes, out.muted = {0, 0}, true
+window = view.popup(state, nil, ui)
+eq(window.value, "Muted", "muted output")
+eq(window.sections[1].faders[1].balance, 0.5, "the balance that silence had")
+window = view.popup({outputs = {}, inputs = {}, streams = {}, controls = {}}, nil, ui)
+eq(window.sections[1].rows[1].label, "No sound device", "nothing")
+window = view.popup(nil, "pactl failed", {message = "m"})
+eq(window.subtitle, "Not available", "no sound")
+eq(window.sections[2].rows[1].label, "pactl failed", "why")
+eq(view.popup(nil, nil, ui).sections[1].rows[1].label, "Reading the mixer…", "not known yet")
+local osd = view.osd(nil)
+eq(osd.text, "No sound", "osd without sound")
+eq(osd.level, nil, "no bar")
+osd = view.osd({volumes = {1.2}, muted = false})
+eq(osd.level, 1, "the bar is full")
+eq(osd.text, "120%", "the number is not")
+eq(view.panel(out, {percent = true}).text, "0%", "the percent of the panel")
+done()
+)LUA"));
+}
+
+TEST_F(VolumeTest, pactl_is_read)
+{
+    EXPECT_TRUE(run(R"LUA(
+local pactl = require("pactl")
+local state = pactl.parse(json("pactl-info.json"), json("pactl-sinks.json"),
+    json("pactl-sources.json"), json("pactl-inputs.json"))
+eq(#state.outputs, 2, "the unplugged HDMI is not offered")
+eq(state.output.label, "Built-in Audio Analog Stereo", "the output in use")
+near(state.output.volumes[1], 0.5, "left")
+near(state.output.volumes[2], 0.25, "right")
+eq(state.outputs[2].muted, true, "muted headphones")
+eq(#state.inputs, 1, "no monitor")
+near(state.input.volumes[1], 0.75, "microphone")
+eq(#state.streams, 2, "programs")
+eq(state.streams[1].label, "Firefox", "by the application")
+eq(state.streams[1].id, "101", "its number as pactl takes it")
+eq(state.streams[2].label, "beep", "or by what it plays")
+eq(#state.streams[2].volumes, 1, "mono")
+local wrapped = pactl.parse(json("pactl-info.json"), {}, {}, {sink_inputs = json("pactl-inputs.json")})
+eq(#wrapped.streams, 2, "a list in an object")
+eq(wrapped.output, nil, "no output")
+local odd = pactl.parse({}, {{name = "x", volume = {b = {value = 65536}, a = {value = 0}}}}, {}, nil)
+eq(odd.outputs[1].volumes[2], 1, "without a channel map")
+eq(odd.outputs[1].label, "x", "without a description")
+done()
+)LUA"));
+}
+
+TEST_F(VolumeTest, the_objects_of_pipewire_are_read)
+{
+    EXPECT_TRUE(run(R"LUA(
+local wp = require("wp")
+local state = wp.parse(json("pw-dump.json"))
+eq(#state.outputs, 2, "the speaker and the virtual one, no empty socket")
+eq(state.output.label, "Card Speaker", "the output in use")
+eq(state.output.id, "57", "its number as wpctl takes it")
+near(state.output.volumes[1], 0.5, "the cube root of the left")
+near(state.output.volumes[2], 0.25, "and of the right")
+eq(state.output.route.card, 53, "its card")
+eq(state.output.route.index, 3, "its route")
+eq(state.outputs[2].route, nil, "a virtual one has none")
+near(state.outputs[2].volumes[1], 0.3, "virtual volume")
+near(state.input.volumes[1], 0.8, "the route of the microphone")
+eq(state.input.muted, true, "and its mute")
+eq(#state.streams, 1, "the program that plays, not the one that records")
+eq(state.streams[1].label, "Player", "its name")
+local dev = wp.parse_volume("Volume: 0,38 [MUTED]\n")
+near(dev.volumes[1], 0.38, "a comma")
+eq(dev.muted, true, "muted")
+eq(wp.parse_volume("nothing"), nil, "no volume")
+eq(#wp.parse({}).outputs, 0, "nothing at all")
+done()
+)LUA"));
+}
+
+TEST_F(VolumeTest, the_controls_of_alsa_are_read)
+{
+    EXPECT_TRUE(run(R"LUA(
+local alsa = require("alsa")
+local state = alsa.parse(fixture("amixer.txt"))
+eq(state.output.label, "Master", "the main control")
+eq(state.output.default, true, "in use")
+near(state.output.volumes[1], 0.5, "left")
+near(state.output.volumes[2], 0.25, "right")
+eq(state.output.muted, false, "on")
+eq(state.output.side, "playback", "its playback side")
+eq(state.input.id, "Capture,0", "the capture")
+eq(state.input.label, "Microphone", "named for the user")
+local mic = alsa.parse("Simple mixer control 'Mic',0\n  Capabilities: pvolume pswitch cvolume cswitch\n"
+    .. "  Mono: Playback 1 [10%] [on] Capture 2 [20%] [on]\n")
+yes(mic.input.kind ~= mic.controls[1].kind, "the microphone is not its own playback")
+eq(state.input.muted, true, "off")
+near(state.input.volumes[2], 0.62, "its level")
+eq(#state.controls, 3, "PCM, Mic and Beep")
+eq(state.controls[1].can_mute, false, "PCM has no switch")
+eq(state.controls[2].muted, true, "the playback of the microphone is off")
+near(state.controls[2].volumes[1], 0, "and silent")
+eq(state.controls[3].label, "Beep 1", "a second one of a name")
+eq(state.controls[3].side, nil, "one volume for both sides")
+eq(#alsa.parse("").controls, 0, "nothing")
+local pcm = alsa.parse("Simple mixer control 'PCM',0\n  Capabilities: pvolume\n  Mono: Playback 1 [40%]\n")
+eq(pcm.output.label, "PCM", "without a Master")
+done()
+)LUA"));
+}
+
+#ifdef __linux__
+
+TEST_F(VolumeTest, the_wheel_over_the_icon_changes_the_volume_and_shows_it)
+{
+    pactl();
+    const EnvVar path("PATH", with_first(bin));
+    const ::Window button = start();
+    ASSERT_TRUE(wait_for("list sinks"));
+    wait(100ms);
+    wheel(button, Button4);
+    ASSERT_TRUE(wait_for("set-sink-volume "
+                         "alsa_output.pci-0000_00_1f.3.analog-stereo 36045 "
+                         "18022\n"));
+    ASSERT_FALSE(shown.empty());
+    EXPECT_EQ(shown.back().text, "55%");
+    EXPECT_EQ(shown.back().icon, "audio-volume-medium");
+}
+
+TEST_F(VolumeTest, quick_steps_of_the_wheel_are_added_up)
+{
+    pactl("sleep 0.3"); // a change takes a while
+    const EnvVar path("PATH", with_first(bin));
+    const ::Window button = start();
+    ASSERT_TRUE(wait_for("list sinks"));
+    wait(100ms);
+    wheel(button, Button5);
+    ASSERT_TRUE(wait_for("set-sink-volume"));
+    for (int i = 0; i < 3; ++i) {
+        wheel(button, Button5);
+    }
+    // 50 % - 4 * 5 %, the right channel half of it
+    ASSERT_TRUE(wait_for("analog-stereo 19661 9830\n"));
+    EXPECT_EQ(shown.back().text, "30%");
+    // only the newest of the waiting changes was made
+    EXPECT_EQ(written().find("analog-stereo 26214"), std::string::npos);
+}
+
+TEST_F(VolumeTest, the_balance_comes_back_after_silence)
+{
+    // the fake keeps saying 50 % and 25 %, so the steps are made while the
+    // change before them runs
+    pactl("sleep 0.5");
+    const EnvVar path("PATH", with_first(bin));
+    const ::Window button = start();
+    ASSERT_TRUE(wait_for("list sinks"));
+    wait(100ms);
+    wheel(button, Button5);
+    ASSERT_TRUE(wait_for("set-sink-volume"));
+    for (int i = 0; i < 9; ++i) {
+        wheel(button, Button5); // down to silence
+    }
+    wheel(button, Button4);
+    wheel(button, Button4);
+    ASSERT_FALSE(shown.empty());
+    EXPECT_EQ(shown.back().text, "10%");
+    ASSERT_TRUE(wait_for("analog-stereo 6554 3277\n"));
+}
+
+TEST_F(VolumeTest, the_window_mutes_and_chooses_the_output)
+{
+    pactl();
+    const EnvVar path("PATH", with_first(bin));
+    const ::Window button = start();
+    ASSERT_TRUE(wait_for("list sinks"));
+    wait(100ms);
+    const ::Window window = open(button);
+    ASSERT_NE(window, static_cast<::Window>(None));
+    ASSERT_TRUE(wait_for("list sink-inputs"));
+    wait(200ms);
+    type_key(window, XK_Tab); // the level of the output
+    type_key(window, XK_m);
+    ASSERT_TRUE(wait_for("set-sink-mute "
+                         "alsa_output.pci-0000_00_1f.3.analog-stereo 1\n"));
+    type_key(window, XK_Tab); // its balance
+    type_key(window, XK_Home);
+    ASSERT_TRUE(wait_for("analog-stereo 32768 32768\n"));
+    wait(200ms);
+    for (int i = 0; i < 30; ++i) {
+        type_key(window, XK_Tab); // to the last: the other output
+    }
+    type_key(window, XK_Return);
+    EXPECT_TRUE(wait_for("set-default-sink bluez_output.00_11_22_33_44_55.1"));
+    EXPECT_TRUE(
+            wait_for("move-sink-input 102 bluez_output.00_11_22_33_44_55.1"));
+}
+
+TEST_F(VolumeTest, pipewire_without_pactl_is_changed_channel_by_channel)
+{
+    program("pactl", "exit 1\n");
+    program("wpctl", "echo 'Volume: 0.50'\n");
+    program("pw-dump", "case \"$*\" in\n"
+                       "  *Node) /bin/cat \"$F/pw-dump.json\" ;;\n"
+                       "  *) echo '[]' ;;\n"
+                       "esac\n");
+    program("pw-cli", "");
+    const EnvVar path("PATH", with_first(bin));
+    const ::Window button = start();
+    ASSERT_TRUE(wait_for("wpctl get-volume"));
+    wait(100ms);
+    wheel(button, Button4);
+    // 0.55 and 0.275, cubed
+    EXPECT_TRUE(wait_for("pw-cli set-param 53 Route { \"index\": 3, "
+                         "\"device\": 3, \"props\": { \"channelVolumes\": "
+                         "[ 0.166375, 0.020797 ] }, \"save\": true }\n"));
+}
+
+TEST_F(VolumeTest, alsa_is_used_when_there_is_no_sound_server)
+{
+    program("pactl", "exit 1\n");
+    program("wpctl", "exit 1\n");
+    program("amixer", "case \"$*\" in\n"
+                      "  *scontents) /bin/cat \"$F/amixer.txt\" ;;\n"
+                      "esac\n");
+    const EnvVar path("PATH", with_first(bin));
+    const ::Window button = start();
+    ASSERT_TRUE(wait_for("amixer -M scontents"));
+    wait(100ms);
+    wheel(button, Button4);
+    EXPECT_TRUE(wait_for("amixer -M -q sset Master,0 playback 55%,28%\n"));
+}
+
+TEST_F(VolumeTest, a_failed_change_is_told_and_the_system_is_read_again)
+{
+    pactl("exit 1");
+    const EnvVar path("PATH", with_first(bin));
+    const ::Window button = start();
+    ASSERT_TRUE(wait_for("list sinks"));
+    wait(100ms);
+    wheel(button, Button4);
+    ASSERT_TRUE(wait_for("set-sink-volume"));
+    const size_t at = written().find("set-sink-volume");
+    EXPECT_TRUE(loop.run_until([&] {
+        return written().find("list sinks", at) != std::string::npos;
+    }));
+}
+
+TEST_F(VolumeTest, without_sound_the_icon_stays_and_the_window_says_why)
+{
+    fs::create_directories(root / "empty");
+    const EnvVar path("PATH", (root / "empty").string());
+    const ::Window button = start();
+    wait(100ms);
+    EXPECT_TRUE(attributes_of(button).map_state != IsUnmapped);
+    wheel(button, Button4);
+    ASSERT_TRUE(loop.run_until([&] { return !shown.empty(); }));
+    EXPECT_EQ(shown.back().text, "No sound");
+    EXPECT_NE(open(button), static_cast<::Window>(None));
+    wait(100ms);
+}
+
+#endif // __linux__
+
+#endif // TINY_HAVE_LUA
