@@ -92,8 +92,8 @@ std::string command_text(const std::string& command)
 const char* dbus_text()
 {
 #ifdef TINY_HAVE_DBUS
-    return "built in: logind does the power items that no command is written "
-           "for";
+    return "built in: status icons of applications, and logind does the power "
+           "items that no command is written for";
 #else
     return "not built in";
 #endif

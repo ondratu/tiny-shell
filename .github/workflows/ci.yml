@@ -271,7 +271,9 @@ jobs:
       - uses: ./.github/actions/ensure-dbus
       - name: Build small and measure
         # "Small" is a goal, so it is measured. The limit is the measured
-        # size with -flto (550 kB of code, with the monitors, XSETTINGS, the reload, the
+        # size with -flto and everything on (D-Bus with logind and the status
+        # icons of applications is about 150 kB of it, DBUS=no leaves it out;
+        # with the monitors, XSETTINGS, the reload, the
         # completion of the run dialog and the SYNC resize, with the clipboard and the cursor of the
         # entry, the about dialog, the modes of the dock, the clock of the panel, the configuration files and
         # their writing, the rendering of text published to the X resources, the main menu, the groups and the favorites of the dock, the launcher,
@@ -282,7 +284,7 @@ jobs:
         # of the lock, the idle lock and the black cover of the display, the autostart and the end of
         # the session with its dialog, the keyboard layouts that the shell sets with setxkbmap and shows in the panel, the half bar of the dock with the shaped icons, and the Lua plugins: the host, the module tiny, the finding of the plugins, JSON, the windows of plugins with rows that act, a field to type in and scrolling) with a reserve; change it on purpose.
         run: |
-          max=850000
+          max=1010000
           make LUA=yes DBUS=yes CXX=clang++-19 AR=llvm-ar-19 \
               CXXFLAGS="-Os -fno-asynchronous-unwind-tables -DNDEBUG -flto -ffunction-sections -fdata-sections" \
               LDFLAGS="-s -flto -Wl,--gc-sections" build/tiny-shell

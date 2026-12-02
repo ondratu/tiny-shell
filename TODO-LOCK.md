@@ -8,12 +8,9 @@ the work is accepted; this file keeps the reasons and the details.
 
 ## Not done
 
-- **logind** (after the D-Bus base, see TODO-DBUS.md; Suspend and Hibernate of
-  the main menu lock first without it): the signals `Lock` and
-  `Unlock` of the session (the user ran `loginctl lock-session`), `LockSession`,
-  `SetLockedHint`, and `PrepareForSleep` with a delay inhibitor, so that the
-  screen is locked before the computer sleeps. The shell starts `tiny-lock`, as
-  it does for Super + L.
+- **logind**, what is left: tried on a real computer with a lid, and with
+  elogind (Alpine, Void). The signal `Unlock` is not followed on purpose, see
+  wont.md.
 - **Switch the user** from the lock screen, as GNOME does: a command in
   `[lock] switch_user_command` (GDM: `CreateTransientDisplay` and
   `ActivateSessionOnSeat` of logind; LightDM: `dm-tool switch-to-greeter`; SDDM

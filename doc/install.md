@@ -69,8 +69,11 @@ D-Bus is optional in the same way: with `libdbus-1-dev` (Debian and Ubuntu),
 `dbus-devel` (Fedora), `dbus-dev` (Alpine), `dbus` (FreeBSD, OpenBSD, and
 `sysutils/dbus` of pkgsrc on NetBSD) installed, `make` builds the shell with it
 (`make DBUS=no` does not, `make DBUS=yes` insists on it). It is what the shell
-needs to work with [logind](configuration.md#restart-shutdown-and-sleep) of
-systemd or elogind. Without it the build says so. At run time no bus is needed.
+needs for the [status icons of modern
+applications](configuration.md#status-icons-of-applications) (the session bus)
+and to work with [logind](configuration.md#restart-shutdown-and-sleep) of
+systemd or elogind (the system bus). Without it the build says so. At run time
+no bus is needed.
 
 PAM is optional: with `libpam0g-dev` (Debian and Ubuntu), `pam-devel` (Fedora) or
 `linux-pam-dev` (Alpine) installed, `make` builds the screen lock with it

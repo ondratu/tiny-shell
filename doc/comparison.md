@@ -56,7 +56,7 @@ work only with its compositor turned on.
 | Desktop Entry and icon themes | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ | ✓ |
 | XSETTINGS for GTK and Qt programs | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ | ✓ |
 | System tray of the XEMBED protocol | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ | ✗ |
-| StatusNotifierItem tray (modern applications) | ◔ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ |
+| StatusNotifierItem tray (modern applications) | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ |
 | Notifications of D-Bus | ◔ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ |
 | Several monitors with RandR | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Scaling for high-DPI screens | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ |
@@ -107,5 +107,5 @@ too (Openbox: `obconf`; Fluxbox: `fbsetbg`; Blackbox: `bsetroot`).
 
 | Library | tiny-shell | Openbox | Blackbox | Fluxbox | LXDE | Xfce | GNOME |
 | ------- | :--: | :--: | :--: | :--: | :--: | :--: | :--: |
-| D-Bus | ◔ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ |
+| D-Bus | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ |
 | PAM | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ | ✓ |

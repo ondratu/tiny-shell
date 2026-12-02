@@ -282,7 +282,7 @@ virtual machine), or that hang the computer with it. The default is `yes`.
 A program that plays a video and asks the X server not to save the power
 (`xdg-screensaver reset` or `XResetScreenSaver`, as some video players do)
 keeps the display on; one that asks through D-Bus only (`org.freedesktop.ScreenSaver`)
-does not, because the shell has no D-Bus yet.
+does not, because the shell has no service for that yet (`org.freedesktop.ScreenSaver`).
 
 The lock itself follows the display: `[lock] delay` counts from the moment the
 display goes off, and a lock that comes after it stays dark until the next
@@ -391,6 +391,9 @@ their old shapes (the edges, the hand) until the windows are opened again.
 
 ## The system tray
 
+There are two kinds of icons of programs: the ones of the XEMBED protocol
+below and the [status icons](#status-icons-of-applications) of D-Bus.
+
 The icons of programs (a network applet, a volume control, a messenger) are in
 the panel, left of the clock, the newest one at the left end. tiny-shell is the
 tray when it starts, the way the [System Tray
@@ -402,10 +405,35 @@ that the program hides (`_XEMBED_INFO`) takes no place, and one that the program
 destroys is gone from the panel. The texts of balloons (`BEGIN_MESSAGE`) are not
 shown.
 
+### Status icons of applications
+
+Most modern applications (Qt, Electron, programs with an app indicator,
+messengers, cloud clients) do not use the protocol above but
+**StatusNotifierItem** over the session bus. In a build with
+[D-Bus](install.md#building), with a session bus, their icons are in the panel
+too: tiny-shell is the `org.kde.StatusNotifierWatcher`.
+
+- A **left click** activates the application, or opens its menu when it has
+  nothing else; the **middle button** is its second action and the **wheel**
+  scrolls it (many programs change the volume with it).
+- A **right click** opens its menu (`com.canonical.dbusmenu`), with check
+  marks and submenus that open inside of the menu. A menu that is higher than
+  the screen is scrolled by the wheel.
+- An icon is the one the application names (from its own directory or from the
+  icon theme; a symbolic one gets the color of the panel) or the picture it
+  sends. An application that asks for attention shows its attention icon, a
+  passive one is not shown.
+
+Not shown: tooltips, the small overlay icon, animated attention icons and the
+icons in the items of a menu. A program that was started before the shell
+registers its icon when the watcher appears, which the usual libraries do.
+
 `[panel] system_tray = no` turns the tray off. Another tray that already runs is
 left alone (there is a message and no tray in the panel), and the tray stops
 when another one takes the selection; the icons go back to their programs, which
-ask again when a tray announces itself.
+ask again when a tray announces itself. It turns the status icons of D-Bus off
+too, and another `StatusNotifierWatcher` that runs is left alone in the same
+way.
 
 `make examples` builds `build/examples/tray_icon`, a program with one icon in
 the tray and a menu with Quit. It draws one of the icons of the shell, so start
