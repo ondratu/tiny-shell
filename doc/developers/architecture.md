@@ -81,6 +81,9 @@
   every value before libdbus sees it, because libdbus ends the program on one
   that is wrong. What comes in is bounded: a message with more than 100000
   values is refused.
+- The manager knows an interface only, `PowerControl` (logind). `src/main.cc`
+  makes what is behind it in a build with D-Bus, so the linker leaves all of it
+  out of a build with `DBUS=no`.
 - `lib/wm/` includes no header of libdbus. The tests of it use the bus of
   `tests/fake_bus.h`, so they need no daemon; `tests/dbus/test_libdbus.cc`
   starts a `dbus-daemon` of its own with a private configuration and is

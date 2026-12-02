@@ -24,6 +24,7 @@
 #ifdef TINY_RANDR
 #include <X11/extensions/Xrandr.h>
 #endif
+#include "wm/logind.h"
 #include "wm/panel.h"
 #include "wm/process.h"
 #include "wm/reload.h"
@@ -8521,11 +8522,17 @@ namespace {
 //! A manager with a system bus that has logind
 class LogindManagerTest : public ManagerTest {
   protected:
+    void connect_logind()
+    {
+        manager->set_power_control(std::make_unique<tiny::wm::Logind>(
+                daemon.connect(manager->get_timers()), "1", getpid()));
+    }
+
     void start_with_logind()
     {
         start();
         manager->set_session_confirm(false);
-        manager->set_system_bus(daemon.connect(manager->get_timers()), "1");
+        connect_logind();
         daemon.pump();
     }
 
@@ -8558,7 +8565,7 @@ TEST_F(LogindManagerTest, the_main_menu_offers_what_logind_offers)
     auto& menu = manager->wm_panel.menu_main;
     manager->set_sleep_commands("", "true");
     EXPECT_TRUE(manager->can_do(tiny::wm::PowerAction::Hibernate));
-    manager->set_system_bus(daemon.connect(manager->get_timers()), "1");
+    connect_logind();
     daemon.pump();
     menu.popup(100, 100);
     XSync(dsp(), False);
@@ -8571,7 +8578,7 @@ TEST_F(LogindManagerTest, the_main_menu_offers_what_logind_offers)
     XSync(dsp(), False);
     EXPECT_EQ(attributes_of(menu.hibernate).map_state, IsViewable);
 
-    manager->set_system_bus(nullptr, "");
+    manager->set_power_control(nullptr);
     EXPECT_FALSE(manager->can_do(tiny::wm::PowerAction::Suspend));
 }
 
@@ -8701,7 +8708,7 @@ TEST_F(LogindManagerTest, without_before_sleep_nothing_holds_up_the_sleep)
 {
     start();
     manager->set_lock_before_sleep(false);
-    manager->set_system_bus(daemon.connect(manager->get_timers()), "1");
+    connect_logind();
     daemon.pump();
     EXPECT_TRUE(login.delays.empty());
     manager->set_lock_command("sleep 5");

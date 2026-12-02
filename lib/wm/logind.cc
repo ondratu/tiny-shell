@@ -33,14 +33,17 @@ size_t index_of(PowerAction action)
 
 } // namespace
 
-Logind::Logind(tiny::dbus::Bus& bus_arg, std::string session_id_arg,
-               int pid_arg):
-    bus(bus_arg),
-    always(bus_arg),
-    service(bus_arg),
+Logind::Logind(std::unique_ptr<tiny::dbus::Bus> bus_arg,
+               std::string session_id_arg, int pid_arg):
+    bus(std::move(bus_arg)),
+    always(*bus),
+    service(*bus),
     session_id(std::move(session_id_arg)),
     pid(pid_arg)
 {
+    bus->on_closed = [] {
+        tiny::error("The system bus is gone, there is no logind");
+    };
     always.watch_name(login1,
                       [this](const std::string& now) { on_owner(now); });
     always.subscribe(
@@ -55,9 +58,9 @@ Logind::Logind(tiny::dbus::Bus& bus_arg, std::string session_id_arg,
                 }
             });
     // elogind and logind may be started by the bus when somebody wants them
-    bus.call(Message::call("org.freedesktop.DBus", "/org/freedesktop/DBus",
-                           "org.freedesktop.DBus", "StartServiceByName",
-                           {Value::string(login1), Value::uint32(0)}));
+    bus->call(Message::call("org.freedesktop.DBus", "/org/freedesktop/DBus",
+                            "org.freedesktop.DBus", "StartServiceByName",
+                            {Value::string(login1), Value::uint32(0)}));
 }
 
 std::optional<bool> Logind::offers(PowerAction action) const
@@ -207,9 +210,9 @@ void Logind::set_locked_hint(bool locked)
 void Logind::send_locked_hint()
 {
     if (!session.empty() && locked_hint) {
-        bus.call(Message::call(login1, session, session_interface,
-                               "SetLockedHint",
-                               {Value::boolean(*locked_hint)}));
+        bus->call(Message::call(login1, session, session_interface,
+                                "SetLockedHint",
+                                {Value::boolean(*locked_hint)}));
     }
 }
 

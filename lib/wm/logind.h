@@ -7,7 +7,7 @@
 #include <string>
 
 #include "dbus/bus.h"
-#include "wm/power.h"
+#include "wm/power_control.h"
 
 namespace tiny::wm {
 
@@ -23,22 +23,20 @@ namespace tiny::wm {
  * Its signals are believed only from the owner of the name (see `Bus`). The
  * signal `Unlock` is not followed: only the password unlocks the screen.
  */
-class Logind {
+class Logind : public PowerControl {
   public:
-    //! `bus` must live longer. `session_id` is `XDG_SESSION_ID` ("" when
-    //! unknown), `pid` the one of the shell, which finds the session without it.
-    Logind(tiny::dbus::Bus& bus, std::string session_id, int pid);
+    //! The timers of the bus must live longer. `session_id` is
+    //! `XDG_SESSION_ID` ("" when unknown), `pid` the one of the shell, which
+    //! finds the session without it.
+    Logind(std::unique_ptr<tiny::dbus::Bus> bus, std::string session_id,
+           int pid);
 
-    Logind(const Logind&) = delete;
-    Logind& operator=(const Logind&) = delete;
+    //! Empty also without logind
+    std::optional<bool> offers(PowerAction action) const override;
 
-    //! Whether logind can do the action for this user (maybe after it asked
-    //! for a password); empty while it is not known, also without logind
-    std::optional<bool> offers(PowerAction action) const;
-
-    //! Ask for the action; `failed` gets the reason when logind refuses
-    void perform(PowerAction action,
-                 const std::function<void(const std::string&)>& failed);
+    void
+    perform(PowerAction action,
+            const std::function<void(const std::string&)>& failed) override;
 
     /**
      * @short Whether a sleep of the computer has to wait for the shell.
@@ -46,24 +44,19 @@ class Logind {
      * While wanted, a delay lock of logind is held; it is taken again after
      * every sleep.
      */
-    void delay_sleep(bool wanted);
+    void delay_sleep(bool wanted) override;
 
     //! Whether the delay lock is held at the moment
     bool delays_sleep() const { return inhibitor != nullptr; }
 
     //! The screen is ready: give the delay lock back, the computer may sleep
-    void sleep_ready() { inhibitor.reset(); }
+    void sleep_ready() override { inhibitor.reset(); }
 
     //! Tell logind whether the screen of the session is locked
-    void set_locked_hint(bool locked);
+    void set_locked_hint(bool locked) override;
 
     //! The object path of the session, "" while it is not known
     const std::string& get_session() const { return session; }
-
-    std::function<void()> on_changed; //!< `offers()` changed
-    //! The computer goes to sleep (true) or woke up (false)
-    std::function<void(bool)> on_sleep;
-    std::function<void()> on_lock; //!< lock the screen of the session
 
   private:
     static constexpr size_t actions = 4;
@@ -75,7 +68,7 @@ class Logind {
     void take_delay();
     void send_locked_hint();
 
-    tiny::dbus::Bus& bus;
+    std::unique_ptr<tiny::dbus::Bus> bus; //!< first: it goes last
     tiny::dbus::Scope always;  //!< the name of logind and `PrepareForSleep`
     tiny::dbus::Scope service; //!< what belongs to the logind that runs now
     std::string session_id;
