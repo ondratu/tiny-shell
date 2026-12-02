@@ -13,6 +13,7 @@
 #include <cstring>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <utility>
 
@@ -1100,6 +1101,62 @@ int l_widget_destroy(lua_State* L)
     return 0;
 }
 
+// ---- tiny.osd ----
+
+//! The longest time that the on-screen display stays
+constexpr long long longest_osd_ms = 10000;
+constexpr long long shortest_osd_ms = 100;
+
+//! The number in the field `name` of the table at `index` goes to `value`
+//! (nothing when there is none); false and the error pushed for another type
+bool field_number(lua_State* L, int index, const char* name,
+                  std::optional<double>& value)
+{
+    lua_getfield(L, index, name);
+    bool good = true;
+    if (lua_type(L, -1) == LUA_TNUMBER) {
+        value = lua_tonumber(L, -1);
+    } else if (!lua_isnil(L, -1)) {
+        good = false;
+    }
+    lua_pop(L, 1);
+    if (!good) {
+        lua_pushfstring(L, "%s must be a number", name);
+    }
+    return good;
+}
+
+int osd_impl(lua_State* L)
+{
+    const HostState& host = *self(L).host;
+    if (!lua_istable(L, 1)) {
+        return fail(L, "a table is expected: {icon = ..., level = ...}");
+    }
+    wm::OsdContent content;
+    std::optional<double> time;
+    if (!field_string(L, 1, "icon", content.icon) ||
+        !field_string(L, 1, "icon_under", content.icon_under) ||
+        !field_string(L, 1, "text", content.text) ||
+        !field_number(L, 1, "level", content.level) ||
+        !field_number(L, 1, "time", time)) {
+        return -1;
+    }
+    std::chrono::milliseconds stays = wm::Osd::default_time;
+    if (time) {
+        stays = std::min(delay_of(*time, shortest_osd_ms),
+                         std::chrono::milliseconds(longest_osd_ms));
+    }
+    if (host.services.show_osd) {
+        host.services.show_osd(content, stays);
+    }
+    return 0;
+}
+
+int l_osd(lua_State* L)
+{
+    return finish(L, osd_impl(L));
+}
+
 // ---- tiny.json ----
 
 // the depth of the value is limited by the parser (json_max_depth)
@@ -1278,6 +1335,7 @@ const luaL_Reg tiny_functions[] = {{"log", l_log},
                                    {"read_file", l_read_file},
                                    {"list_dir", l_list_dir},
                                    {"which", l_which},
+                                   {"osd", l_osd},
                                    {nullptr, nullptr}};
 
 const luaL_Reg timer_methods[] = {{"cancel", l_timer_cancel},
@@ -1448,6 +1506,9 @@ void PluginHost::stop()
     while (!host.running.empty()) {
         shutdown(*host.running.back());
         host.running.pop_back();
+    }
+    if (host.services.hide_osd) { // it showed what a plugin said
+        host.services.hide_osd();
     }
 }
 

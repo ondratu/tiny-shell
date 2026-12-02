@@ -844,6 +844,66 @@ TEST_F(HostTest, a_window_has_a_limit_of_the_sections_and_rows)
     EXPECT_TRUE(logged("false too many sections"));
 }
 
+TEST_F(HostTest, a_plugin_shows_the_on_screen_display)
+{
+    tree.add("osd", "tiny.osd{icon = 'a', icon_under = 'b', level = 0.25, "
+                    "text = '25 %', time = 3000}\n"
+                    "tiny.osd{}\n"
+                    "tiny.osd{time = 1}\n"
+                    "tiny.osd{time = 1e30}\n"
+                    "tiny.osd{time = 0/0}\n"
+                    "tiny.log('shown')\n");
+    std::vector<tiny::wm::OsdContent> shown;
+    std::vector<std::chrono::milliseconds::rep> times;
+    int hidden = 0;
+    services.show_osd = [&](const tiny::wm::OsdContent& content,
+                            std::chrono::milliseconds time) {
+        shown.push_back(content);
+        times.push_back(time.count());
+    };
+    services.hide_osd = [&] { ++hidden; };
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_TRUE(logged("plugin osd: shown"));
+    ASSERT_EQ(shown.size(), 5u);
+    EXPECT_EQ(shown[0].icon, "a");
+    EXPECT_EQ(shown[0].icon_under, "b");
+    EXPECT_EQ(shown[0].text, "25 %");
+    EXPECT_EQ(*shown[0].level, 0.25);
+    EXPECT_FALSE(shown[1].level);
+    EXPECT_EQ(times, (std::vector<std::chrono::milliseconds::rep>{
+                             3000, 1500, 100, 10000, 100}));
+    hidden = 0;
+    host.stop(); // it goes with the plugins
+    EXPECT_EQ(hidden, 1);
+}
+
+TEST_F(HostTest, the_display_does_nothing_where_there_is_none)
+{
+    tree.add("osd", "tiny.osd{level = 1}\ntiny.log('went on')\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_TRUE(logged("plugin osd: went on"));
+}
+
+TEST_F(HostTest, a_wrong_description_of_the_display_is_an_error_of_the_plugin)
+{
+    tree.add("a", "tiny.osd(5)");
+    tree.add("b", "tiny.osd{level = 'full'}");
+    tree.add("c", "tiny.osd{text = {}}");
+    tree.add("d", "tiny.osd{time = 'long'}");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_NE(host.error_of("a").find("a table is expected"),
+              std::string::npos);
+    EXPECT_NE(host.error_of("b").find("level must be a number"),
+              std::string::npos);
+    EXPECT_NE(host.error_of("c").find("text must be a text"),
+              std::string::npos);
+    EXPECT_NE(host.error_of("d").find("time must be a number"),
+              std::string::npos);
+}
+
 TEST_F(HostTest, a_label_cannot_be_clicked)
 {
     tree.add("label", "tiny.panel.label{text = 'x'}:on_click(function() end)");

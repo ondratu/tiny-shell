@@ -71,6 +71,11 @@ class SymbolicIcons {
               unsigned long color, int box_width, int box_height, int box_x = 0,
               int box_y = 0);
 
+    //! `draw()` into a picture of XRender (of a pixmap, for example)
+    bool compose(Picture destination, const std::string& name, int size,
+                 unsigned long color, int box_width, int box_height,
+                 int box_x = 0, int box_y = 0);
+
   private:
     ::Display* display;
     ::Window root;

@@ -9,6 +9,7 @@
 #include "plugin/plugin_info.h"
 #include "timers.h"
 #include "wm/config.h"
+#include "wm/osd.h"
 #include "wm/panel.h"
 
 namespace tiny::plugin {
@@ -22,6 +23,11 @@ struct HostServices {
     wm::SymbolicIcons* icons = nullptr;
     //! The style of the theme in use: "dark" or "light"
     std::function<std::string()> theme;
+    //! The on-screen display of `tiny.osd`: show it, and take it away (when
+    //! the plugins stop). Null: there is none and `tiny.osd` does nothing.
+    std::function<void(const wm::OsdContent&, std::chrono::milliseconds)>
+            show_osd;
+    std::function<void()> hide_osd;
     //! A line for the log; empty for the standard error
     std::function<void(const std::string&)> log;
     std::string version; //!< `tiny.version`

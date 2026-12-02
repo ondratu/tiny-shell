@@ -29,6 +29,7 @@
 #include "wm/config.h"
 #include "wm/launcher.h"
 #include "wm/monitor_label.h"
+#include "wm/osd.h"
 #include "wm/monitors.h"
 #include "wm/startup.h"
 #include "wm/run_dialog.h"
@@ -260,6 +261,19 @@ class Manager : public tiny::Object {
 
     //! The panel, for the widgets of the plugins
     Panel& get_panel() { return wm_panel; }
+
+    /**
+     * @short Show the on-screen display at the bottom of the monitor of the
+     * panel, above the dock, for `time`.
+     *
+     * It stays over the windows while it is shown.
+     */
+    void show_osd(const OsdContent& content, std::chrono::milliseconds time);
+
+    //! Take the on-screen display away now
+    void hide_osd() { wm_osd.hide(); }
+
+    const Osd& get_osd() const { return wm_osd; }
 
     //! The symbolic icons that the shell draws (and the plugins)
     SymbolicIcons& get_icons() { return wm_icons; }
@@ -646,6 +660,14 @@ class Manager : public tiny::Object {
     //! Put the panel, the dock and the dialogs on the primary monitor
     void arrange_shell();
 
+    //! Whether the event of the window can put it over what has to stay on
+    //! top (the numbers of the monitors, the on-screen display)
+    bool changes_stacking(int type, ::Window window) const;
+
+    //! Where the on-screen display goes: the work area of the monitor of the
+    //! panel without the place of the dock
+    tiny::Rect osd_area() const;
+
     //! The areas of the monitor that has most of the frame
     Window::MonitorAreas areas_at(const tiny::Rect& frame) const;
 
@@ -867,6 +889,7 @@ class Manager : public tiny::Object {
     } reframed = {None, 0, 0};
 
     tiny::Timers timers;
+    Osd wm_osd{timers, &wm_icons}; //!< made at the first use
     tiny::FdWatch watches;
     ActionRegistry actions;
 
