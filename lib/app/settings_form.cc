@@ -101,7 +101,10 @@ constexpr SettingsForm::Field fields[] = {
         SettingsForm::Field::KeyboardIndicator,
         SettingsForm::Field::Plugins,
         SettingsForm::Field::CursorTheme,
-        SettingsForm::Field::CursorSize};
+        SettingsForm::Field::CursorSize,
+        SettingsForm::Field::SystemTray,
+        SettingsForm::Field::LockBeforeSleep,
+        SettingsForm::Field::Xsettings};
 
 } // namespace
 
@@ -157,7 +160,10 @@ SettingsForm::SettingsForm(const Values& initial,
             TextField(initial.keyboard_indicator),
             TextField(),
             TextField(initial.cursor_theme),
-            TextField(initial.cursor_size)},
+            TextField(initial.cursor_size),
+            TextField(initial.system_tray),
+            TextField(initial.lock_before_sleep),
+            TextField(initial.xsettings)},
     styles_of_(std::move(styles_of)),
     all_(std::move(families)),
     shown_(all_),
@@ -272,7 +278,10 @@ SettingsForm::Values SettingsForm::values() const
             text(Field::KeyboardSwitch),
             text(Field::KeyboardIndicator),
             text(Field::CursorTheme),
-            text(Field::CursorSize)};
+            text(Field::CursorSize),
+            text(Field::SystemTray),
+            text(Field::LockBeforeSleep),
+            text(Field::Xsettings)};
 }
 
 // The sections
@@ -284,8 +293,8 @@ const char* SettingsForm::section_title(Section section)
             return "Appearance";
         case Section::Fonts:
             return "Fonts";
-        case Section::Desktop:
-            return "Desktop";
+        case Section::PanelDock:
+            return "Panel & Dock";
         case Section::Displays:
             return "Displays";
         case Section::Power:
@@ -311,7 +320,7 @@ const char* SettingsForm::section_icon(Section section)
             return "preferences-desktop-appearance";
         case Section::Fonts:
             return "preferences-desktop-font";
-        case Section::Desktop:
+        case Section::PanelDock:
             return "user-desktop";
         case Section::Displays:
             return "preferences-desktop-display";
@@ -342,7 +351,8 @@ SettingsForm::section_fields(Section section)
             Field::DockBar,   Field::LauncherStyle, Field::Scale,
             Field::Wallpaper, Field::WallpaperMode, Field::CursorTheme,
             Field::CursorSize};
-    static const std::vector<Field> desktop = {Field::Dock, Field::ClockFormat};
+    static const std::vector<Field> panel = {Field::Dock, Field::ClockFormat,
+                                             Field::SystemTray};
     static const std::vector<Field> displays = {Field::PrimaryMonitor,
                                                 Field::SecondaryMonitor,
                                                 Field::MonitorPlacement};
@@ -350,9 +360,10 @@ SettingsForm::section_fields(Section section)
     // when the shell can read it; Power is the place for it
     static const std::vector<Field> power = {Field::DisplayOff,
                                              Field::DisplayDpms};
-    static const std::vector<Field> security = {Field::LockDelay,
-                                                Field::LockStyle};
-    static const std::vector<Field> applications = {Field::Terminal};
+    static const std::vector<Field> security = {
+            Field::LockDelay, Field::LockBeforeSleep, Field::LockStyle};
+    static const std::vector<Field> applications = {Field::Terminal,
+                                                    Field::Xsettings};
     static const std::vector<Field> session = {Field::SessionAutostart,
                                                Field::SessionPrograms,
                                                Field::SessionConfirm};
@@ -365,8 +376,8 @@ SettingsForm::section_fields(Section section)
             return appearance;
         case Section::Fonts:
             return fonts;
-        case Section::Desktop:
-            return desktop;
+        case Section::PanelDock:
+            return panel;
         case Section::Displays:
             return displays;
         case Section::Power:
@@ -441,6 +452,10 @@ const char* SettingsForm::hint(Field field)
                    "one (runs xrandr).";
         case Field::Terminal:
             return "The program and its arguments, e.g. xterm -e.";
+        case Field::SystemTray:
+            return "The icons of programs; No when another tray runs.";
+        case Field::Xsettings:
+            return "GTK and Qt programs get the theme and the font.";
         case Field::SessionPrograms:
             return "Return or Space opens the list of the programs.";
         case Field::KeyboardLayouts:
@@ -494,6 +509,9 @@ const char* SettingsForm::note(Field field)
         case Field::LockDelay:
             return "Locks the screen this long after the display turns off "
                    "(see Power). Immediately locks it as the display goes off.";
+        case Field::LockBeforeSleep:
+            return "Locks before a sleep the main menu did not start, such "
+                   "as a closed lid. Needs logind.";
         default:
             break;
     }
@@ -521,7 +539,8 @@ bool SettingsForm::is_choice(Field field)
            field == Field::SessionAutostart || field == Field::SessionConfirm ||
            field == Field::KeyboardSwitch ||
            field == Field::KeyboardIndicator || field == Field::CursorTheme ||
-           field == Field::CursorSize;
+           field == Field::CursorSize || field == Field::SystemTray ||
+           field == Field::LockBeforeSleep || field == Field::Xsettings;
 }
 
 //! Open the list that the focused field opens
@@ -640,7 +659,9 @@ wm::XftChoices SettingsForm::choices_of(Field field)
         return wm::display_off_choices();
     }
     if (field == Field::DisplayDpms || field == Field::SessionAutostart ||
-        field == Field::SessionConfirm || field == Field::KeyboardIndicator) {
+        field == Field::SessionConfirm || field == Field::KeyboardIndicator ||
+        field == Field::SystemTray || field == Field::LockBeforeSleep ||
+        field == Field::Xsettings) {
         return wm::dpms_choices(); // yes or no
     }
     return field == Field::WallpaperMode ? wm::wallpaper_choices()
@@ -755,6 +776,9 @@ std::string SettingsForm::problem(Field field) const
         case Field::SessionAutostart:
         case Field::SessionConfirm:
         case Field::KeyboardIndicator:
+        case Field::SystemTray:
+        case Field::LockBeforeSleep:
+        case Field::Xsettings:
             return wm::valid_dpms_choice(value)
                            ? ""
                            : "Choose one of the values that are offered.";
@@ -837,7 +861,10 @@ SettingsForm::Values SettingsForm::clean_values() const
             clean(v.keyboard_switch),
             clean(v.keyboard_indicator),
             clean(v.cursor_theme),
-            clean(v.cursor_size)};
+            clean(v.cursor_size),
+            clean(v.system_tray),
+            clean(v.lock_before_sleep),
+            clean(v.xsettings)};
 }
 
 void SettingsForm::reject(const std::string& message)
@@ -1834,7 +1861,10 @@ bool SettingsForm::act(size_t target, int x)
         case KeyboardSwitchField:
         case KeyboardIndicatorField:
         case CursorThemeField:
-        case CursorSizeField: {
+        case CursorSizeField:
+        case SystemTrayField:
+        case LockBeforeSleepField:
+        case XsettingsField: {
             focus_ = fields[target - FontField];
             if (is_choice(focus_)) {
                 // the left half goes back, the right half goes on
@@ -1866,7 +1896,7 @@ bool SettingsForm::act(size_t target, int x)
             return true;
         case SectionAppearance:
         case SectionFonts:
-        case SectionDesktop:
+        case SectionPanelDock:
         case SectionDisplays:
         case SectionPower:
         case SectionSecurity:

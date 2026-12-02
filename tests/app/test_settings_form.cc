@@ -211,12 +211,12 @@ TEST(SettingsFormTest, tab_goes_round_the_fields_of_the_section_and_back)
 TEST(SettingsFormTest, a_section_with_one_field_keeps_the_focus_on_it)
 {
     SettingsForm form = make();
-    form.set_section(SettingsForm::Section::Applications);
+    form.set_section(SettingsForm::Section::Plugins);
 
     form.key(Key::Tab);
-    EXPECT_EQ(form.focus(), Field::Terminal);
+    EXPECT_EQ(form.focus(), Field::Plugins);
     form.key(Key::BackTab);
-    EXPECT_EQ(form.focus(), Field::Terminal);
+    EXPECT_EQ(form.focus(), Field::Plugins);
 }
 
 TEST(SettingsFormTest, the_arrows_move_between_the_fields)
@@ -1335,7 +1335,7 @@ TEST(SettingsFormSectionTest, every_field_is_in_one_section)
     using Section = SettingsForm::Section;
     size_t count = 0;
     for (const Section section :
-         {Section::Appearance, Section::Fonts, Section::Desktop,
+         {Section::Appearance, Section::Fonts, Section::PanelDock,
           Section::Displays, Section::Power, Section::Security,
           Section::Applications, Section::Session, Section::Keyboard}) {
         for (const Field f : SettingsForm::section_fields(section)) {
@@ -1343,14 +1343,14 @@ TEST(SettingsFormSectionTest, every_field_is_in_one_section)
             ++count;
         }
     }
-    EXPECT_EQ(count, 33u);
+    EXPECT_EQ(count, 36u);
 }
 
 TEST(SettingsFormSectionTest, the_sections_go_from_the_look_to_the_system)
 {
     using Section = SettingsForm::Section;
     const std::vector<Section> order = {
-            Section::Appearance,   Section::Fonts,    Section::Desktop,
+            Section::Appearance,   Section::Fonts,    Section::PanelDock,
             Section::Displays,     Section::Keyboard, Section::Power,
             Section::Applications, Section::Session,  Section::Security,
             Section::Plugins};
@@ -1383,7 +1383,8 @@ TEST(SettingsFormSectionTest, the_sections_have_names)
                  "Appearance");
     EXPECT_STREQ(SettingsForm::section_title(Section::Applications),
                  "Applications");
-    EXPECT_STREQ(SettingsForm::section_title(Section::Desktop), "Desktop");
+    EXPECT_STREQ(SettingsForm::section_title(Section::PanelDock),
+                 "Panel & Dock");
     EXPECT_STREQ(SettingsForm::section_title(Section::Displays), "Displays");
     EXPECT_STREQ(SettingsForm::section_title(Section::Power), "Power");
     EXPECT_STREQ(SettingsForm::section_title(Section::Security), "Security");
@@ -1394,9 +1395,10 @@ TEST(SettingsFormSectionTest, a_click_on_an_item_of_the_panel_shows_its_section)
 {
     SettingsForm form = make();
 
-    EXPECT_TRUE(click(form, form.section_rect(SettingsForm::Section::Desktop)));
+    EXPECT_TRUE(
+            click(form, form.section_rect(SettingsForm::Section::PanelDock)));
 
-    EXPECT_EQ(form.section(), SettingsForm::Section::Desktop);
+    EXPECT_EQ(form.section(), SettingsForm::Section::PanelDock);
     EXPECT_EQ(form.focus(), Field::Dock);
     EXPECT_TRUE(click(form, form.field_rect(Field::ClockFormat)));
     EXPECT_EQ(form.focus(), Field::ClockFormat);
@@ -1409,7 +1411,7 @@ TEST(SettingsFormSectionTest, the_items_of_the_panel_are_one_under_another)
 
     const Rect first = form.section_rect(Section::Appearance);
     const Rect second = form.section_rect(Section::Fonts);
-    const Rect third = form.section_rect(Section::Desktop);
+    const Rect third = form.section_rect(Section::PanelDock);
     EXPECT_EQ(first.y + first.height, second.y);
     EXPECT_EQ(second.y + second.height, third.y);
     EXPECT_EQ(first.width, form.sidebar_rect().width);
@@ -1422,7 +1424,7 @@ TEST(SettingsFormSectionTest, ctrl_page_down_and_up_go_through_the_sections)
 
     ASSERT_EQ(form.section(), Section::Fonts); // where `make()` starts
     for (const Section next :
-         {Section::Desktop, Section::Displays, Section::Keyboard,
+         {Section::PanelDock, Section::Displays, Section::Keyboard,
           Section::Power, Section::Applications, Section::Session,
           Section::Security, Section::Plugins, Section::Appearance,
           Section::Fonts}) {
@@ -1825,7 +1827,8 @@ TEST(SettingsFormPowerTest, power_has_the_display_and_security_has_the_lock)
     EXPECT_EQ(SettingsForm::section_fields(SettingsForm::Section::Power),
               (std::vector<Field>{Field::DisplayOff, Field::DisplayDpms}));
     EXPECT_EQ(SettingsForm::section_fields(SettingsForm::Section::Security),
-              (std::vector<Field>{Field::LockDelay, Field::LockStyle}));
+              (std::vector<Field>{Field::LockDelay, Field::LockBeforeSleep,
+                                  Field::LockStyle}));
 }
 
 TEST(SettingsFormPowerTest, the_fields_of_power_and_security_have_a_note)
@@ -2039,7 +2042,7 @@ TEST(SettingsFormTest, a_click_on_any_field_goes_to_that_field)
     SettingsForm form = make();
     form.resize(500, form.form_height());
     for (const Section section :
-         {Section::Appearance, Section::Fonts, Section::Desktop,
+         {Section::Appearance, Section::Fonts, Section::PanelDock,
           Section::Displays, Section::Power, Section::Security,
           Section::Applications, Section::Session, Section::Keyboard}) {
         form.set_section(section);
@@ -3089,4 +3092,64 @@ TEST(SettingsFormTest, the_smallest_window_has_room_for_the_sections)
     EXPECT_LE(form.min_height(), form.form_height());
     EXPECT_GE(form.min_height(), static_cast<int>(SettingsForm::section_count) *
                                          SettingsForm::Metrics().row_height);
+}
+
+// The switches of the panel, of the lock and of the programs
+
+TEST(SettingsFormSwitchTest, every_switch_is_in_its_section)
+{
+    using Section = SettingsForm::Section;
+    EXPECT_EQ(SettingsForm::section_fields(Section::PanelDock),
+              (std::vector<Field>{Field::Dock, Field::ClockFormat,
+                                  Field::SystemTray}));
+    EXPECT_EQ(SettingsForm::section_of(Field::LockBeforeSleep),
+              Section::Security);
+    EXPECT_EQ(SettingsForm::section_of(Field::Xsettings),
+              Section::Applications);
+}
+
+TEST(SettingsFormSwitchTest, a_switch_is_yes_by_default_and_goes_to_no)
+{
+    for (const Field f :
+         {Field::SystemTray, Field::LockBeforeSleep, Field::Xsettings}) {
+        SettingsForm form = make();
+        EXPECT_TRUE(SettingsForm::is_choice(f));
+        EXPECT_EQ(form.choice_label(f), "Yes");
+        focus_on(form, f);
+        EXPECT_TRUE(form.key(Key::Right));
+        EXPECT_EQ(form.text(f), "no");
+        EXPECT_EQ(form.choice_label(f), "No");
+        EXPECT_TRUE(form.type(" "));
+        EXPECT_EQ(form.text(f), "yes");
+    }
+}
+
+TEST(SettingsFormSwitchTest, the_switches_are_in_the_values_of_the_form)
+{
+    SettingsForm::Values v = V("Gamma", "xterm -e", "1");
+    v.system_tray = "no";
+    v.lock_before_sleep = "no";
+    v.xsettings = "no";
+    const SettingsForm form = make(v);
+
+    EXPECT_EQ(form.values().system_tray, "no");
+    EXPECT_EQ(form.clean_values().lock_before_sleep, "no");
+    EXPECT_EQ(form.clean_values().xsettings, "no");
+}
+
+TEST(SettingsFormSwitchTest, a_switch_that_is_not_yes_or_no_is_a_problem)
+{
+    for (const Field f :
+         {Field::SystemTray, Field::LockBeforeSleep, Field::Xsettings}) {
+        SettingsForm::Values v = V("Gamma", "xterm -e", "1");
+        v.system_tray = v.lock_before_sleep = v.xsettings = "maybe";
+        EXPECT_FALSE(make(v).problem(f).empty());
+    }
+}
+
+TEST(SettingsFormSwitchTest, the_switches_say_what_they_do)
+{
+    EXPECT_STRNE(SettingsForm::hint(Field::SystemTray), "");
+    EXPECT_STRNE(SettingsForm::hint(Field::Xsettings), "");
+    EXPECT_STRNE(SettingsForm::note(Field::LockBeforeSleep), "");
 }

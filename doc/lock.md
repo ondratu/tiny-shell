@@ -12,7 +12,8 @@ set and to forget.
   [the section on the order of the display and the lock](#when-the-screen-goes-off-and-is-locked)).
 - **Before the computer sleeps**, with **Suspend** and **Hibernate** of the main
   menu, and where logind runs also when the lid is closed or another program
-  puts the computer to sleep (`[lock] before_sleep`, see
+  puts the computer to sleep (`[lock] before_sleep`, Sleep lock in the section
+  Security of `tiny-settings`, see
   [Restart, shutdown and sleep](configuration.md#restart-shutdown-and-sleep)).
 - `loginctl lock-session`, where logind runs. `loginctl unlock-session` is not
   followed: only the password opens the screen. Do not set `[commands] lock` to

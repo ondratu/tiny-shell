@@ -1,18 +1,19 @@
 // tiny-settings: changes the font, the terminal, the scale and the rendering
 // of text of tiny-shell.
 //
-// The form has a panel at the left with the sections, in the order of the
-// settings of GNOME: Appearance (the style of the theme, the looks of the panel
-// and the dock, the scale, the wallpaper and how it covers the screen), Fonts
-// (the font, its size and style, and the antialiasing, hinting and subpixel
-// order of the text of the programs), Desktop (the mode of the
-// dock and the format of the clock), Displays (the primary and the secondary
-// monitor, where the secondary one is, and the numbers on the monitors), Power
-// (when the display is switched off), Security (when the screen is locked),
-// Applications (the terminal), Session (the autostart programs and the
-// question before the logout) and Keyboard (the layouts and the key that
-// switches them, and a list of the shortcuts). A field of Power, Security,
-// Session and Keyboard has a note under it
+// The form has a panel at the left with the sections, from what is seen to
+// what the system does: Appearance (the style of the theme, the looks of the
+// panel and the dock, the scale, the wallpaper and how it covers the screen,
+// the pointer), Fonts (the font, its size and style, and the antialiasing,
+// hinting and subpixel order of the text of the programs), Panel & Dock (the
+// mode of the dock, the format of the clock and the icons of programs),
+// Displays (the primary and the secondary monitor, where the secondary one is,
+// and the numbers on the monitors), Keyboard (the layouts and the key that
+// switches them, and a list of the shortcuts), Power (when the display is
+// switched off), Applications (the terminal and whether GTK and Qt get the
+// theme), Session (the autostart programs and the question before the logout),
+// Security (when the screen is locked) and Plugins. A field of Keyboard, Power,
+// Session, Security and Plugins may have a note under it
 // in small letters that says what it does. The choices
 // go through their values with the arrows, Space and a click; a field has a
 // cursor (the arrows, Home, End, Delete and the pointer move it). Ctrl+Page
@@ -20,9 +21,11 @@
 // the system (type to search it) with the size and the style of the font and
 // a preview of a text in them. Save writes the values to the configuration
 // file of the user (never the global one) and closes the program; tiny-shell
-// reads the file when it starts, so a change is seen after the next login. The
-// rendering of text is also put into the X resources (Xft.*) at once, so the
-// programs that start later use it. Escape and Cancel close the program
+// reads the file when it starts, so a change is seen after the next login; for
+// the keyboard, the plugins, the pointer, the icons of programs, the lock
+// before a sleep and the theme of GTK and Qt the shell is asked to read it at
+// once. The rendering of text is also put into the X resources (Xft.*) at once,
+// so the programs that start later use it. Escape and Cancel close the program
 // without writing.
 //
 // The text is drawn by Xft into a pixmap that is copied to the window, so the
@@ -186,7 +189,10 @@ class SettingsApp : public tiny::XftWindow {
                 config.keyboard_indicator ? "yes" : "no",
                 config.cursor_theme,
                 config.cursor_size > 0 ? std::to_string(config.cursor_size)
-                                       : ""},
+                                       : "",
+                config.system_tray ? "yes" : "no",
+                config.lock_before_sleep ? "yes" : "no",
+                config.xsettings ? "yes" : "no"},
         form(initial, std::move(families), metrics, tiny::xdg::font_styles),
         ui_family(config.font),
         colors(tiny::app::app_colors(
@@ -604,6 +610,21 @@ class SettingsApp : public tiny::XftWindow {
                                            ? "keep"
                                            : v.monitor_placement});
             }
+            if (v.system_tray != initial.system_tray) {
+                changed.push_back({"panel", "system_tray", v.system_tray});
+            }
+            if (v.lock_before_sleep != initial.lock_before_sleep) {
+                changed.push_back(
+                        {"lock", "before_sleep", v.lock_before_sleep});
+            }
+            if (v.xsettings != initial.xsettings) {
+                changed.push_back({"theme", "xsettings", v.xsettings});
+            }
+            // the shell can follow these while it runs
+            const bool switches_changed =
+                    v.system_tray != initial.system_tray ||
+                    v.lock_before_sleep != initial.lock_before_sleep ||
+                    v.xsettings != initial.xsettings;
             if ((changed.empty() ||
                  tiny::wm::save_values(file, changed, &why)) &&
                 remove_plugins(why)) {
@@ -615,7 +636,8 @@ class SettingsApp : public tiny::XftWindow {
                     fprintf(stderr, "%s: can't run %s\n", "tiny-settings",
                             wallpaper_program.c_str());
                 }
-                if (keyboard_changed || plugins_changed || cursor_changed) {
+                if (keyboard_changed || plugins_changed || cursor_changed ||
+                    switches_changed) {
                     // the shell sets the keyboard and the panel, and starts
                     // and stops the plugins, when it reads the file
                     const std::string problem = tiny::wm::request_reload(
@@ -1206,7 +1228,10 @@ class SettingsApp : public tiny::XftWindow {
                     {SettingsForm::Field::KeyboardShortcuts, "Shortcuts"},
                     {SettingsForm::Field::Plugins, "Plugins"},
                     {SettingsForm::Field::CursorTheme, "Pointer"},
-                    {SettingsForm::Field::CursorSize, "Pointer size"}};
+                    {SettingsForm::Field::CursorSize, "Pointer size"},
+                    {SettingsForm::Field::SystemTray, "Tray icons"},
+                    {SettingsForm::Field::LockBeforeSleep, "Sleep lock"},
+                    {SettingsForm::Field::Xsettings, "App theme"}};
         for (const auto& row : rows) {
             if (SettingsForm::section_of(row.id) != form.section()) {
                 continue;

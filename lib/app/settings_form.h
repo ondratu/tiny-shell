@@ -18,11 +18,13 @@ namespace tiny::app {
 /**
  * @short What the settings program shows and does, without any drawing.
  *
- * The form has a panel at its left with the sections (Appearance, Fonts, Desktop, Displays, Power, Security, Applications, Session, Keyboard, Plugins) and the fields of the chosen section: text fields (the font,
- * its size and style, the scale, the format of the clock, the wallpaper, the
+ * The form has a panel at its left with the sections (Appearance, Fonts,
+ * Panel & Dock, Displays, Keyboard, Power, Applications, Session, Security,
+ * Plugins) and the fields of the chosen section: text fields (the font, its
+ * size and style, the scale, the format of the clock, the wallpaper, the
  * terminal), choices (antialiasing, hinting and subpixel order of the text,
- * the placement of the wallpaper, the mode of the dock: the left and right
- * arrows, Space and a click go through the values), a button that opens the
+ * the placement of the wallpaper, the mode of the dock, the icons of programs
+ * in the panel: the left and right arrows, Space and a click go through the values), a button that opens the
  * list of fonts, and the buttons Cancel and Save. The fields are edited with a
  * cursor: the arrows, Home, End, Backspace and Delete work, and a click puts
  * the cursor where the pointer is. Tab goes through the fields of the section,
@@ -79,7 +81,7 @@ class SettingsForm {
     enum class Section {
         Appearance,
         Fonts,
-        Desktop,
+        PanelDock,
         Displays,
         Keyboard,
         Power,
@@ -123,7 +125,10 @@ class SettingsForm {
         KeyboardIndicator, //!< a choice: yes or no, the layout is in the panel
         Plugins,           //!< opens the list of the plugins
         CursorTheme,       //!< a choice: an installed theme of the pointer
-        CursorSize         //!< a choice: the size of the pointer in pixels
+        CursorSize,        //!< a choice: the size of the pointer in pixels
+        SystemTray,        //!< a choice: yes or no, the icons of programs show
+        LockBeforeSleep,   //!< a choice: yes or no, a closed lid locks
+        Xsettings          //!< a choice: yes or no, GTK and Qt get the theme
     };
 
     //! What has the keyboard in the list of fonts
@@ -203,6 +208,11 @@ class SettingsForm {
         //! system)
         std::string cursor_theme{};
         std::string cursor_size{};
+        //! `[panel] system_tray`, `[lock] before_sleep` and `[theme]
+        //! xsettings` (yes, no)
+        std::string system_tray = "yes";
+        std::string lock_before_sleep = "yes";
+        std::string xsettings = "yes";
         // NOLINTEND(readability-redundant-member-init)
     };
 
@@ -605,6 +615,9 @@ class SettingsForm {
         PluginsField,
         CursorThemeField,
         CursorSizeField,
+        SystemTrayField,
+        LockBeforeSleepField,
+        XsettingsField,
         ChooseButton,
         CancelButton,
         SaveButton,
@@ -613,7 +626,7 @@ class SettingsForm {
         StyleBox,
         SectionAppearance, //!< the items of the panel, in the order of `Section`
         SectionFonts,
-        SectionDesktop,
+        SectionPanelDock,
         SectionDisplays,
         SectionPower,
         SectionSecurity,
@@ -677,7 +690,7 @@ class SettingsForm {
     bool key_in_view(Key pressed); //!< a row, the gap and the note
     int controls_top() const;
 
-    std::array<TextField, 34> fields_;
+    std::array<TextField, 37> fields_;
     //! value and label of the monitors, Auto first
     std::vector<std::string> cursor_themes_;
     std::vector<std::pair<std::string, std::string>> monitor_options_ = {

@@ -67,7 +67,6 @@ keys are ignored by the reader, so keys can be added without a new format.
   the panel, the dock and the frames are computed once), and a key or a menu
   item for it.
 - `tiny-settings` (`src/settings.cc`, the logic in `lib/app/settings_form.*`).
-  A field for `[lock] before_sleep` is missing too.
   Still missing: applying a setting at once when it can (the monitors and the
   wallpaper are applied at once, a running shell is told over X: a
   `ClientMessage` or a property on the root window; the dock mode and the
