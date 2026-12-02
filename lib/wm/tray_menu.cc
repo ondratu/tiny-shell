@@ -145,8 +145,22 @@ void TrayMenu::arrange()
     // as high as the end of a scrolled menu, so the last row is at the bottom
     const int h = std::max(1, std::min(below, room));
     resize(content_width, h);
-    width = content_width; // the server tells it later, open_at() needs it
+    width = content_width; // the server tells it later, left_edge() needs it
     height = h;
+    if (is_maped) { // a wider one must not leave the screen
+        XMoveWindow(display, window, left_edge(), anchor_top);
+    }
+}
+
+int TrayMenu::left_edge() const
+{
+    const int outer = width + 2 * get_border();
+    int left = anchor_x - outer / 2;
+    if (screen.width > 0) {
+        left = std::max(screen.x,
+                        std::min(left, screen.x + screen.width - outer));
+    }
+    return left;
 }
 
 void TrayMenu::open_at(int x, int top)
@@ -155,13 +169,7 @@ void TrayMenu::open_at(int x, int top)
     anchor_top = top;
     first = 0;
     arrange();
-    const int border = 2 * get_border();
-    int left = anchor_x - (width + border) / 2;
-    if (screen.width > 0) {
-        left = std::max(screen.x, std::min(left, screen.x + screen.width -
-                                                         width - border));
-    }
-    popup(left + width / 2, anchor_top); // popup() centers it under x
+    popup(left_edge() + width / 2, anchor_top); // popup() centers it under x
 }
 
 void TrayMenu::scroll(int rows)

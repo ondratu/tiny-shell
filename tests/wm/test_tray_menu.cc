@@ -160,6 +160,18 @@ TEST_F(TrayMenuTest, the_rows_change_while_it_is_open)
               3 * shell_theme.popup_item_height + shell_theme.menu_separator);
 }
 
+TEST_F(TrayMenuTest, an_open_menu_that_gets_wider_stays_on_the_screen)
+{
+    menu.set_rows({row(1, "Open")});
+    menu.open_at(799, 30);
+    menu.set_rows({row(1, std::string(60, 'm'))});
+    XSync(tiny::get_display(), False);
+    const XWindowAttributes attrs = attributes_of(menu);
+    EXPECT_EQ(attrs.width, 400);
+    EXPECT_EQ(attrs.x + attrs.width + 2 * attrs.border_width, 800);
+    EXPECT_EQ(attrs.y, 30);
+}
+
 TEST_F(TrayMenuTest, closing_it_is_told_once)
 {
     menu.set_rows({row(1, "Open")});
