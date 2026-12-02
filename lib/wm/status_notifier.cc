@@ -61,8 +61,13 @@ StatusNotifier::StatusNotifier(tiny::dbus::Bus& bus_arg, int icon_size_arg):
                    owned = tiny::dbus::name_granted(reply);
                    if (owned) {
                        tell("StatusNotifierHostRegistered");
-                   } else if (on_refused) {
-                       on_refused();
+                       return;
+                   }
+                   const bool failed = reply.type == Message::Type::Error;
+                   // a bus that is gone is told by its owner
+                   if (on_refused &&
+                       reply.error_name != tiny::dbus::error::disconnected) {
+                       on_refused(failed ? reply.error_text() : "");
                    }
                });
 }

@@ -40,9 +40,14 @@ void SessionStatus::show(bool wanted)
     if (!notifier) {
         notifier =
                 std::make_unique<StatusNotifier>(*bus, shell_theme.tray_icon);
-        notifier->on_refused = [] {
-            tiny::error("Another StatusNotifierWatcher runs, there are no "
-                        "status icons of applications");
+        notifier->on_refused = [](const std::string& problem) {
+            if (problem.empty()) {
+                tiny::error("Another StatusNotifierWatcher runs, there are no "
+                            "status icons of applications");
+            } else {
+                tiny::error("There are no status icons of applications: %s",
+                            problem.c_str());
+            }
         };
     }
     tray = std::make_unique<StatusTray>(

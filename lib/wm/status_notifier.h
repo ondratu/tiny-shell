@@ -48,8 +48,10 @@ class StatusNotifier {
     //! An item is ready or changed
     std::function<void(const StatusItem&)> on_changed;
     std::function<void(const std::string& key)> on_removed;
-    //! Another watcher runs: there are no icons of modern applications
-    std::function<void()> on_refused;
+    //! The watcher is not ours, there are no icons of modern applications.
+    //! `problem` says why the name could not be asked for; "" when another
+    //! watcher runs.
+    std::function<void(const std::string& problem)> on_refused;
 
     /**
      * @short The click on the icon: `Activate`.
