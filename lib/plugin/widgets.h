@@ -123,15 +123,28 @@ class PluginButton : public tiny::LabelButton {
 
     ~PluginButton() override;
 
+    void set_events(long mask = 0) override;
+
     void set_icon(const std::string& icon, const std::string& under);
+
+    //! A step of the wheel over the button: 1 up, -1 down
+    std::function<void(int step)> on_wheel;
 
   protected:
     void on_expose(const XEvent& e, void* data) override;
+
+    //! The release of a wheel that is turned while the left button is held is
+    //! not a click
+    void on_button_release(const XEvent& e, void* data) override;
 
   private:
     ItemIcon item;
     PanelFont font;
 };
+
+//! The step of the wheel that a button of the pointer is: 1 up, -1 down, 0 for
+//! the other buttons
+int wheel_step(unsigned int button);
 
 //! One line of the window of a plugin: an icon, a name, a value at the right
 struct PopupRow {
@@ -269,6 +282,10 @@ class PluginPopup : public tiny::Popover {
 
     void set_action(Action function) { action = std::move(function); }
 
+    //! A step of the wheel over the widget that the window is under, which the
+    //! open window covers (see `wheel_step()`)
+    std::function<void(int step)> on_anchor_wheel;
+
     //! The row that is lit
     RowRef selected_row() const { return selected; }
 
@@ -294,6 +311,7 @@ class PluginPopup : public tiny::Popover {
 
   protected:
     void on_expose(const XEvent& e, void* data);
+    void on_wheel_outside(const XButtonEvent& e) override;
 
   private:
     void close_font();
@@ -312,6 +330,7 @@ class PluginPopup : public tiny::Popover {
     std::string field_text(size_t* cursor) const;
 
     wm::SymbolicIcons* icons;
+    ::Window opened_under = None; //!< the widget of the panel
     PopupContent shown;
     PopupLayout layout;
     Action action;

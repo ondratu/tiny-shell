@@ -276,7 +276,38 @@ PluginButton::PluginButton(const std::string& initial,
            wm::shell_theme.panel);
 }
 
-PluginButton::~PluginButton() = default;
+PluginButton::~PluginButton()
+{
+    if (event_done) {
+        disconnect(ButtonPress);
+    }
+}
+
+void PluginButton::set_events(long mask)
+{
+    tiny::LabelButton::set_events(ButtonPressMask | mask);
+    connect(ButtonPress, [this](const XEvent& e) {
+        const int step = wheel_step(e.xbutton.button);
+        if (step != 0 && on_wheel) {
+            on_wheel(step);
+        }
+    });
+}
+
+void PluginButton::on_button_release(const XEvent& e, void* data)
+{
+    if (e.xbutton.button < Button4) {
+        tiny::LabelButton::on_button_release(e, data);
+    }
+}
+
+int wheel_step(unsigned int button)
+{
+    if (button == Button4) {
+        return 1;
+    }
+    return button == Button5 ? -1 : 0;
+}
 
 void PluginButton::set_icon(const std::string& icon, const std::string& under)
 {
@@ -486,6 +517,7 @@ const PopupRow* PluginPopup::row_of(RowRef row) const
 void PluginPopup::open(const PopupContent& content, ::Window anchor,
                        ::Window bounds)
 {
+    opened_under = anchor;
     XftFont* font = get_style().get_font();
     close_font(); // the font of the style may have changed since the last time
     big_font = scaled_font(display, font, 2.2);
@@ -818,6 +850,24 @@ void PluginPopup::activate(RowRef row)
         action(number, text);
     }
     std::fill(text.begin(), text.end(), '\0'); // not left in memory
+}
+
+void PluginPopup::on_wheel_outside(const XButtonEvent& e)
+{
+    const int step = wheel_step(e.button);
+    if (step == 0 || !on_anchor_wheel) {
+        return;
+    }
+    XWindowAttributes at;
+    int x = 0;
+    int y = 0;
+    ::Window ignored = None;
+    if (XGetWindowAttributes(display, opened_under, &at) != 0 &&
+        XTranslateCoordinates(display, e.root, opened_under, e.x_root, e.y_root,
+                              &x, &y, &ignored) != 0 &&
+        x >= 0 && y >= 0 && x < at.width && y < at.height) {
+        on_anchor_wheel(step);
+    }
 }
 
 void PluginPopup::on_press(const XEvent& e)

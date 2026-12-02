@@ -10,7 +10,7 @@ namespace tiny::plugin {
 
 //! The version of the interface that the module `tiny` gives to the plugins
 //! (`api` in `plugin.ini` says what a plugin needs)
-constexpr int api_level = 1;
+constexpr int api_level = 2;
 
 //! The kinds of a setting of a plugin; the dialog of the settings is made
 //! from them
