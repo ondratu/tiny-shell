@@ -120,6 +120,23 @@ std::string Message::error_text() const
     return text.empty() ? error_name : text;
 }
 
+Message request_name_call(const std::string& name)
+{
+    constexpr uint32_t do_not_queue = 4;
+    return Message::call("org.freedesktop.DBus", "/org/freedesktop/DBus",
+                         "org.freedesktop.DBus", "RequestName",
+                         {Value::string(name), Value::uint32(do_not_queue)});
+}
+
+bool name_granted(const Message& reply)
+{
+    constexpr uint64_t primary_owner = 1;
+    constexpr uint64_t already_owner = 4;
+    const uint64_t result = reply.arg(0).as_uint();
+    return reply.type == Message::Type::Return &&
+           (result == primary_owner || result == already_owner);
+}
+
 bool valid_bus_name(std::string_view name)
 {
     if (name.empty() || name.size() > max_name) {

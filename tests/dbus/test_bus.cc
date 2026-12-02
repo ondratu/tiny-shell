@@ -257,10 +257,9 @@ TEST_F(DbusBusTest, a_name_is_requested)
     bus->request_name("a.theirs", done);
     daemon.pump();
     daemon.refuse = true;
-    bus->request_name("a.mine", done);
-    EXPECT_EQ(got.size(), 2u);
+    EXPECT_EQ(bus->request_name("a.mine", done), 0u);
     daemon.pump();
-    EXPECT_EQ(got, (std::vector<bool>{true, false, false}));
+    EXPECT_EQ(got, (std::vector<bool>{true, false}));
     daemon.refuse = false;
     bus->release_name("a.mine");
     EXPECT_EQ(daemon.sent.back().member, "ReleaseName");
@@ -346,8 +345,6 @@ TEST(DbusBusLifeTest, a_destroyed_bus_leaves_no_timer)
         bus->watch_name("a.b", [](const std::string&) {});
         daemon.pump();
         bus->watch_name("a.b", [](const std::string&) { FAIL(); });
-        daemon.refuse = true;
-        bus->request_name("a.b", [](bool) { FAIL(); });
     }
     EXPECT_TRUE(timers.empty());
 }

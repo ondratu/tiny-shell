@@ -63,6 +63,13 @@ bool valid_object_path(std::string_view path);
 bool valid_interface(std::string_view name); //!< error names too
 bool valid_member(std::string_view name);
 
+//! The call of `RequestName` of the bus, for a name that is not waited for in
+//! a queue
+Message request_name_call(const std::string& name);
+
+//! Whether the reply to `request_name_call()` gives us the name
+bool name_granted(const Message& reply);
+
 //! The signals that are wanted; an empty member of it matches everything
 struct Match {
     std::string sender; //!< a unique or a well known name

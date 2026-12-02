@@ -85,9 +85,9 @@ class Bus {
     void unwatch_name(Id id);
 
     //! Ask to own a name; `done` gets whether it is ours now (the request does
-    //! not wait in a queue)
-    void request_name(const std::string& wanted,
-                      const std::function<void(bool owned)>& done);
+    //! not wait in a queue). Like `call()`: 0 when it can't be sent.
+    Id request_name(const std::string& wanted,
+                    const std::function<void(bool owned)>& done);
     void release_name(const std::string& owned);
 
     //! Answer the calls to the object at `path`
