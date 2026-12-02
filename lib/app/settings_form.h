@@ -40,32 +40,33 @@ namespace tiny::app {
  * Return) takes the three into the form, Cancel (or Escape) goes back and
  * leaves them as they were.
  *
- * The button of Programs in the Session opens another list that replaces the form:
- * the programs of the autostart, a row for each, with the choice of a click or
- * Space to switch it on and off. Done (or Return) keeps the switches in the
- * form, Cancel (or Escape) brings them back. The owner reads `programs()` when
- * it saves.
+ * The button of Programs in the Session opens another list that replaces the
+ * form: the programs of the autostart, a row for each, with the choice of a
+ * click or Space to switch it on and off. Done (or Return) keeps the switches
+ * in the form, Cancel (or Escape) brings them back. The owner reads
+ * `programs()` when it saves.
  *
  * The section Plugins is the list of the plugins that are installed itself,
  * with the panel of the sections at its left and Cancel and Save under it: a
  * click or Space switches one on or off, Right (or the button "Settings…" at
- * the end of its row) opens the settings of the one that is selected (a list of its settings: a click or the arrows go through the values
- * of a choice, a text is typed), Delete marks a plugin of the user to be
- * removed. The owner reads `plugins()` when it saves. A build that can't run
- * plugins (`set_plugins_supported(false)`) has a field there that says so, with
- * a button that opens the list in the place of the form: Done (or Return)
- * keeps what was done, Cancel (or Escape) brings it back.
+ * the end of its row) opens the settings of the one that is selected (a list
+ * of its settings: a click or the arrows go through the values of a choice, a
+ * text is typed), Delete marks a plugin of the user to be removed. The owner
+ * reads `plugins()` when it saves. A build that can't run plugins
+ * (`set_plugins_supported(false)`) has a field there that says so, with a
+ * button that opens the list in the place of the form: Done (or Return) keeps
+ * what was done, Cancel (or Escape) brings it back.
  *
- * The button of Commands in the Power section opens a page like the settings of a
- * plugin, with the commands of the main menu (see `command_page()`). Done (or
+ * The button of Commands in the Power section opens a page like the settings of
+ * a plugin, with the commands of the main menu (see `command_page()`). Done (or
  * Return) keeps what was typed, Cancel (or Escape) brings it back.
  *
  * The button of Layouts in the Keyboard opens a list in the same way: all the
  * layouts and variants of the system, a click or Space chooses one (the
  * layouts are numbered in the order they were chosen, the first one is used
  * at the start and the others are switched to) and the letters that are typed
- * go to the first name that begins with them. The button of Shortcuts opens a list
- * of the keys of the shell that only shows them.
+ * go to the first name that begins with them. The button of Shortcuts opens a
+ * list of the keys of the shell that only shows them.
  *
  * The owner (`tiny-settings`) tells the size of the window and the input,
  * asks for the rectangles to draw, how wide a text is (`set_measure`, for the
@@ -399,6 +400,17 @@ class SettingsForm {
     /// The button at the end of the row of a plugin that opens its settings,
     /// for `first()` + n (a plugin without settings has none).
     Rect plugin_button_rect(size_t index) const;
+
+    /// The width of the origin at the right of a row of a plugin, when the
+    /// name and the origin share `room` pixels: the name comes first, but the
+    /// origin keeps a third of the room (or all it needs, when that is less).
+    static int plugin_origin_width(int room, int name, int origin);
+
+    /// What is wrong under the list of the plugins: why the last change or
+    /// save failed, else why the selected plugin is broken, else the wrong
+    /// field of another section (in a build without plugins: that they do
+    /// not run). Empty when there is nothing to say.
+    std::string plugins_problem() const;
 
     /// The rows of the list of the layouts, and of the list of the shortcuts.
     const std::vector<Layout>& layout_rows() const { return layouts_; }
