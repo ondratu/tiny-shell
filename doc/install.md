@@ -8,8 +8,8 @@ How to build, install and try tiny-shell, and on which systems it runs.
 | -------- | ---------------------------------------------- |
 | Linux (glibc) | Primary target, with Xorg; built and tested in CI with GCC and Clang |
 | Linux (musl)  | Alpine Linux, built and tested in CI |
-| NetBSD        | Built in CI on a best effort basis |
-| Other BSD     | Should work (X11 only), not tested |
+| FreeBSD, OpenBSD, NetBSD | Built and tested in CI every week on a best effort basis |
+| DragonFly BSD | Should work (X11 only), not tested |
 | Wayland       | Not planned, X11 on Xorg only |
 
 tiny-shell needs nothing from the system but the X libraries: no D-Bus, no
@@ -42,6 +42,19 @@ The names of the packages on other systems:
 | ------ | -------- |
 | Fedora | `gcc-c++ make pkgconf libX11-devel libXft-devel libXrender-devel libXext-devel libXrandr-devel libXinerama-devel libXcursor-devel fontconfig-devel` |
 | Alpine | `build-base pkgconf libx11-dev libxft-dev libxrender-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev fontconfig-dev` |
+
+On the BSD systems the program of GNU make is `gmake`:
+
+| System | Packages and the build |
+| ------ | ---------------------- |
+| FreeBSD | `pkg install gmake pkgconf libX11 libXft libXrender libXext libXrandr libXinerama libXcursor fontconfig dejavu`, then `gmake PAM=no` |
+| OpenBSD | X11 is a part of the base system; `pkg_add gmake`, then `PKG_CONFIG_PATH=/usr/X11R6/lib/pkgconfig gmake` |
+| NetBSD | X11 is a part of the base system; `pkgin install gmake pkgconf`, then `PKG_CONFIG_PATH=/usr/X11R7/lib/pkgconfig gmake PAM=no` |
+
+`PAM=no` is there because PAM refuses the password of an ordinary user on these
+systems, see [Screen lock](lock.md#where-pam-is). To restart, shut down or
+suspend the computer from the main menu a user needs rights, see
+[Restart, shutdown and sleep](configuration.md#restart-shutdown-and-sleep).
 
 Lua 5.3 or newer is optional too, and used by default when `pkg-config` finds it:
 with `liblua5.4-dev` (Debian and Ubuntu), `lua-devel` (Fedora), `lua5.4-dev`
