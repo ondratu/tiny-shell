@@ -5,11 +5,13 @@
 #include <string>
 #include <thread>
 
+#include <X11/Xatom.h>
 #include <csignal>
 #include <sys/wait.h>
 #include <unistd.h>
 
 #include "display.h"
+#include "helpers.h"
 #include "wm/selection.h"
 
 using namespace std::chrono_literals;
@@ -41,8 +43,41 @@ bool wm_runs()
     return XGetSelectionOwner(display, wm) != None;
 }
 
+//! The first value of a property of 32 bits, 0 when the window has none
+unsigned long first_value(::Window window, Atom property, Atom type)
+{
+    Atom actual = None;
+    int format = 0;
+    unsigned long count = 0;
+    unsigned long after = 0;
+    unsigned char* data = nullptr;
+    unsigned long value = 0;
+    if (XGetWindowProperty(tiny::get_display(), window, property, 0, 1, False,
+                           type, &actual, &format, &count, &after,
+                           &data) == Success &&
+        data != nullptr && actual == type && format == 32 && count == 1) {
+        value = *reinterpret_cast<unsigned long*>(data);
+    }
+    if (data != nullptr) {
+        XFree(data);
+    }
+    return value;
+}
+
+//! The shell says it is the window manager (EWMH). It catches the signals by
+//! then, which it does not when it only owns the selection.
+bool shell_is_ready(pid_t pid)
+{
+    const tiny::Display& dsp = tiny::get_display();
+    const XErrors ignored; // a killed shell leaves the id of a window behind
+    const ::Window check =
+            first_value(root_window(), dsp._NET_SUPPORTING_WM_CHECK, XA_WINDOW);
+    return check != None && first_value(check, dsp._NET_WM_PID, XA_CARDINAL) ==
+                                    static_cast<unsigned long>(pid);
+}
+
 //! Start tiny-shell on the display of the tests with no configuration of the
-//! user, wait for it to take the screen
+//! user, wait for it to manage the screen
 pid_t start_shell(const std::string& program)
 {
     const pid_t pid = fork();
@@ -63,7 +98,7 @@ pid_t start_shell(const std::string& program)
         if (waitpid(pid, &status, WNOHANG) == pid) {
             return -1; // it did not start
         }
-        if (wm_runs()) {
+        if (shell_is_ready(pid)) {
             return pid;
         }
         std::this_thread::sleep_for(50ms);
