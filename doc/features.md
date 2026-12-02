@@ -86,8 +86,8 @@ comparison with other window managers is in the [comparison](comparison.md).
   rendering of text (antialiasing, hinting, subpixel order), the scale, the
   wallpaper, the mode of the dock, the format of the clock, the icons of
   programs in the panel, the monitors, the time to switch the display off, the
-  time to lock the screen after that, the lock before a sleep and the
-  terminal in the configuration file of the user (see [Applications](applications.md#settings)).
+  time to lock the screen after that, the lock before a sleep, the commands of
+  the main menu and the terminal in the configuration file of the user (see [Applications](applications.md#settings)).
 - **Power saving of the display:** `[display] off_after` switches the display
   off after a time without input, it is Display off in `tiny-settings`. The
   shell covers the screen with a black window and, with DPMS, the X server

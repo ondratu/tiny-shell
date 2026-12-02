@@ -67,11 +67,11 @@ keys are ignored by the reader, so keys can be added without a new format.
   the panel, the dock and the frames are computed once), and a key or a menu
   item for it.
 - `tiny-settings` (`src/settings.cc`, the logic in `lib/app/settings_form.*`).
-  Still missing: applying a setting at once when it can (the monitors and the
-  wallpaper are applied at once, a running shell is told over X: a
-  `ClientMessage` or a property on the root window; the dock mode and the
-  clock are the first candidates) and the other keys (`reboot`, `poweroff`,
-  `suspend`, `hibernate`) in the form.
+  Still missing: applying every setting at once when it can. The monitors and
+  the wallpaper are applied at once, and Save asks the shell to read the file
+  again after a change of the keyboard, the plugins, the pointer, the tray
+  icons, the lock before a sleep, the theme of GTK and Qt or the commands; the
+  dock mode and the clock are the first candidates to ask the same way.
 
 ### Watching files
 

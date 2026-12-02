@@ -461,13 +461,14 @@ struct IniValue {
     std::string section;
     std::string key;
     std::string value;
+    bool remove = false; //!< the key is taken out of the file instead
 };
 
 /**
  * @short Write values to the file of the user.
  *
  * The file is made again from the values it has (a comment is lost, a line
- * that was wrong is gone), with the given ones set. It is written to a
+ * that was wrong is gone), with the given ones set (or taken out). It is written to a
  * temporary file first and renamed, so a failure leaves the old file. A name
  * or a value that would break the file (a line break, an empty key, `=` in a
  * key, `]` in a section) is refused and nothing is written. Returns false and

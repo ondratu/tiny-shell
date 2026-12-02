@@ -1343,7 +1343,7 @@ TEST(SettingsFormSectionTest, every_field_is_in_one_section)
             ++count;
         }
     }
-    EXPECT_EQ(count, 36u);
+    EXPECT_EQ(count, 37u);
 }
 
 TEST(SettingsFormSectionTest, the_sections_go_from_the_look_to_the_system)
@@ -1825,7 +1825,8 @@ TEST(SettingsFormScreensTest, the_form_is_high_enough_for_the_fields)
 TEST(SettingsFormPowerTest, power_has_the_display_and_security_has_the_lock)
 {
     EXPECT_EQ(SettingsForm::section_fields(SettingsForm::Section::Power),
-              (std::vector<Field>{Field::DisplayOff, Field::DisplayDpms}));
+              (std::vector<Field>{Field::DisplayOff, Field::DisplayDpms,
+                                  Field::Commands}));
     EXPECT_EQ(SettingsForm::section_fields(SettingsForm::Section::Security),
               (std::vector<Field>{Field::LockDelay, Field::LockBeforeSleep,
                                   Field::LockStyle}));
@@ -2060,6 +2061,10 @@ TEST(SettingsFormTest, a_click_on_any_field_goes_to_that_field)
             if (f == Field::KeyboardShortcuts) {
                 EXPECT_EQ(form.view(), View::Shortcuts);
                 form.close_shortcuts();
+            }
+            if (f == Field::Commands) {
+                EXPECT_EQ(form.view(), View::Commands);
+                form.close_commands(true);
             }
             EXPECT_EQ(form.view(), View::Form);
             EXPECT_EQ(form.focus(), f);
@@ -3152,4 +3157,163 @@ TEST(SettingsFormSwitchTest, the_switches_say_what_they_do)
     EXPECT_STRNE(SettingsForm::hint(Field::SystemTray), "");
     EXPECT_STRNE(SettingsForm::hint(Field::Xsettings), "");
     EXPECT_STRNE(SettingsForm::note(Field::LockBeforeSleep), "");
+}
+
+// The page of the commands of the main menu
+
+namespace {
+
+//! A form at the page of the commands, as the field of Power opens it
+SettingsForm commands_form(const SettingsForm::Values& v = V("Gamma",
+                                                             "xterm -e", "1"))
+{
+    SettingsForm form = make(v);
+    form.resize(560, 600);
+    focus_on(form, Field::Commands);
+    form.key(Key::Return);
+    return form;
+}
+
+//! Go down to the row with the key
+void go_to(SettingsForm& form, const std::string& key)
+{
+    form.key(Key::Home);
+    // Home moves the cursor in a typed row, so go up row by row
+    for (size_t i = 0; i < form.page().specs.size(); ++i) {
+        form.key(Key::Up);
+    }
+    for (size_t i = 0; i < form.page().specs.size(); ++i) {
+        if (form.page().specs[form.selected()].key == key) {
+            return;
+        }
+        form.key(Key::Down);
+    }
+    FAIL() << "no row " << key;
+}
+
+} // namespace
+
+TEST(SettingsFormCommandsTest, the_field_of_power_opens_the_page)
+{
+    SettingsForm form = commands_form();
+
+    EXPECT_EQ(SettingsForm::section_of(Field::Commands),
+              SettingsForm::Section::Power);
+    EXPECT_EQ(form.view(), View::Commands);
+    Strings keys;
+    for (const auto& spec : form.page().specs) {
+        keys.push_back(spec.key);
+    }
+    EXPECT_EQ(keys, (Strings{"lock", "reboot", "poweroff", "suspend_item",
+                             "suspend", "hibernate_item", "hibernate"}));
+    EXPECT_TRUE(form.page_typed());
+}
+
+TEST(SettingsFormCommandsTest, a_click_and_space_open_it_too)
+{
+    SettingsForm form = make();
+    form.resize(560, form.form_height());
+    form.set_section(SettingsForm::Section::Power);
+    EXPECT_TRUE(click(form, form.field_rect(Field::Commands)));
+    EXPECT_EQ(form.view(), View::Commands);
+
+    form.key(Key::Escape);
+    EXPECT_EQ(form.view(), View::Form);
+    EXPECT_EQ(form.focus(), Field::Commands);
+    EXPECT_FALSE(form.type("x"));
+    EXPECT_TRUE(form.type(" "));
+    EXPECT_EQ(form.view(), View::Commands);
+}
+
+TEST(SettingsFormCommandsTest, an_empty_row_says_what_it_stands_for)
+{
+    SettingsForm form = commands_form();
+
+    EXPECT_EQ(form.placeholder(0), "tiny-lock");
+    EXPECT_EQ(form.placeholder(1), "Automatic");
+    EXPECT_EQ(form.placeholder(3), "") << "a choice shows its value";
+    EXPECT_EQ(form.placeholder(100), "");
+    form.type("xlock");
+    EXPECT_EQ(form.placeholder(0), "");
+    form.key(Key::Escape);
+    EXPECT_EQ(form.placeholder(1), "") << "not the page of the commands";
+}
+
+TEST(SettingsFormCommandsTest, done_keeps_what_was_typed)
+{
+    SettingsForm form = commands_form();
+    go_to(form, "reboot");
+    form.type("doas reboot");
+
+    EXPECT_TRUE(click(form, form.save_rect()));
+
+    EXPECT_EQ(form.view(), View::Form);
+    EXPECT_EQ(form.section(), SettingsForm::Section::Power);
+    EXPECT_EQ(form.result(), Result::Editing);
+    EXPECT_EQ(form.values().reboot_command, "doas reboot");
+    EXPECT_EQ(form.commands_summary(), "1 set");
+}
+
+TEST(SettingsFormCommandsTest, cancel_and_escape_bring_the_values_back)
+{
+    for (const bool escape : {true, false}) {
+        SettingsForm form = commands_form();
+        form.type("xlock");
+        if (escape) {
+            form.key(Key::Escape);
+        } else {
+            EXPECT_TRUE(click(form, form.cancel_rect()));
+        }
+        EXPECT_EQ(form.view(), View::Form);
+        EXPECT_EQ(form.result(), Result::Editing);
+        EXPECT_EQ(form.values().lock_command, "");
+        EXPECT_EQ(form.commands_summary(), "Automatic");
+    }
+}
+
+TEST(SettingsFormCommandsTest, an_item_goes_to_hidden_and_back)
+{
+    SettingsForm form = commands_form();
+    go_to(form, "suspend_item");
+    EXPECT_FALSE(form.page_typed());
+
+    EXPECT_TRUE(form.type(" "));
+    EXPECT_EQ(form.page().values[form.selected()], "off");
+    EXPECT_TRUE(form.key(Key::Left));
+    EXPECT_EQ(form.page().values[form.selected()], "");
+    EXPECT_TRUE(click(form, form.row_rect(form.selected())));
+    EXPECT_EQ(form.values().suspend_item, "off");
+    form.key(Key::Return);
+    EXPECT_EQ(form.values().suspend_item, "off");
+    EXPECT_EQ(form.commands_summary(), "1 set");
+}
+
+TEST(SettingsFormCommandsTest, the_values_come_from_the_start)
+{
+    SettingsForm::Values v = V("Gamma", "xterm -e", "1");
+    v.lock_command = "slock";
+    v.hibernate_item = "off";
+    v.poweroff_command = "  doas poweroff ";
+    const SettingsForm form = make(v);
+
+    EXPECT_EQ(form.values().lock_command, "slock");
+    EXPECT_EQ(form.values().hibernate_item, "off");
+    EXPECT_EQ(form.clean_values().poweroff_command, "doas poweroff");
+    EXPECT_EQ(form.commands_summary(), "3 set");
+}
+
+TEST(SettingsFormCommandsTest, ctrl_page_down_does_not_leave_the_page)
+{
+    SettingsForm form = commands_form();
+
+    EXPECT_FALSE(form.key(Key::NextSection));
+    EXPECT_EQ(form.view(), View::Commands);
+}
+
+TEST(SettingsFormCommandsTest, close_commands_does_nothing_elsewhere)
+{
+    SettingsForm form = make();
+    form.close_commands(false);
+    EXPECT_EQ(form.view(), View::Form);
+    EXPECT_EQ(form.section(), SettingsForm::Section::Fonts);
 }

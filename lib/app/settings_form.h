@@ -50,6 +50,10 @@ namespace tiny::app {
  * the user to be removed. Done (or Return) keeps what was done, Cancel (or
  * Escape) brings it back. The owner reads `plugins()` when it saves.
  *
+ * The field Commands of the Power section opens a page like the settings of a
+ * plugin, with the commands of the main menu (see `command_page()`). Done (or
+ * Return) keeps what was typed, Cancel (or Escape) brings it back.
+ *
  * The field Layouts of the Keyboard opens a list in the same way: all the
  * layouts and variants of the system, a click or Space chooses one (the
  * layouts are numbered in the order they were chosen, the first one is used
@@ -74,7 +78,8 @@ class SettingsForm {
         Layouts,
         Shortcuts,
         Plugins,
-        PluginSettings
+        PluginSettings,
+        Commands
     };
 
     //! The groups of the settings, in the panel at the left
@@ -128,7 +133,8 @@ class SettingsForm {
         CursorSize,        //!< a choice: the size of the pointer in pixels
         SystemTray,        //!< a choice: yes or no, the icons of programs show
         LockBeforeSleep,   //!< a choice: yes or no, a closed lid locks
-        Xsettings          //!< a choice: yes or no, GTK and Qt get the theme
+        Xsettings,         //!< a choice: yes or no, GTK and Qt get the theme
+        Commands           //!< opens the page of the commands of the main menu
     };
 
     //! What has the keyboard in the list of fonts
@@ -213,6 +219,15 @@ class SettingsForm {
         std::string system_tray = "yes";
         std::string lock_before_sleep = "yes";
         std::string xsettings = "yes";
+        //! `[commands]`: "" is automatic (the key is not written); the items
+        //! of Suspend and Hibernate are "" or "off" (see `command_page()`)
+        std::string lock_command{};
+        std::string reboot_command{};
+        std::string poweroff_command{};
+        std::string suspend_item{};
+        std::string suspend_command{};
+        std::string hibernate_item{};
+        std::string hibernate_command{};
         // NOLINTEND(readability-redundant-member-init)
     };
 
@@ -320,9 +335,13 @@ class SettingsForm {
     /// How many run, for the field that opens the list: "2 on, 1 off".
     std::string plugins_summary() const;
 
-    /// The page of settings that shows (the settings of a plugin), and what is
-    /// wrong with them (empty when all the values can be saved).
-    const PluginRow& page() const { return plugins_[plugin_row_]; }
+    /// The page of settings that shows (the settings of a plugin, or the
+    /// commands of the main menu), and what is wrong with them (empty when all
+    /// the values can be saved).
+    const PluginRow& page() const
+    {
+        return view_ == View::Commands ? commands_ : plugins_[plugin_row_];
+    }
     std::string page_problem() const;
 
     /// The text that is typed for the setting that is selected (a text or a
@@ -331,6 +350,14 @@ class SettingsForm {
 
     /// Whether the setting that is selected is typed, not chosen.
     bool page_typed() const;
+
+    /// What is written in an empty row of the commands ("Automatic"); empty
+    /// for the other rows and pages.
+    std::string placeholder(size_t row) const;
+
+    /// What the commands are, for the field that opens their page:
+    /// "Automatic" or "2 set".
+    std::string commands_summary() const;
 
     /// The layouts that the list shows and the ones that are chosen (in the
     /// order of switching); a chosen one that the system does not list is added
@@ -571,6 +598,11 @@ class SettingsForm {
     void open_plugins();
     void close_plugins(bool keep);
 
+    /// The page of the commands of the main menu; what was typed stays
+    /// (`keep`) or goes back to what it was when the page was opened.
+    void open_commands();
+    void close_commands(bool keep);
+
     /// The list of the layouts (see `set_layouts`) and the list of the
     /// shortcuts, with the same scrolling.
     void open_layouts();
@@ -618,6 +650,7 @@ class SettingsForm {
         SystemTrayField,
         LockBeforeSleepField,
         XsettingsField,
+        CommandsField,
         ChooseButton,
         CancelButton,
         SaveButton,
@@ -645,7 +678,15 @@ class SettingsForm {
     std::vector<std::pair<std::string, std::string>>
     options_of(Field field) const;
     TextField& field_ref(Field field);
-    PluginRow& page_ref() { return plugins_[plugin_row_]; }
+    PluginRow& page_ref()
+    {
+        return view_ == View::Commands ? commands_ : plugins_[plugin_row_];
+    }
+    //! Whether the view is a page of settings
+    bool shows_page() const
+    {
+        return view_ == View::PluginSettings || view_ == View::Commands;
+    }
     size_t target_at(int x, int y) const;
     bool act(size_t target, int x);
     bool request_save();
@@ -691,7 +732,7 @@ class SettingsForm {
     bool key_in_view(Key pressed); //!< a row, the gap and the note
     int controls_top() const;
 
-    std::array<TextField, 37> fields_;
+    std::array<TextField, 38> fields_;
     //! value and label of the monitors, Auto first
     std::vector<std::string> cursor_themes_;
     std::vector<std::pair<std::string, std::string>> monitor_options_ = {
@@ -708,7 +749,8 @@ class SettingsForm {
     std::vector<Program> programs_;
     std::vector<Program> programs_before_; //!< when the list was opened
     std::vector<PluginRow> plugins_;
-    std::vector<PluginRow> plugins_before_;       //!< when the list was opened
+    std::vector<PluginRow> plugins_before_; //!< when the list was opened
+    PluginRow commands_; //!< the page of the commands of the main menu
     std::vector<std::string> page_values_before_; //!< of the settings shown
     TextField page_edit_;
     size_t plugin_row_ = 0;   //!< the plugin whose settings show

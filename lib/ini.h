@@ -39,6 +39,9 @@ class Ini {
     void set(const std::string& section, const std::string& key,
              std::string value);
 
+    //! Take a key out; a section without a key is not written
+    void erase(const std::string& section, const std::string& key);
+
     /**
      * @short The text of a file with all the values.
      *

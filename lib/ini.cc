@@ -74,6 +74,11 @@ void Ini::set(const std::string& section, const std::string& key,
     values[{section, key}] = std::move(value);
 }
 
+void Ini::erase(const std::string& section, const std::string& key)
+{
+    values.erase({section, key});
+}
+
 std::vector<std::string> Ini::sections() const
 {
     std::vector<std::string> names;

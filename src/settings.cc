@@ -10,7 +10,7 @@
 // Displays (the primary and the secondary monitor, where the secondary one is,
 // and the numbers on the monitors), Keyboard (the layouts and the key that
 // switches them, and a list of the shortcuts), Power (when the display is
-// switched off), Applications (the terminal and whether GTK and Qt get the
+// switched off, and a page with the commands of the main menu), Applications (the terminal and whether GTK and Qt get the
 // theme), Session (the autostart programs and the question before the logout),
 // Security (when the screen is locked) and Plugins. A field of Keyboard, Power,
 // Session, Security and Plugins may have a note under it
@@ -23,8 +23,8 @@
 // file of the user (never the global one) and closes the program; tiny-shell
 // reads the file when it starts, so a change is seen after the next login; for
 // the keyboard, the plugins, the pointer, the icons of programs, the lock
-// before a sleep and the theme of GTK and Qt the shell is asked to read it at
-// once. The rendering of text is also put into the X resources (Xft.*) at once,
+// before a sleep, the theme of GTK and Qt and the commands of the main menu the
+// shell is asked to read it at once. The rendering of text is also put into the X resources (Xft.*) at once,
 // so the programs that start later use it. Escape and Cancel close the program
 // without writing.
 //
@@ -55,6 +55,7 @@
 #include "entry.h"
 #include "plugin/host.h"
 #include "app/app_colors.h"
+#include "app/command_page.h"
 #include "app/plugin_list.h"
 #include "app/settings_form.h"
 #include "app/wallpaper.h"
@@ -150,49 +151,52 @@ class SettingsApp : public tiny::XftWindow {
         monitors(tiny::wm::read_monitors(display_arg,
                                          XDefaultRootWindow(display_arg))),
         keyboard(start_keyboard(display_arg, config)),
-        initial{config.font,
-                config.terminal_line,
-                tiny::number_text(config.scale),
-                tiny::number_text(config.font_size),
-                config.font_style,
-                config.xft_antialias,
-                config.xft_hinting,
-                config.xft_rgba,
-                tiny::wm::wallpaper_of(config, config.style,
-                                       tiny::xdg::default_data_dirs()),
-                config.wallpaper_mode,
-                config.clock_format,
-                config.dock_mode == tiny::wm::DockMode::AutoHide
-                        ? ""
-                        : tiny::wm::dock_mode_name(config.dock_mode),
-                SettingsForm::monitor_value(monitors, config.monitor_primary),
-                SettingsForm::monitor_value(monitors, config.monitor_secondary),
-                config.monitor_placement == tiny::wm::Placement::Keep
-                        ? ""
-                        : tiny::wm::placement_name(config.monitor_placement),
-                config.lock_delay_minutes < 0
-                        ? ""
-                        : std::to_string(config.lock_delay_minutes),
-                display_off_value(config.display_off_minutes),
-                config.display_dpms ? "yes" : "no",
-                config.style == tiny::Variant::Light ? "light" : "",
-                look_value(config.panel_style),
-                look_value(config.dock_style),
-                config.dock_bar == tiny::wm::DockBar::Full
-                        ? ""
-                        : tiny::wm::dock_bar_name(config.dock_bar),
-                look_value(config.lock_style),
-                look_value(config.launcher_style),
-                config.session_autostart ? "yes" : "no",
-                config.session_confirm ? "yes" : "no",
-                tiny::wm::keyboard_switch_of(keyboard.options),
-                config.keyboard_indicator ? "yes" : "no",
-                config.cursor_theme,
-                config.cursor_size > 0 ? std::to_string(config.cursor_size)
-                                       : "",
-                config.system_tray ? "yes" : "no",
-                config.lock_before_sleep ? "yes" : "no",
-                config.xsettings ? "yes" : "no"},
+        initial(tiny::app::with_commands(
+                {config.font,
+                 config.terminal_line,
+                 tiny::number_text(config.scale),
+                 tiny::number_text(config.font_size),
+                 config.font_style,
+                 config.xft_antialias,
+                 config.xft_hinting,
+                 config.xft_rgba,
+                 tiny::wm::wallpaper_of(config, config.style,
+                                        tiny::xdg::default_data_dirs()),
+                 config.wallpaper_mode,
+                 config.clock_format,
+                 config.dock_mode == tiny::wm::DockMode::AutoHide
+                         ? ""
+                         : tiny::wm::dock_mode_name(config.dock_mode),
+                 SettingsForm::monitor_value(monitors, config.monitor_primary),
+                 SettingsForm::monitor_value(monitors,
+                                             config.monitor_secondary),
+                 config.monitor_placement == tiny::wm::Placement::Keep
+                         ? ""
+                         : tiny::wm::placement_name(config.monitor_placement),
+                 config.lock_delay_minutes < 0
+                         ? ""
+                         : std::to_string(config.lock_delay_minutes),
+                 display_off_value(config.display_off_minutes),
+                 config.display_dpms ? "yes" : "no",
+                 config.style == tiny::Variant::Light ? "light" : "",
+                 look_value(config.panel_style),
+                 look_value(config.dock_style),
+                 config.dock_bar == tiny::wm::DockBar::Full
+                         ? ""
+                         : tiny::wm::dock_bar_name(config.dock_bar),
+                 look_value(config.lock_style),
+                 look_value(config.launcher_style),
+                 config.session_autostart ? "yes" : "no",
+                 config.session_confirm ? "yes" : "no",
+                 tiny::wm::keyboard_switch_of(keyboard.options),
+                 config.keyboard_indicator ? "yes" : "no",
+                 config.cursor_theme,
+                 config.cursor_size > 0 ? std::to_string(config.cursor_size)
+                                        : "",
+                 config.system_tray ? "yes" : "no",
+                 config.lock_before_sleep ? "yes" : "no",
+                 config.xsettings ? "yes" : "no"},
+                config)),
         form(initial, std::move(families), metrics, tiny::xdg::font_styles),
         ui_family(config.font),
         colors(tiny::app::app_colors(
@@ -620,11 +624,15 @@ class SettingsApp : public tiny::XftWindow {
             if (v.xsettings != initial.xsettings) {
                 changed.push_back({"theme", "xsettings", v.xsettings});
             }
+            auto commands = tiny::app::command_changes(initial, v);
             // the shell can follow these while it runs
             const bool switches_changed =
-                    v.system_tray != initial.system_tray ||
+                    !commands.empty() || v.system_tray != initial.system_tray ||
                     v.lock_before_sleep != initial.lock_before_sleep ||
                     v.xsettings != initial.xsettings;
+            for (auto& change : commands) {
+                changed.push_back(std::move(change));
+            }
             if ((changed.empty() ||
                  tiny::wm::save_values(file, changed, &why)) &&
                 remove_plugins(why)) {
@@ -747,6 +755,7 @@ class SettingsApp : public tiny::XftWindow {
                 paint_plugins();
                 break;
             case SettingsForm::View::PluginSettings:
+            case SettingsForm::View::Commands:
                 paint_page();
                 break;
             case SettingsForm::View::Layouts:
@@ -1017,19 +1026,22 @@ class SettingsApp : public tiny::XftWindow {
         return value;
     }
 
-    //! The settings of a plugin: the name on the left, the value on the right
-    //! (a choice goes through its values, a text is typed)
+    //! A page of settings (of a plugin, or the commands of the main menu): the
+    //! name on the left, the value on the right (a choice goes through its
+    //! values, a text is typed)
     void paint_page()
     {
-        const auto& plugin = form.page();
+        const auto& page = form.page();
         text_in(ui_font, text_color, form.search_rect(), 0,
-                plugin.name + " settings");
+                form.view() == SettingsForm::View::Commands
+                        ? page.name
+                        : page.name + " settings");
         const int value_x = std::max(width / 2, metrics.margin + 150);
-        const size_t end = std::min(plugin.specs.size(),
-                                    form.first() + form.visible_rows());
+        const size_t end =
+                std::min(page.specs.size(), form.first() + form.visible_rows());
         for (size_t i = form.first(); i < end; ++i) {
             const tiny::Rect row = form.row_rect(i);
-            const auto& spec = plugin.specs[i];
+            const auto& spec = page.specs[i];
             const bool current = i == form.selected();
             if (current) {
                 fill(selected, row);
@@ -1045,25 +1057,25 @@ class SettingsApp : public tiny::XftWindow {
             const bool typed = spec.type == tiny::plugin::SettingType::Text ||
                                spec.type == tiny::plugin::SettingType::Number;
             if (!typed) {
-                paint_choice(box, page_value_label(spec, plugin.values[i]),
+                paint_choice(box, page_value_label(spec, page.values[i]),
                              current);
                 continue;
             }
             const bool wrong =
-                    !tiny::plugin::valid_setting_value(spec, plugin.values[i]);
+                    !tiny::plugin::valid_setting_value(spec, page.values[i]);
             if (current) {
                 paint_field(box, form.page_edit(), true, wrong);
             } else {
-                paint_field(box, tiny::TextField(plugin.values[i]), false,
-                            wrong);
+                paint_field(box, tiny::TextField(page.values[i]), false, wrong);
             }
+            text_in(ui_font, dim, box, metrics.padding, form.placeholder(i));
         }
         const std::string wrong =
                 form.status().empty() ? form.page_problem() : form.status();
         const char* note = "Space, a click or the arrows change a value.";
-        if (form.selected() < plugin.specs.size() &&
-            !plugin.specs[form.selected()].note.empty()) {
-            note = plugin.specs[form.selected()].note.c_str();
+        if (form.selected() < page.specs.size() &&
+            !page.specs[form.selected()].note.empty()) {
+            note = page.specs[form.selected()].note.c_str();
         }
         paint_message(wrong, note);
         paint_button(form.cancel_rect(), "Cancel", true);
@@ -1231,7 +1243,8 @@ class SettingsApp : public tiny::XftWindow {
                     {SettingsForm::Field::CursorSize, "Pointer size"},
                     {SettingsForm::Field::SystemTray, "Tray icons"},
                     {SettingsForm::Field::LockBeforeSleep, "Sleep lock"},
-                    {SettingsForm::Field::Xsettings, "App theme"}};
+                    {SettingsForm::Field::Xsettings, "App theme"},
+                    {SettingsForm::Field::Commands, "Commands"}};
         for (const auto& row : rows) {
             if (SettingsForm::section_of(row.id) != form.section()) {
                 continue;
@@ -1245,6 +1258,11 @@ class SettingsApp : public tiny::XftWindow {
             }
             if (row.id == SettingsForm::Field::Plugins) {
                 paint_list_field(r, form.plugins_summary(),
+                                 form.focus() == row.id);
+                continue;
+            }
+            if (row.id == SettingsForm::Field::Commands) {
+                paint_list_field(r, form.commands_summary(),
                                  form.focus() == row.id);
                 continue;
             }

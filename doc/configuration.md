@@ -173,7 +173,8 @@ you may do (it is asked again whenever the menu is opened): Suspend and
 Hibernate are in the menu when it can do them for you, and where it wants a
 password it asks the polkit agent of your session (tiny-shell has none of its
 own, so without one it refuses and a dialog says why). A restart or a shutdown
-that logind does not allow is left to the command.
+that logind does not allow is left to the command. The commands are also in
+`tiny-settings` (Commands in the section Power).
 
 Without logind and without the keys the commands of `[commands]` are these,
 chosen when tiny-shell is built:

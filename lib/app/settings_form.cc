@@ -6,6 +6,7 @@
 #include <iterator>
 #include <utility>
 
+#include "app/command_page.h"
 #include "ini.h"
 #include "style.h"
 #include "wm/config.h"
@@ -104,7 +105,8 @@ constexpr SettingsForm::Field fields[] = {
         SettingsForm::Field::CursorSize,
         SettingsForm::Field::SystemTray,
         SettingsForm::Field::LockBeforeSleep,
-        SettingsForm::Field::Xsettings};
+        SettingsForm::Field::Xsettings,
+        SettingsForm::Field::Commands};
 
 } // namespace
 
@@ -163,10 +165,12 @@ SettingsForm::SettingsForm(const Values& initial,
             TextField(initial.cursor_size),
             TextField(initial.system_tray),
             TextField(initial.lock_before_sleep),
-            TextField(initial.xsettings)},
+            TextField(initial.xsettings),
+            TextField()},
     styles_of_(std::move(styles_of)),
     all_(std::move(families)),
     shown_(all_),
+    commands_(command_page(initial)),
     metrics_(metrics)
 {
     metrics_.row_height = std::max(1, metrics_.row_height);
@@ -249,39 +253,41 @@ int SettingsForm::row_pitch(Section section) const
 
 SettingsForm::Values SettingsForm::values() const
 {
-    return {text(Field::Font),
-            text(Field::Terminal),
-            text(Field::Scale),
-            text(Field::Size),
-            text(Field::Style),
-            text(Field::Antialias),
-            text(Field::Hinting),
-            text(Field::Rgba),
-            text(Field::Wallpaper),
-            text(Field::WallpaperMode),
-            text(Field::ClockFormat),
-            text(Field::Dock),
-            text(Field::PrimaryMonitor),
-            text(Field::SecondaryMonitor),
-            text(Field::MonitorPlacement),
-            text(Field::LockDelay),
-            text(Field::DisplayOff),
-            text(Field::DisplayDpms),
-            text(Field::Theme),
-            text(Field::PanelStyle),
-            text(Field::DockStyle),
-            text(Field::DockBar),
-            text(Field::LockStyle),
-            text(Field::LauncherStyle),
-            text(Field::SessionAutostart),
-            text(Field::SessionConfirm),
-            text(Field::KeyboardSwitch),
-            text(Field::KeyboardIndicator),
-            text(Field::CursorTheme),
-            text(Field::CursorSize),
-            text(Field::SystemTray),
-            text(Field::LockBeforeSleep),
-            text(Field::Xsettings)};
+    Values rv = {text(Field::Font),
+                 text(Field::Terminal),
+                 text(Field::Scale),
+                 text(Field::Size),
+                 text(Field::Style),
+                 text(Field::Antialias),
+                 text(Field::Hinting),
+                 text(Field::Rgba),
+                 text(Field::Wallpaper),
+                 text(Field::WallpaperMode),
+                 text(Field::ClockFormat),
+                 text(Field::Dock),
+                 text(Field::PrimaryMonitor),
+                 text(Field::SecondaryMonitor),
+                 text(Field::MonitorPlacement),
+                 text(Field::LockDelay),
+                 text(Field::DisplayOff),
+                 text(Field::DisplayDpms),
+                 text(Field::Theme),
+                 text(Field::PanelStyle),
+                 text(Field::DockStyle),
+                 text(Field::DockBar),
+                 text(Field::LockStyle),
+                 text(Field::LauncherStyle),
+                 text(Field::SessionAutostart),
+                 text(Field::SessionConfirm),
+                 text(Field::KeyboardSwitch),
+                 text(Field::KeyboardIndicator),
+                 text(Field::CursorTheme),
+                 text(Field::CursorSize),
+                 text(Field::SystemTray),
+                 text(Field::LockBeforeSleep),
+                 text(Field::Xsettings)};
+    read_command_page(commands_, rv);
+    return rv;
 }
 
 // The sections
@@ -358,8 +364,8 @@ SettingsForm::section_fields(Section section)
                                                 Field::MonitorPlacement};
     // TODO: the battery (what happens on low charge, power saver) goes here
     // when the shell can read it; Power is the place for it
-    static const std::vector<Field> power = {Field::DisplayOff,
-                                             Field::DisplayDpms};
+    static const std::vector<Field> power = {
+            Field::DisplayOff, Field::DisplayDpms, Field::Commands};
     static const std::vector<Field> security = {
             Field::LockDelay, Field::LockBeforeSleep, Field::LockStyle};
     static const std::vector<Field> applications = {Field::Terminal,
@@ -464,6 +470,8 @@ const char* SettingsForm::hint(Field field)
             return "Return or Space shows the keys of the shell.";
         case Field::Plugins:
             return "Return or Space opens the list of the plugins.";
+        case Field::Commands:
+            return "Return or Space opens the commands.";
         case Field::KeyboardSwitch:
             return "The keyboard changes as soon as you save.";
         case Field::Wallpaper:
@@ -509,6 +517,9 @@ const char* SettingsForm::note(Field field)
         case Field::LockDelay:
             return "Locks the screen this long after the display turns off "
                    "(see Power). Immediately locks it as the display goes off.";
+        case Field::Commands:
+            return "What Lock Screen, Restart, Shutdown, Suspend and "
+                   "Hibernate of the main menu run.";
         case Field::LockBeforeSleep:
             return "Locks before a sleep the main menu did not start, such "
                    "as a closed lid. Needs logind.";
@@ -556,6 +567,9 @@ void SettingsForm::open_field_list()
         case Field::Plugins:
             open_plugins();
             break;
+        case Field::Commands:
+            open_commands();
+            break;
         default:
             open_programs();
             break;
@@ -565,7 +579,8 @@ void SettingsForm::open_field_list()
 bool SettingsForm::opens_list(Field field)
 {
     return field == Field::SessionPrograms || field == Field::KeyboardLayouts ||
-           field == Field::KeyboardShortcuts || field == Field::Plugins;
+           field == Field::KeyboardShortcuts || field == Field::Plugins ||
+           field == Field::Commands;
 }
 
 void SettingsForm::set_cursor_themes(std::vector<std::string> names)
@@ -767,6 +782,7 @@ std::string SettingsForm::problem(Field field) const
         case Field::KeyboardLayouts:
         case Field::KeyboardShortcuts:
         case Field::Plugins:
+        case Field::Commands:
             return "";
         case Field::KeyboardSwitch:
             return wm::valid_keyboard_switch(value)
@@ -832,39 +848,46 @@ SettingsForm::Values SettingsForm::clean_values() const
     };
     const Values v = values();
     // the clock format keeps its blanks: they are part of the format
-    return {clean(v.font),
-            clean(v.terminal),
-            clean(v.scale),
-            clean(v.size),
-            clean(v.style),
-            clean(v.antialias),
-            clean(v.hinting),
-            clean(v.rgba),
-            clean(v.wallpaper),
-            clean(v.wallpaper_mode),
-            v.clock_format,
-            clean(v.dock),
-            clean(v.primary_monitor),
-            clean(v.secondary_monitor),
-            clean(v.monitor_placement),
-            clean(v.lock_delay),
-            clean(v.display_off),
-            clean(v.display_dpms),
-            clean(v.theme),
-            clean(v.panel_style),
-            clean(v.dock_style),
-            clean(v.dock_bar),
-            clean(v.lock_style),
-            clean(v.launcher_style),
-            clean(v.session_autostart),
-            clean(v.session_confirm),
-            clean(v.keyboard_switch),
-            clean(v.keyboard_indicator),
-            clean(v.cursor_theme),
-            clean(v.cursor_size),
-            clean(v.system_tray),
-            clean(v.lock_before_sleep),
-            clean(v.xsettings)};
+    Values rv = {clean(v.font),
+                 clean(v.terminal),
+                 clean(v.scale),
+                 clean(v.size),
+                 clean(v.style),
+                 clean(v.antialias),
+                 clean(v.hinting),
+                 clean(v.rgba),
+                 clean(v.wallpaper),
+                 clean(v.wallpaper_mode),
+                 v.clock_format,
+                 clean(v.dock),
+                 clean(v.primary_monitor),
+                 clean(v.secondary_monitor),
+                 clean(v.monitor_placement),
+                 clean(v.lock_delay),
+                 clean(v.display_off),
+                 clean(v.display_dpms),
+                 clean(v.theme),
+                 clean(v.panel_style),
+                 clean(v.dock_style),
+                 clean(v.dock_bar),
+                 clean(v.lock_style),
+                 clean(v.launcher_style),
+                 clean(v.session_autostart),
+                 clean(v.session_confirm),
+                 clean(v.keyboard_switch),
+                 clean(v.keyboard_indicator),
+                 clean(v.cursor_theme),
+                 clean(v.cursor_size),
+                 clean(v.system_tray),
+                 clean(v.lock_before_sleep),
+                 clean(v.xsettings)};
+    for (const auto member : {&Values::lock_command, &Values::reboot_command,
+                              &Values::poweroff_command, &Values::suspend_item,
+                              &Values::suspend_command, &Values::hibernate_item,
+                              &Values::hibernate_command}) {
+        rv.*member = clean(v.*member);
+    }
+    return rv;
 }
 
 void SettingsForm::reject(const std::string& message)
@@ -1266,7 +1289,7 @@ void SettingsForm::open_plugin_settings()
 //! The typed value of the selected setting goes to the field of the cursor
 void SettingsForm::load_page_edit()
 {
-    if (view_ == View::PluginSettings && page_typed()) {
+    if (shows_page() && page_typed()) {
         page_edit_.set_text(page().values[selected_]);
         page_edit_.end();
     }
@@ -1274,7 +1297,8 @@ void SettingsForm::load_page_edit()
 
 bool SettingsForm::page_typed() const
 {
-    if (view_ != View::PluginSettings || plugin_row_ >= plugins_.size() ||
+    if (!shows_page() ||
+        (view_ == View::PluginSettings && plugin_row_ >= plugins_.size()) ||
         selected_ >= page().specs.size()) {
         return false;
     }
@@ -1285,7 +1309,7 @@ bool SettingsForm::page_typed() const
 
 std::string SettingsForm::page_problem() const
 {
-    if (plugin_row_ >= plugins_.size()) {
+    if (view_ != View::Commands && plugin_row_ >= plugins_.size()) {
         return "";
     }
     const PluginRow& row = page();
@@ -1295,6 +1319,34 @@ std::string SettingsForm::page_problem() const
         }
     }
     return "";
+}
+
+std::string SettingsForm::placeholder(size_t row) const
+{
+    if (view_ != View::Commands || row >= commands_.specs.size() ||
+        !commands_.values[row].empty() ||
+        commands_.specs[row].type != plugin::SettingType::Text) {
+        return "";
+    }
+    return commands_.specs[row].fallback;
+}
+
+std::string SettingsForm::commands_summary() const
+{
+    const auto set = std::count_if(
+            commands_.values.begin(), commands_.values.end(),
+            [](const std::string& value) { return !trim(value).empty(); });
+    return set == 0 ? "Automatic" : std::to_string(set) + " set";
+}
+
+void SettingsForm::open_commands()
+{
+    view_ = View::Commands;
+    page_values_before_ = commands_.values;
+    selected_ = 0;
+    first_ = 0;
+    status_.clear();
+    load_page_edit();
 }
 
 void SettingsForm::open_layouts()
@@ -1354,6 +1406,14 @@ void SettingsForm::close_list(bool keep)
             status_.clear();
             pressed_ = NoTarget;
             return;
+        case View::Commands:
+            if (!keep) {
+                commands_.values = page_values_before_;
+            }
+            section_ = Section::Power;
+            focus_ = Field::Commands;
+            status_.clear();
+            break;
         case View::Layouts:
             if (!keep) {
                 layouts_ = layouts_before_;
@@ -1387,6 +1447,13 @@ void SettingsForm::close_plugins(bool keep)
     }
 }
 
+void SettingsForm::close_commands(bool keep)
+{
+    if (view_ == View::Commands) {
+        close_list(keep);
+    }
+}
+
 void SettingsForm::close_layouts(bool keep)
 {
     if (view_ == View::Layouts) {
@@ -1409,6 +1476,7 @@ size_t SettingsForm::list_size() const
         case View::Plugins:
             return plugins_.size();
         case View::PluginSettings:
+        case View::Commands:
             return page().specs.size();
         case View::Layouts:
             return layouts_.size();
@@ -1618,6 +1686,7 @@ bool SettingsForm::switch_row()
         case View::Plugins:
             return switch_plugin();
         case View::PluginSettings:
+        case View::Commands:
             return page_step(1);
         case View::Layouts:
             return switch_layout();
@@ -1881,6 +1950,10 @@ bool SettingsForm::act(size_t target, int x)
             focus_ = Field::Plugins;
             open_plugins();
             return true;
+        case CommandsField:
+            focus_ = Field::Commands;
+            open_commands();
+            return true;
         case KeyboardLayoutsField:
             focus_ = Field::KeyboardLayouts;
             open_layouts();
@@ -1934,7 +2007,7 @@ bool SettingsForm::act(size_t target, int x)
             break;
     }
     // a row of the list
-    if (view_ == View::PluginSettings) {
+    if (shows_page()) {
         select(target - FirstRow);
         load_page_edit();
         if (!page_typed()) {
@@ -2057,6 +2130,7 @@ bool SettingsForm::key_in_view(Key pressed)
         case View::Plugins:
             return plugins_key(pressed);
         case View::PluginSettings:
+        case View::Commands:
             return page_key(pressed);
         case View::Programs:
         case View::Layouts:
@@ -2258,7 +2332,7 @@ bool SettingsForm::type(const std::string& typed)
     if (view_ == View::Plugins) {
         return text == " " && switch_plugin();
     }
-    if (view_ == View::PluginSettings) {
+    if (shows_page()) {
         if (!page_typed()) {
             return text == " " && page_step(1);
         }

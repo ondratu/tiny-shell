@@ -41,3 +41,11 @@ for coming back. Not to be mixed with todo.txt (the work) and backlog.md
 - **Back when:** somebody needs it (a remote unlock, a fingerprint reader that
   is handled by another program) and it can be switched on by a setting that is
   off by default.
+
+## Fields of `tiny-settings` for how the lock checks the password
+
+- **Why not:** `[lock] auth`, `pam_service`, `checker` and `pwcheck` are for a
+  system where the automatic way does not work. A wrong value leaves a lock
+  that takes no password, so they are set by somebody who reads the page about
+  it, in the file. GNOME has no such settings in its Settings either.
+- **Back when:** a common system needs one of them for an ordinary setup.
