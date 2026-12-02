@@ -737,9 +737,10 @@ int l_widget_set_text(lua_State* L)
 {
     Entry* entry = check_entry(L, 1);
     const std::string text = luaL_checkstring(L, 2);
-    if (entry->label != nullptr) {
+    // a widget that is told what it shows already is not drawn again
+    if (entry->label != nullptr && entry->label->get_text() != text) {
         entry->label->set_text(text);
-    } else if (entry->button != nullptr) {
+    } else if (entry->button != nullptr && entry->button->get_text() != text) {
         entry->button->set_text(text);
     }
     return 0;
@@ -844,6 +845,7 @@ int l_widget_set_icon(lua_State* L)
 
 constexpr int popup_max_sections = 8;
 constexpr int popup_max_rows = 40;
+constexpr int popup_max_samples = 8;
 constexpr int popup_max_faders = 24;
 
 // The readers below leave the message on the top of the stack when they
@@ -1037,7 +1039,17 @@ bool read_popup(lua_State* L, int index, PopupContent& content,
     if (!field_string(L, index, "icon", content.icon) ||
         !field_string(L, index, "title", content.title) ||
         !field_string(L, index, "subtitle", content.subtitle) ||
-        !field_string(L, index, "value", content.value)) {
+        !field_string(L, index, "value", content.value) ||
+        !read_list(L, index, "value_samples", popup_max_samples,
+                   "too many value_samples", content.value_samples,
+                   [](lua_State* state, int at, std::string& sample) {
+                       if (lua_type(state, at) != LUA_TSTRING) {
+                           fail(state, "value_samples must be strings");
+                           return false;
+                       }
+                       sample = lua_tostring(state, at);
+                       return true;
+                   })) {
         return false;
     }
     lua_getfield(L, index, "sections");

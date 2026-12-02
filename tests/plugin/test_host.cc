@@ -851,6 +851,25 @@ TEST_F(HostTest, the_faders_of_a_window_tell_the_changes_to_the_plugin)
     EXPECT_TRUE(logged("plugin mix: mute true"));
 }
 
+TEST_F(HostTest, a_text_that_does_not_change_is_not_drawn_again)
+{
+    tree.add("same", "w = tiny.panel.button{text = '50%'}\n"
+                     "tiny.after(30, function() w:set_text('50%') end)\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    panel.map_all();
+    const ::Window button = children_of(panel.get_window()).back();
+    pump_events();
+    GC gc = XCreateGC(tiny::get_display(), button, 0, nullptr);
+    XSetForeground(tiny::get_display(), gc, 0xFF00FF);
+    XFillRectangle(tiny::get_display(), button, gc, 0, 0, 2, 2);
+    XSync(tiny::get_display(), False);
+    loop.timers.run_due(tiny::Timers::Clock::now() + std::chrono::seconds(1));
+    const XWindowAttributes at = attributes_of(button);
+    EXPECT_EQ(Image(button, at.width, at.height).at(0, 0), 0xFF00FFU);
+    XFreeGC(tiny::get_display(), gc);
+}
+
 TEST_F(HostTest, a_wrong_fader_is_an_error_of_the_plugin)
 {
     const std::vector<std::pair<std::string, std::string>> wrong = {
@@ -867,6 +886,8 @@ TEST_F(HostTest, a_wrong_fader_is_an_error_of_the_plugin)
         script += "tiny.log(select(2, pcall(b.popup, b, {sections = {{" +
                   one.first + "}}})))\n";
     }
+    script += "tiny.log(select(2, pcall(b.popup, b, {value_samples = {1}})))\n"
+              "tiny.log(select(2, pcall(b.popup, b, {value_samples = 'x'})))\n";
     script += "local many = {}\n"
               "for i = 1, 25 do many[i] = {label = 'a'} end\n"
               "tiny.log(select(2, pcall(b.popup, b, "
@@ -878,6 +899,8 @@ TEST_F(HostTest, a_wrong_fader_is_an_error_of_the_plugin)
         EXPECT_TRUE(logged(one.second)) << one.second;
     }
     EXPECT_TRUE(logged("too many faders"));
+    EXPECT_TRUE(logged("value_samples must be strings"));
+    EXPECT_TRUE(logged("value_samples must be a table"));
 }
 
 TEST_F(HostTest, a_window_has_one_entry_at_most)

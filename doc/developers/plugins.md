@@ -269,6 +269,11 @@ calls does not move it.
 A row can have a `badge`, a small icon that is drawn before the `value` (a
 lock for a network that has a password).
 
+**A header that keeps its width.** `value_samples` of the window is a list of
+other values that the big `value` of the header will have, for example
+`{"100%", "Muted"}`; there is room for the widest, so the window does not change
+its width with the value.
+
 **Rows that do something.** A row with `on_click` is lit under the pointer and
 when the arrow keys (or Tab) come to it; a click or Return calls the function. A
 window is not closed by a click on a row: close it with `w:close_popup()` when
