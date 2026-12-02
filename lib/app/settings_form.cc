@@ -1164,6 +1164,14 @@ Rect SettingsForm::row_rect(size_t index) const
             metrics_.row_height};
 }
 
+Rect SettingsForm::plugin_button_rect(size_t index) const
+{
+    const Rect row = row_rect(index);
+    const int gap = row.height / 10;
+    return {row.x + row.width - metrics_.margin - metrics_.button_width,
+            row.y + gap, metrics_.button_width, row.height - 2 * gap};
+}
+
 size_t SettingsForm::max_first() const
 {
     const size_t rows = visible_rows();
@@ -1985,7 +1993,7 @@ bool SettingsForm::release(int x, int y)
     const size_t pressed = pressed_;
     pressed_ = NoTarget;
     const bool changed =
-            target != NoTarget && target == pressed && act(target, x);
+            target != NoTarget && target == pressed && act(target, x, y);
     follow_focus();
     return changed;
 }
@@ -1997,7 +2005,7 @@ void SettingsForm::put_cursor(TextField& field, const Rect& rect, int x)
     field.set_cursor(field.offset_at(x - start, measure_));
 }
 
-bool SettingsForm::act(size_t target, int x)
+bool SettingsForm::act(size_t target, int x, int y)
 {
     switch (target) {
         case FontField:
@@ -2106,8 +2114,8 @@ bool SettingsForm::act(size_t target, int x)
     }
     if (view_ == View::Plugins) {
         select(target - FirstRow);
-        // a click at the right end, where the settings are named, opens them
-        if (x >= width_ * 2 / 3 && !plugins_[selected_].specs.empty()) {
+        if (!plugins_[selected_].specs.empty() &&
+            inside(plugin_button_rect(target - FirstRow), x, y)) {
             open_plugin_settings();
             return true;
         }

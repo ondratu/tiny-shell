@@ -1003,9 +1003,10 @@ class SettingsApp : public tiny::XftWindow {
                 where = "Removed when saved";
             } else if (!plugin.reason.empty()) {
                 where = "Broken";
-            } else if (!plugin.specs.empty()) {
-                where += ", settings";
             }
+            // the buttons have a column of their own, so the origins line up
+            const tiny::Rect button = form.plugin_button_rect(i);
+            const int where_end = button.x - row.x - metrics.padding;
             const int where_width = text_width(ui_font, where);
             const int name_x = metrics.margin + box + metrics.padding;
             std::string name = plugin.name;
@@ -1014,10 +1015,13 @@ class SettingsApp : public tiny::XftWindow {
             }
             text_in(ui_font, fixed ? dim : text_color, row, name_x,
                     fit(ui_font, name,
-                        std::max(1, row.width - name_x - where_width -
-                                            2 * metrics.margin)));
+                        std::max(1, where_end - where_width - name_x -
+                                            metrics.padding)));
             text_in(ui_font, plugin.remove ? error : dim, row,
-                    row.width - metrics.margin - where_width, where);
+                    where_end - where_width, where);
+            if (!plugin.specs.empty()) {
+                paint_button(button, "Settings…", true);
+            }
         }
         std::string wrong = form.status();
         std::string note =
