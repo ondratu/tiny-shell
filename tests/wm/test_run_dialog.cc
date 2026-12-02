@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <future>
+#include <memory>
 #include <sys/stat.h>
 #include <thread>
 
@@ -304,11 +305,12 @@ TEST_F(RunDialogTest, the_programs_are_read_once_for_every_tab_of_a_showing)
 TEST_F(RunDialogTest, tab_does_not_offer_the_programs_of_the_last_showing)
 {
     tiny::wm::RunDialog dialog;
-    std::atomic<bool> slow = false;
+    // the thread of the reading may look at it after the test has ended
+    const auto slow = std::make_shared<std::atomic<bool>>(false);
     std::promise<void> release;
     const std::shared_future<void> released = release.get_future().share();
-    dialog.list_programs = [&slow, released] {
-        if (slow) {
+    dialog.list_programs = [slow, released] {
+        if (*slow) {
             released.wait();
         }
         return std::vector<std::string>{"gdb"};
@@ -323,7 +325,7 @@ TEST_F(RunDialogTest, tab_does_not_offer_the_programs_of_the_last_showing)
     ASSERT_EQ(dialog.get_text(), "gdb ");
     type_key(entry_of(dialog), XK_Escape);
 
-    slow = true; // the second showing reads slowly
+    *slow = true; // the second showing reads slowly
     dialog.popup();
     type_text(entry_of(dialog), "g");
     type_key(entry_of(dialog), XK_Tab);
