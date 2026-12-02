@@ -692,6 +692,7 @@ class SettingsForm {
     bool request_save();
     bool edit(TextField& field, Key pressed);
     void step_choice(Field field, int direction);
+    static std::string default_choice(Field field);
     bool form_key(Key pressed);
     bool picker_key(Key pressed);
     bool list_key(Key pressed);
