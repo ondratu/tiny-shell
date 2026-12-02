@@ -17,138 +17,168 @@ their icons.
 
 ## Settings
 
-`build/tiny-settings` (made by `make`) has a panel at the left with the sections
-and the fields of the chosen section. Every section has an icon before its name,
-so it is easy to find. The sections go from what you see to what the system
-does: Appearance, Fonts, Panel & Dock, Displays, Keyboard, Power, Applications,
-Session, Security and Plugins. Ctrl+Page Down and Ctrl+Page Up go through them.
-When the window is lower than the fields of a section (a small screen), the
-fields scroll with the wheel, a thin bar at the right edge shows where you are,
-and Tab brings the focused field into view; Cancel and Save stay in place.
+![tiny-settings, the section Keyboard](static/screenshots/settings-keyboard.png)
 
-- **Appearance:** the style of the theme (Dark or Light), the style of the panel,
-  of the dock and of the launcher (Follow the theme, Light or Dark: each of them can keep its
-  look in the other theme), the bar of the dock
-  (full, half height with the icons sticking out above it, or none), the scale, the wallpaper and how it covers the
-  screen (a small picture of the file above the path shows that the path is
-  right), and the theme and the size of the mouse pointer (Pointer lists the
-  cursor themes that are installed, the first one is the theme of the system;
-  Save tells the shell, which changes the pointer at once. It needs libXcursor
-  in the shell, see [the mouse pointer](configuration.md#the-mouse-pointer)).
-- **Fonts:** the font (a family or a list of families separated by commas, like
-  `DejaVu Sans,sans`), its size and style, and the rendering of text.
-- **Panel & Dock:** the mode of the dock (Auto-hide, On, Off), the format of
-  the clock and Tray icons, Yes or No (`[panel] system_tray`: the icons of
-  programs in the panel, both kinds, see
-  [The system tray](configuration.md#the-system-tray)). Save tells the shell,
-  which adds or removes the icons at once.
-- **Displays:** the primary and the secondary monitor (a choice of the monitors
-  that the system has, like `1: DP-1 1920x1080`, or Auto), where the secondary
-  one is (Keep, Right, Left, Above or Below the primary one). While this section
-  is shown, the number of every monitor is on its screen, over all the windows,
-  and Save applies the monitors at once.
-- **Keyboard:** Layouts (a list of all the layouts and variants of the system,
-  like `Czech (QWERTY)`: Space or a click chooses one, the letters that are typed
-  find a name, up to four; they are numbered in the order of switching and the
-  first one is used at the start), Switch (the keys that switch the layout: Caps
-  Lock, Win+Space, Ctrl+Shift, Alt+Shift and others, or None), In panel (show
-  the layout in use next to the clock; with more than one layout a click on it
-  opens a menu to switch) and Shortcuts (a list of the keys of the shell, only
-  to look at), see
-  [The keyboard](configuration.md#the-keyboard). Save sets the keyboard at
-  once; without a layout chosen the keyboard stays as the system has it.
-- **Power:** Display off, the time without input after which the display is
-  switched off: Unchanged (the X server keeps its setting), Never, 5, 10, 15, 30
-  or 60 minutes (`[display] off_after`), and DPMS, Yes or No (`[display] dpms`,
-  see [the power saving of the display](configuration.md#the-power-saving-of-the-display));
-  both are read after `tiny-shell --reload`. A short note under each field
-  says what it does. Commands opens a page with the commands of the main menu
-  (`[commands] lock`, `reboot`, `poweroff`, `suspend` and `hibernate`, see
-  [Restart, shutdown and sleep](configuration.md#restart-shutdown-and-sleep)):
-  an empty one is automatic (logind or the command of the system, `tiny-lock`
-  for the lock) and takes the key out of your file; Suspend item and Hibernate
-  item set to Hidden take the item off the menu, and a command that you type
-  brings it back. What a global file (`/etc/xdg`) has can't be taken away from
-  yours: the empty rows and the items show it, marked as the system file, and
-  you can only write another command over it. Done keeps the page, Cancel brings it back, and Save tells
-  the shell, which uses the commands at once. Other things about power (what
-  happens on a low charge) will come here.
-- **Applications:** the terminal, and App theme, Yes or No (`[theme]
-  xsettings`: GTK and Qt programs are told the theme and the font, see
-  [GTK and Qt applications](configuration.md#settings-for-gtk-and-qt-xsettings)). Save
-  tells the shell, which starts or stops telling them at once.
-- **Session:** Autostart (start the programs of `~/.config/autostart` with the
-  session), Programs (the list of those programs, marked as System or User, with
-  a switch for each, see [Switching programs on and off](session.md#switching-programs-on-and-off))
-  and Confirm (off by default: a dialog with a countdown before Logout,
-  Restart and Shutdown; the programs are asked to close either way), see
-  [The session](session.md).
-- **Security:** Lock style (Follow the theme, Light or Dark, like the panel), Lock after, the time from the moment the display is switched off
-  to the lock of the screen: Never, Immediately, 1, 2, 5, 10 or 30 minutes
-  (`[lock] delay`; read after `tiny-shell --reload`), like Automatic Screen Lock
-  of GNOME. Sleep lock, Yes or No (`[lock] before_sleep`): whether a sleep
-  that the main menu did not start, such as a closed lid, locks the screen; it
-  needs logind, see
-  [Restart, shutdown and sleep](configuration.md#restart-shutdown-and-sleep).
-  Save tells the shell, which follows it at once.
-- **Plugins:** the list of the plugins (System, User or User replacing a system one), a switch for
-  each, and the settings of a plugin when it has some; see [Plugins](plugins.md).
+`tiny-settings` (**Settings** in the main menu) changes what most people want to
+change without opening the [configuration file](configuration.md). The sections
+are in a panel at the left and go from what you see to what the system does:
+Appearance, Fonts, Panel & Dock, Displays, Keyboard, Power, Applications,
+Session, Security and Plugins.
 
-A few keys are only in the [configuration file](configuration.md): how the
-lock checks the password (`[lock] auth`, `pam_service`, `checker`, `pwcheck`),
-where a wrong value can keep you from unlocking the screen, and the favorites
-of the dock, which you change in [the dock](usage.md#the-dock-and-the-favorite-applications).
+### Fields and buttons
 
-A click on a section, or Ctrl+Page Down and Ctrl+Page Up, shows it. The form
-shows the values in use now (the global file and the one of the user together).
-A field has a cursor: the arrows, Home, End, Backspace and Delete work, and a
-click puts the cursor where the pointer is. Ctrl+V, Shift+Insert and the middle
-button paste the text of the clipboard or of the selection (one line of it),
-Ctrl+C copies the text of the field. Tab moves between the fields of the
-section. A field with a wrong value turns red and says what is wrong, and Save
-waits until it is right (and shows the section where the wrong field is).
+There are three kinds of things in a section, and they look different:
 
-The button Choose... (or Down in the font field) shows a list of the fonts of
-the system: type to search it, move with the arrows, Page Up and Page Down.
-Under the list are the size and the style of the font, and a preview of a
-sentence in the selected family, size and style, so you see how it will look
-(the size follows `[theme] scale`, like in the shell). Tab moves between the
-search, the size and the style; Up and Down change the size by a point in the
-size field, and the arrows or a click change the style in the style field (it
-offers the styles that the family has). Select (or Return) takes the three into
-the form, Cancel (or Escape) goes back and changes nothing.
+| What it looks like | What it is | How to use it |
+| ------------------ | ---------- | ------------- |
+| A box with text | a text that you type | arrows, Home, End, Backspace and Delete move and erase; a click puts the cursor under the pointer; Ctrl+V, Shift+Insert and the middle button paste one line, Ctrl+C copies the whole field |
+| A box between `‹` and `›` | one value of a few | the left and right arrows, Space and a click (left half back, right half on) go through the values; Backspace or Delete brings the default back |
+| Plain text and a button | a summary of something that has a page of its own, like "3 on, 1 off" **Edit…** | press the button, or Return or Space when it has the focus |
 
-The rows Antialias, Hinting and Subpixel are choices, not text: the left and
-right arrows, Space and a click go through the values, Backspace goes back to
-Default. Default means that nothing is set and the programs keep what the system
-(fontconfig) says. They set how the programs draw text, the way a GNOME settings
-daemon does it for GTK, but through the X resources `Xft.antialias`,
-`Xft.hinting`, `Xft.hintstyle` and `Xft.rgba`, which Xft (and so tiny-shell and
-the programs that use Xft or read the resources, like Qt on X11) reads when a
-program draws its first text. Save puts them into the `RESOURCE_MANAGER`
-property of the root window at once (the other resources there stay), so the
-programs that you start later use them; a program that runs keeps its look until
-it is started again. tiny-shell also puts the values of the file there when it
-starts, before it opens its first font. GTK programs read their own channels
-(XSETTINGS, GSettings), which are not set by this.
+Tab moves between the fields of a section, a click on a section or Ctrl+Page
+Down and Ctrl+Page Up show another one. When the window is lower than the fields
+(a small screen), they scroll with the wheel, a thin bar at the right edge shows
+where you are, and Cancel and Save stay in place. A field with a wrong value
+turns red and says what is wrong, and Save waits until it is right (and shows
+the section of that field).
 
-The row Wallpaper is the path of a PNG or JPEG file, typed or pasted (there is
-no file browser: it would be a program of its own, and Xlib has none). The row
-Placement is a choice like the three above: Fill, Center or Tile. When one of
-them changed, Save starts `tiny-wallpaper` at once, so you see the picture
-without a new login. To remove a wallpaper, clear the row: the plain color of
-the theme is back after the next login.
+A page that a button opens has **Done** (or Return) to keep what you did there
+and **Cancel** (or Escape) to take it back. Nothing is written before you press
+**Save** in the main form.
 
-Save (or Return) writes the values you changed (`[theme] font`, `font_size`,
-`font_style`, `[theme] scale`, `cursor_theme`, `cursor_size`, `style`, `[panel] style`, `[dock] style`, `bar`, `[launcher] style`, `[lock] style`,
-`[commands] terminal`, `[xft] antialias`,
-`hinting`, `rgba`, `[wallpaper] file`, `mode`, `[monitors]`, `[keyboard]` ...) to the file of
-the user, so the others still come from the global file, in the way that is
-described in [Configuration](configuration.md) (the comments of the file are lost), and closes the program.
-Cancel or Escape closes it and writes nothing. tiny-shell reads the file only
-when it starts, so a change of the rest is seen after you log out and in again
-(or after `tiny-shell --reload`); only a change of the keyboard makes Save ask
-the shell to read the file, so that the layouts are set at once.
+### The sections
+
+#### Appearance
+
+The style of the theme (Dark or Light) and the style of the panel, of the dock
+and of the launcher (Follow the theme, Light or Dark, so each can keep its look
+in the other theme); the bar of the dock (full, half height with the icons
+sticking out above it, or none); the scale; the wallpaper and how it covers the
+screen; and the theme and the size of the mouse pointer.
+
+The wallpaper is the path of a PNG or JPEG file, typed or pasted (there is no
+file browser). A small picture above it shows that the path is right. Placement
+is Fill, Center or Tile. Save draws a changed wallpaper at once; to remove one,
+clear the row, and the plain color of the theme is back after the next login.
+
+Pointer lists the cursor themes that are installed, the first choice is the one
+of the system. It needs libXcursor in the shell, see
+[the mouse pointer](configuration.md#the-mouse-pointer).
+
+#### Fonts
+
+The font (a family, or a list separated by commas like `DejaVu Sans,sans`), its
+size and style, and how programs draw text.
+
+The button **Choose…** next to the font (or Down in the field) shows the fonts
+of the system: type to search, move with the arrows, Page Up and Page Down.
+Under the list are the size, the style (the ones the family has) and a preview
+of a sentence, so you see how it will look. Tab moves between the search, the
+size and the style. **Select** (or Return) takes them into the form, Cancel (or
+Escape) changes nothing.
+
+Antialias, Hinting and Subpixel set how programs draw text. Default means that
+nothing is set and the system (fontconfig) decides. They are the X resources
+`Xft.antialias`, `Xft.hinting`, `Xft.hintstyle` and `Xft.rgba`; Save puts them
+on the root window at once, so programs started later use them, and running
+ones keep their look until they are restarted. GTK programs read their own
+settings (XSETTINGS, GSettings).
+
+#### Panel & Dock
+
+The mode of the dock (Auto-hide, On, Off), the format of the clock and **Tray
+icons**, Yes or No: the icons of programs in the panel, see
+[The system tray](configuration.md#the-system-tray).
+
+#### Displays
+
+The primary and the secondary monitor (the monitors that the system has, like
+`1: DP-1 1920x1080`, or Auto) and where the secondary one is: Keep, Right, Left,
+Above or Below the primary one. While the section is shown, each monitor shows
+its number over all windows.
+
+#### Keyboard
+
+- **Layouts, Choose…**: all the layouts and variants of the system, like
+  `Czech (QWERTY)`. Space or a click chooses one, typing finds a name. Up to
+  four, numbered in the order of switching; the first is used at the start.
+- **Switch**: the keys that switch the layout (Caps Lock, Win+Space,
+  Ctrl+Shift, Alt+Shift and others, or None).
+- **In panel**: show the layout in use next to the clock; with more layouts a
+  click on it opens a menu.
+- **Shortcuts, Show**: the keys of the shell, only to look at.
+
+Without a chosen layout the keyboard stays as the system has it. See
+[The keyboard](configuration.md#the-keyboard).
+
+#### Power
+
+**Display off** is the time without input after which the display is switched
+off (Unchanged, Never, 5, 10, 15, 30 or 60 minutes) and **DPMS** says whether
+the X server switches it off too, see
+[the power saving of the display](configuration.md#the-power-saving-of-the-display).
+
+**Commands, Edit…** opens the commands of Lock Screen, Restart, Shutdown,
+Suspend and Hibernate of the main menu
+([which one is used](configuration.md#restart-shutdown-and-sleep)). An empty
+field is automatic and takes the key out of your file. Suspend item and
+Hibernate item set to Hidden take the item off the menu, and typing a command
+brings it back. A command from a global file (`/etc/xdg`) can't be removed from
+your file, only replaced; such rows say that they come from the system file.
+
+#### Applications
+
+The terminal, and **App theme**: whether GTK and Qt programs are told the theme
+and the font, see
+[GTK and Qt applications](configuration.md#settings-for-gtk-and-qt-xsettings).
+
+#### Session
+
+**Autostart** (start the programs of `~/.config/autostart` and
+`/etc/xdg/autostart`), **Programs, Edit…** (a switch for each of them, see
+[Switching programs on and off](session.md#switching-programs-on-and-off)) and
+**Confirm** (a dialog with a countdown before Logout, Restart and Shutdown, off
+by default). See [The session](session.md).
+
+#### Security
+
+**Lock after** is the time from the moment the display is switched off to the
+lock of the screen (Never, Immediately, 1, 2, 5, 10 or 30 minutes). **Sleep
+lock** locks the screen also before a sleep that the main menu did not start,
+such as a closed lid (it needs logind). **Lock style** is the look of the lock
+screen.
+
+#### Plugins
+
+![tiny-settings, the section Plugins](static/screenshots/settings-plugins.png)
+
+The section is the list of the installed plugins itself: a switch for each,
+where it comes from and, for a plugin that has settings, the button
+**Settings…**. See [Switching plugins on and off](plugins.md#switching-plugins-on-and-off).
+A shell built without Lua can't run plugins; the section then says "Not
+supported" and **Manage…** opens the list, so you can still switch them off or
+remove your own.
+
+### Saving
+
+**Save** (or Return) writes only what you changed to the configuration file of
+your user, so the rest still comes from the global file, and closes the program.
+The file is written anew, so **its comments are lost** (see
+[Configuration](configuration.md#the-configuration-file)). Cancel or Escape
+closes the program and writes nothing.
+
+When a change takes effect:
+
+| Change | When |
+| ------ | ---- |
+| Monitors, the wallpaper, the text rendering of programs started later | at once |
+| Keyboard, plugins, mouse pointer, tray icons, sleep lock, App theme, the commands of the main menu | at once: Save asks the shell to read its files |
+| Everything else | after the next login, or after `tiny-shell --reload` (the scale and the font of the shell itself need a restart of the shell) |
+
+A few keys are only in the configuration file: how the lock checks the password
+(`[lock] auth`, `pam_service`, `checker`, `pwcheck`), where a wrong value can
+keep you from unlocking the screen, and the favorites of the dock, which you
+change in [the dock](usage.md#the-dock-and-the-favorite-applications).
 
 ## Fonts
 

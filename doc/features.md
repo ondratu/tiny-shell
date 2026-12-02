@@ -87,7 +87,10 @@ comparison with other window managers is in the [comparison](comparison.md).
   wallpaper, the mode of the dock, the format of the clock, the icons of
   programs in the panel, the monitors, the time to switch the display off, the
   time to lock the screen after that, the lock before a sleep, the commands of
-  the main menu and the terminal in the configuration file of the user (see [Applications](applications.md#settings)).
+  the main menu and the terminal in the configuration file of the user. Values
+  are changed in place; what has a page of its own (layouts, shortcuts,
+  commands, programs of the autostart) shows a summary and a button (see
+  [Applications](applications.md#settings)).
 - **Power saving of the display:** `[display] off_after` switches the display
   off after a time without input, it is Display off in `tiny-settings`. The
   shell covers the screen with a black window and, with DPMS, the X server
@@ -139,7 +142,7 @@ comparison with other window managers is in the [comparison](comparison.md).
   `~/.local/share/tiny-shell/plugins` and in the data directories of the
   system, a plugin of the user replaces a system one), each one is switched on
   and off alone and can have settings, which `tiny-settings` shows in the
-  section Plugins, without Lua. A battery (Linux, FreeBSD, OpenBSD, NetBSD; an icon that follows the
+  section Plugins. A battery (Linux, FreeBSD, OpenBSD, NetBSD; an icon that follows the
   charge, with a bolt while it is on mains), a network (a cable or the Wi-Fi with the
   strength of the signal; a click lists the adapters with their addresses and
   the Wi-Fi networks in range and connects to one, with NetworkManager) and a

@@ -74,8 +74,8 @@ turns the whole thing off (the setting Autostart in the section Session of
 
 ### Switching programs on and off
 
-The field Programs of the section Session in `tiny-settings` lists every
-program of both directories. A click or Space switches a program, Done keeps the
+In `tiny-settings`, the button **Edit…** next to Programs in the section Session
+lists every program of both directories. A click or Space switches a program, Done keeps the
 choice and Save writes it. The list marks where a program comes from:
 
 - **System**: a file in `/etc/xdg/autostart`. It is never changed or removed;

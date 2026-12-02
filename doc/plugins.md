@@ -163,8 +163,8 @@ you give it a town. The settings are in [the next part](#the-settings-of-a-plugi
 
 ## Switching plugins on and off
 
-Open `tiny-settings` and choose **Plugins**. The list shows every plugin that is
-installed, with a box that is filled when the plugin runs and where the plugin
+Open `tiny-settings` and choose **Plugins**. The section lists every plugin that
+is installed, with a box that is filled when the plugin runs and where the plugin
 comes from:
 
 - **System**: it came with tiny-shell (or with a package of your system).
@@ -176,14 +176,11 @@ comes from:
 
 | Key or click | What it does |
 | ------------ | ------------ |
-| Space, a click | Switches the plugin on or off |
-| Right, a click at the end of the row | Opens the settings of the plugin, when it has some |
+| Space, a click on the row | Switches the plugin on or off |
+| Right, the button **Settings…** | Opens the settings of the plugin, when it has some |
 | Delete | Marks a plugin of yours to be removed when you save (the directory is deleted) |
-| Return, Done | Keeps what you did in the list |
-| Escape, Cancel | Brings it back |
-
-Press **Save** in `tiny-settings` and the shell starts and stops the plugins at
-once, without a restart.
+| Return, **Save** | Saves, and the shell starts and stops the plugins at once, without a restart |
+| Escape, **Cancel** | Closes `tiny-settings` without writing anything |
 
 ## The settings of a plugin
 
@@ -248,5 +245,6 @@ session, `~/.xsession-errors` in many systems).
 The plugins need Lua 5.3 or newer (`liblua5.4-dev`, `lua-devel`, `lua5.4-dev`
 and `lua54` on the BSD systems). The build uses it when it finds it; `make LUA=no`
 builds a shell without plugins that is a little smaller, and `make LUA=yes` fails
-when Lua is not found. A shell without Lua still lists the plugins in
-`tiny-settings` and says that they do not run. See [Installation](install.md).
+when Lua is not found. In `tiny-settings` the section Plugins of such a build
+says "Not supported"; the button **Manage…** still opens the list. See
+[Installation](install.md).
