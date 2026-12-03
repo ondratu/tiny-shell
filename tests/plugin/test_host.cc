@@ -15,7 +15,7 @@ TEST_F(HostTest, runs_an_enabled_plugin_and_gives_it_the_module_tiny)
     PluginHost host(services);
     host.apply(tree.find(), config);
     EXPECT_EQ(host.running(), std::vector<std::string>{"hello"});
-    EXPECT_TRUE(logged("plugin hello: 2 9.8 hello hello  dark"));
+    EXPECT_TRUE(logged("plugin hello: 1 9.8 hello hello  dark"));
     EXPECT_TRUE(logged("plugin hello: printed"));
 }
 

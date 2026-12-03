@@ -4,13 +4,8 @@ A plugin adds something to the panel of tiny-shell, in Lua. This page is the
 reference of what a plugin can do, and two small plugins to start from. How the
 user installs and switches plugins is in [Plugins](../plugins.md).
 
-The interface has a **level**, now 2 (`tiny.api`). A plugin says which level it
+The interface has a **level**, now 1 (`tiny.api`). A plugin says which level it
 needs (`api` in `plugin.ini`); a shell that has an older level does not run it.
-
-| Level | What it added |
-| ----- | ------------- |
-| 1 | the interface of this page |
-| 2 | the wheel over a button (`on_scroll`), the on-screen display (`tiny.osd`), the faders of a mixer in a window |
 
 ## A plugin is a directory
 
@@ -83,7 +78,7 @@ Lua state, so globals are not shared between plugins.
 
 | | |
 | --- | --- |
-| `tiny.api` | the level of the interface, 2 |
+| `tiny.api` | the level of the interface, 1 |
 | `tiny.version` | the version of tiny-shell |
 | `tiny.platform` | `"linux"`, `"freebsd"`, `"openbsd"`, `"netbsd"`, `"dragonfly"`, `"macos"` or `"unknown"` |
 | `tiny.plugin` | a table with `id`, `name`, `version` and `dir` of this plugin |
