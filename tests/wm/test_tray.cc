@@ -212,8 +212,10 @@ TEST_F(TrayTest, a_window_that_is_not_there_is_ignored)
     {
         const FakeClient program;
         gone = program.window;
+        // closing the connection alone destroys the window some time later
+        XDestroyWindow(program.display, gone);
+        program.sync();
     }
-    XSync(tiny::get_display(), False);
 
     request_dock(gone);
     request_dock(None);
