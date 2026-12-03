@@ -275,6 +275,8 @@ Shell. The shell looks in
 2. `tiny-shell/plugins/` in each of the `$XDG_DATA_DIRS` (`/usr/local/share` and
    `/usr/share` by default): the plugins of the system. `make install` puts the
    ones of tiny-shell into `$PREFIX/share/tiny-shell/plugins/`.
+3. `/usr/local/share/tiny-shell/plugins/`, if `$XDG_DATA_DIRS` does not list it,
+   as for [the applications](configuration.md#where-the-launcher-looks-for-applications).
 
 To install a plugin that you have downloaded, copy its directory to the first
 place and switch it on in the list:
