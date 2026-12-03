@@ -11,6 +11,9 @@ local OUTPUTS = {"outputs.master", "outputs.speaker", "outputs.hp", "outputs.hea
 -- only what records: "inputs.mic" is how loud the microphone is played
 local INPUTS = {"record", "record.volume", "record.record", "record.mic"}
 
+-- the names that are not just written with a capital
+local SOURCES = {cd = "CD", dac = "DAC"}
+
 local netbsd = {name = "mixerctl"}
 
 function netbsd.found()
@@ -58,6 +61,19 @@ local function device(control, kind, label)
     }
 end
 
+-- "inputs.line" is how loud the line input is played, not recorded; the name
+-- of the system is kept for the tooltip
+local function other(control)
+    local source = control.name:match("^inputs%.([^%.]+)$")
+    if not source then
+        return device(control, "control", control.name)
+    end
+    local out = device(control, "control",
+        (SOURCES[source] or source:sub(1, 1):upper() .. source:sub(2)) .. " playback")
+    out.tooltip = model.clean(control.name)
+    return out
+end
+
 local function pick(known, names)
     for _, name in ipairs(names) do
         if known[name] then
@@ -101,7 +117,7 @@ function netbsd.parse(output, cards)
     end
     for _, control in ipairs(list) do
         if control ~= main and control ~= input and #state.controls < MAX_CONTROLS then
-            state.controls[#state.controls + 1] = device(control, "control", control.name)
+            state.controls[#state.controls + 1] = other(control)
         end
     end
     return state

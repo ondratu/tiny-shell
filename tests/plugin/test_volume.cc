@@ -475,6 +475,19 @@ eq(state.output.muted, false, "on")
 eq(state.output.label, "audio0 @ hdafg0: vendor 1af4 product 0022", "the card in use")
 eq(state.input, nil, "the playback of the microphone is not the recording")
 eq(#state.controls, 2, "the line and the microphone; a choice is no volume")
+eq(state.controls[1].label, "Line playback", "it is the playback of the line")
+eq(state.controls[1].tooltip, "inputs.line", "the name of the system")
+eq(state.controls[2].label, "Mic playback", "and of the microphone")
+local named = netbsd.parse("inputs.cd=1 volume\ninputs.dac=1 volume\noutputs.master=1 volume\n"
+    .. "outputs.surround=1 volume\ninputs.mix.mic=1 volume\n")
+eq(named.controls[1].label, "CD playback", "an abbreviation")
+eq(named.controls[2].label, "DAC playback", "another one")
+eq(named.controls[3].label, "outputs.surround", "no input: as it is")
+eq(named.controls[3].tooltip, nil, "its name is said as it is")
+eq(named.controls[4].label, "inputs.mix.mic", "a longer name too")
+local view = require("view")
+eq(view.popup(state, nil, {balance_of = function() end, on = {}}).sections[1].faders[2].tooltip,
+    "inputs.line", "over the name")
 eq(state.controls[1].muted, true, "muted")
 eq(state.controls[2].can_mute, false, "no switch")
 eq(state.output.delta, 3, "the steps of the card")
@@ -689,7 +702,6 @@ TEST_F(VolumeTest, the_wheel_is_not_lost_with_a_look_that_is_forgotten)
     EXPECT_TRUE(wait_for("set-sink-volume"));
 }
 
-
 TEST_F(VolumeTest, on_freebsd_no_sound_server_is_started_to_read_the_mixer)
 {
     program("pactl", "exit 0\n");
@@ -705,7 +717,6 @@ end)
 )LUA"));
     EXPECT_EQ(written().find("pactl "), std::string::npos);
 }
-
 
 TEST_F(VolumeTest, the_balance_comes_back_after_silence)
 {
