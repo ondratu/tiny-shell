@@ -8,6 +8,15 @@
 using tiny::xdg::config_dir_list;
 using Dirs = std::vector<std::string>;
 
+TEST(DataDirsTest, the_directory_of_the_user_follows_the_variable_then_home)
+{
+    using tiny::xdg::data_home_dir;
+    EXPECT_EQ(data_home_dir("/data/", "/home/u"), "/data");
+    EXPECT_EQ(data_home_dir("relative", "/home/u"), "/home/u/.local/share");
+    EXPECT_EQ(data_home_dir(nullptr, nullptr), "");
+    EXPECT_EQ(data_home_dir("", ""), "");
+}
+
 TEST(ConfigDirsTest, defaults_are_the_home_and_etc_xdg)
 {
     EXPECT_EQ(config_dir_list(nullptr, nullptr, "/home/u"),

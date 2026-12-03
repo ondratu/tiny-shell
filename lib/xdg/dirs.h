@@ -10,6 +10,12 @@ namespace tiny::xdg {
 std::vector<std::string> split_path_list(std::string_view paths);
 
 /**
+ * @short The data directory of the user: `$XDG_DATA_HOME` (or
+ * `$HOME/.local/share`), empty when neither gives an absolute path.
+ */
+std::string data_home_dir(const char* data_home, const char* home);
+
+/**
  * @short The XDG data directories in the order of priority.
  *
  * `$XDG_DATA_HOME` (or `$HOME/.local/share`) first, then `$XDG_DATA_DIRS`

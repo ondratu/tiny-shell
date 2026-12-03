@@ -273,6 +273,18 @@ TEST(PluginInfoTest, the_directories_follow_the_xdg_variables)
     EXPECT_TRUE(plugin_dirs(nullptr, nullptr, nullptr).user.empty());
 }
 
+TEST(PluginInfoTest,
+     the_directory_of_the_user_may_be_listed_with_the_system_ones)
+{
+    const PluginDirs dirs =
+            plugin_dirs(nullptr, "/home/u/.local/share/:/usr/share", "/home/u");
+    EXPECT_EQ(dirs.user, "/home/u/.local/share/tiny-shell/plugins");
+    // searched once, as the one of the user: its plugins can be removed
+    ASSERT_EQ(dirs.system.size(), 2u);
+    EXPECT_EQ(dirs.system[0], "/usr/share/tiny-shell/plugins");
+    EXPECT_EQ(dirs.system[1], "/usr/local/share/tiny-shell/plugins");
+}
+
 TEST(PluginInfoTest, finds_the_plugins_of_the_directories_by_their_ids)
 {
     const TempDir system;
