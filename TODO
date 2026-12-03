@@ -91,8 +91,8 @@ keys are ignored by the reader, so keys can be added without a new format.
 - `ApplicationIndex` (`lib/xdg/application_index.{h,cc}`): rescan on
   `inotify` (`IN_CREATE|IN_DELETE|IN_MODIFY`) as one more fd in the poll loop
   (see "Watching files" above for the other systems);
-  `OnlyShowIn`/`NotShowIn` (`tiny-shell` is not a desktop name; treat as
-  unknown); `Path`, `Actions`.
+  the launcher does not follow `OnlyShowIn`/`NotShowIn` (only the autostart
+  does, with `DesktopEntry::shown_in`).
 - Launcher (the Applications item of the main menu opens it): group entries
   by the main categories (`AudioVideo`, `Development`, `Education`, `Game`, `Graphics`,
   `Network`, `Office`, `Settings`, `System`, `Utility`); do not implement
@@ -105,12 +105,9 @@ keys are ignored by the reader, so keys can be added without a new format.
   (`~/.cache/tiny-shell/recent`, now only in memory), a button for the
   launcher in the panel, `Super` as a modifier of other shortcuts (now a
   shortcut with `Super` is lost).
-- Search by `Exec` (`lib/xdg/application_search.*`) uses the program name of the first
-  word, so `flatpak run org.x.App`, `env VAR=1 app` or `sh -c ...` match by
-  the wrapper instead of the application. Skip the known wrappers (`env`
-  with its assignments, `flatpak run`, `sh -c`) or take the class name.
-  The search folds the texts at each call; fold them once in
-  `ApplicationIndex::scan` if the measurement on old hardware shows it.
+- Search (`lib/xdg/application_search.*`) folds the texts at each call; fold
+  them once in `ApplicationIndex::scan` if the measurement on old hardware
+  shows it.
 - Run dialog (`wm/run_dialog.cc`): Tab completes the names of programs from
   `$PATH` (`wm/command_completer.*`). What is left: file names after the first
   word and for a path (`./`, `~/`, `/`), and a list of the matches (now Tab
