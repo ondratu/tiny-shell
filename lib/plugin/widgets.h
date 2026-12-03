@@ -411,7 +411,11 @@ class PluginPopup : public tiny::Popover {
     Action action;
     FaderAction fader_action;
     RowRef dragged; //!< the slider that the pointer holds
-    RowRef hint;    //!< the name whose tooltip is shown
+    //! How far that slider went since it was pressed, in a window that was
+    //! shown again: added to the pointer, which has not moved with it
+    int drag_shift_x = 0;
+    int drag_shift_y = 0;
+    RowRef hint; //!< the name whose tooltip is shown
     //! What the name that was clicked last is known by: it is lit again when
     //! what was lit is not there any more (a list that it opened)
     std::string opener;

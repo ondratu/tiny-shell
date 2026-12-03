@@ -775,6 +775,9 @@ void PluginPopup::open(const PopupContent& content, ::Window anchor,
     std::string held;
     std::string tip;
     double held_value = 0;
+    int held_x = 0; // where on the screen the slider that is held was
+    int held_y = 0;
+    XWindowAttributes before_move{};
     if (again) {
         lit = key_of(selected);
         if (tipped(hint) != nullptr) {
@@ -785,6 +788,13 @@ void PluginPopup::open(const PopupContent& content, ::Window anchor,
             held_value = dragged.part == FaderPart::Balance
                                  ? fader->balance.value_or(0)
                                  : fader->level;
+            const Rect& was =
+                    layout.faders[static_cast<size_t>(dragged.section)]
+                                 [static_cast<size_t>(dragged.row)]
+                                         .part(dragged.part);
+            XGetWindowAttributes(display, window, &before_move);
+            held_x = before_move.x + was.x;
+            held_y = was.y - scroll;
         }
     } else {
         field.wipe();
@@ -860,6 +870,13 @@ void PluginPopup::open(const PopupContent& content, ::Window anchor,
     int left = ax + at.width / 2 - layout.width / 2;
     left = std::max(bx, std::min(left, bx + inside.width - layout.width -
                                                2 * get_border()));
+    if (fader_of(dragged) != nullptr) {
+        const Rect& now = layout.faders[static_cast<size_t>(dragged.section)]
+                                       [static_cast<size_t>(dragged.row)]
+                                               .part(dragged.part);
+        drag_shift_x += left + now.x - held_x;
+        drag_shift_y += now.y - scroll - held_y;
+    }
     if (again) { // popup() would raise it and take the focus again
         XMoveWindow(display, window, left, ay + at.height);
     } else {
@@ -1209,10 +1226,10 @@ void PluginPopup::drag_to(int x, int y)
                                   [static_cast<size_t>(dragged.row)]
                                           .part(dragged.part);
     if (dragged.part == FaderPart::Balance) {
-        set_fader(dragged, balance_at(at, line_height, x));
+        set_fader(dragged, balance_at(at, line_height, x + drag_shift_x));
     } else {
-        set_fader(dragged,
-                  level_at(at, std::max(4, line_height / 3), y + scroll));
+        set_fader(dragged, level_at(at, std::max(4, line_height / 3),
+                                    y + drag_shift_y + scroll));
     }
 }
 
@@ -1345,6 +1362,8 @@ void PluginPopup::on_press(const XEvent& e)
         } else {
             hint = {};
             dragged = part;
+            drag_shift_x = 0;
+            drag_shift_y = 0;
             drag_to(x, e.xbutton.y);
         }
         return;
