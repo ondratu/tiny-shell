@@ -320,8 +320,16 @@ TEST(SpawnTest, a_child_that_ended_before_the_question_is_known)
 TEST(SpawnTest, a_child_that_runs_has_not_ended)
 {
     tiny::reap_children();
-    const pid_t pid = tiny::spawn({"sleep", "30"});
+    // NetBSD loses a SIGKILL that comes while the child is still in exec, and
+    // spawn() returns before that exec is over: the program says that it runs
+    int output = -1;
+    const pid_t pid = tiny::spawn_capture(
+            {"/bin/sh", "-c", "echo; while :; do sleep 1; done"}, &output);
     ASSERT_GT(pid, 0);
+    char byte = 0;
+    const bool runs = wait_for([&] { return read(output, &byte, 1) == 1; });
+    close(output);
+    ASSERT_TRUE(runs);
     EXPECT_FALSE(tiny::child_ended(pid, nullptr));
     kill(pid, SIGKILL);
     int status = 0;
