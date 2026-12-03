@@ -115,7 +115,8 @@ struct PluginDirs {
     std::vector<std::string> system; //!< the order of the priority
 };
 
-//! The directories from the values of the variables (null or empty is unset)
+//! The directories from the values of the variables (null or empty is unset);
+//! `xdg::local_share_dir` is searched after the ones of a set variable
 PluginDirs plugin_dirs(const char* data_home, const char* data_dirs,
                        const char* home);
 

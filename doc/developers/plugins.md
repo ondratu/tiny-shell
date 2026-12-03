@@ -17,10 +17,11 @@ needs (`api` in `plugin.ini`); a shell that has an older level does not run it.
 ```
 
 The name of the directory is the **id** of the plugin: lowercase letters, digits,
-`-` and `_`. The user's directory is `$XDG_DATA_HOME/tiny-shell/plugins`, the system
-ones are `tiny-shell/plugins` in the `$XDG_DATA_DIRS`; a plugin of the user
-replaces a system one with the same id. The plugins that come with tiny-shell are
-in `data/tiny-shell/plugins/`, the two examples below in `examples/plugins/`.
+`-` and `_`. The user's directory is `$XDG_DATA_HOME/tiny-shell/plugins`, the
+system ones are `tiny-shell/plugins` in the `$XDG_DATA_DIRS` (and in
+`/usr/local/share`); a plugin of the user replaces a system one with the same id.
+The plugins that come with tiny-shell are in `data/tiny-shell/plugins/`, the two
+examples below in `examples/plugins/`.
 
 ### plugin.ini
 

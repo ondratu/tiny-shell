@@ -253,9 +253,17 @@ TEST(PluginInfoTest, the_directories_follow_the_xdg_variables)
     const PluginDirs dirs =
             plugin_dirs("/home/u/.data", "/opt/share:/usr/share", "/home/u");
     EXPECT_EQ(dirs.user, "/home/u/.data/tiny-shell/plugins");
-    ASSERT_EQ(dirs.system.size(), 2u);
+    ASSERT_EQ(dirs.system.size(), 3u);
     EXPECT_EQ(dirs.system[0], "/opt/share/tiny-shell/plugins");
     EXPECT_EQ(dirs.system[1], "/usr/share/tiny-shell/plugins");
+    // `make install` puts the plugins there, a set variable may not list it
+    EXPECT_EQ(dirs.system[2], "/usr/local/share/tiny-shell/plugins");
+
+    // a listed one keeps its place and is not searched twice
+    const PluginDirs listed =
+            plugin_dirs(nullptr, "/usr/local/share:/usr/share", nullptr);
+    ASSERT_EQ(listed.system.size(), 2u);
+    EXPECT_EQ(listed.system[0], "/usr/local/share/tiny-shell/plugins");
 
     const PluginDirs defaults = plugin_dirs(nullptr, nullptr, "/home/u");
     EXPECT_EQ(defaults.user, "/home/u/.local/share/tiny-shell/plugins");

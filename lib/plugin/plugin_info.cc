@@ -12,6 +12,7 @@
 
 #include "ini.h"
 #include "text.h"
+#include "xdg/application_index.h"
 #include "xdg/dirs.h"
 
 namespace tiny::plugin {
@@ -230,10 +231,12 @@ PluginDirs plugin_dirs(const char* data_home, const char* data_dirs,
 {
     const std::string suffix = "/tiny-shell/plugins";
     PluginDirs dirs;
+    const std::string with_local =
+            xdg::data_dirs_with(data_dirs, xdg::local_share_dir);
     const std::vector<std::string> system =
-            xdg::data_dir_list(nullptr, data_dirs, nullptr);
+            xdg::data_dir_list(nullptr, with_local.c_str(), nullptr);
     const std::vector<std::string> all =
-            xdg::data_dir_list(data_home, data_dirs, home);
+            xdg::data_dir_list(data_home, with_local.c_str(), home);
     if (all.size() > system.size()) {
         dirs.user = all.front() + suffix;
     }
