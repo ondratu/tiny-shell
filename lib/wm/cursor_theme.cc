@@ -22,9 +22,10 @@ bool valid_cursor_theme(const std::string& name)
     });
 }
 
-std::vector<ResourceChange> cursor_resources(const std::string& theme, int size)
+std::vector<ResourceChange> cursor_resources(const std::string& theme_name,
+                                             int size)
 {
-    return {{"Xcursor.theme", theme},
+    return {{"Xcursor.theme", theme_name},
             {"Xcursor.size", size > 0 ? std::to_string(size) : std::string()}};
 }
 
@@ -94,12 +95,12 @@ bool has_cursor_themes()
 }
 
 void apply_cursor_theme([[maybe_unused]] ::Display* display,
-                        [[maybe_unused]] const std::string& theme,
+                        [[maybe_unused]] const std::string& theme_name,
                         [[maybe_unused]] int size)
 {
 #ifdef TINY_XCURSOR
     // nothing set goes back to what the resources and the system say
-    XcursorSetTheme(display, theme.empty() ? nullptr : theme.c_str());
+    XcursorSetTheme(display, theme_name.empty() ? nullptr : theme_name.c_str());
     XcursorSetDefaultSize(display, size);
 #endif
 }
