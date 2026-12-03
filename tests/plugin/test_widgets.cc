@@ -780,6 +780,28 @@ TEST_F(MixerTest, a_level_over_the_full_one_is_not_cut_by_a_step_up)
     EXPECT_EQ(changes[0].value, 1);
 }
 
+TEST_F(MixerTest, a_slider_that_moves_while_it_is_held_keeps_its_value)
+{
+    PopupContent told = mixer_content();
+    told.sections.insert(told.sections.begin(),
+                         PopupSection("", {{"", "It failed", ""}}));
+    show(told);
+    const tiny::Rect at = popup.placed().faders.at(1).at(0).level;
+    const int x = at.x + at.width / 2;
+    const int y = at.y + at.height / 3;
+    pointer(ButtonPress, x, y);
+    ASSERT_EQ(changes.size(), 1U);
+    show(mixer_content()); // the line over the faders went away
+    ASSERT_LT(place(0).level.y, at.y);
+    pointer(MotionNotify, x, y); // the pointer did not move
+    EXPECT_EQ(fader(0).level, changes[0].value);
+    pointer(MotionNotify, x, y + at.height);
+    EXPECT_EQ(fader(0).level, 0);
+    pointer(ButtonRelease, x, y);
+    on(0, FaderPart::Level); // a new press is read where it is
+    EXPECT_NEAR(fader(0).level, 0.5, 0.02);
+}
+
 TEST_F(MixerTest, a_motion_after_the_release_is_not_a_part_of_the_drag)
 {
     show(mixer_content());
