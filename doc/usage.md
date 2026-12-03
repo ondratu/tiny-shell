@@ -56,6 +56,9 @@ up arrow goes back; Escape cancels.
 Super opens the launcher, a full screen grid of the applications of the system
 with a search field (where it looks for them is in
 [Configuration](configuration.md#where-the-launcher-looks-for-applications)).
+It searches the names, the generic names, the keywords and the program of an
+application; behind `env`, `sh -c` and `flatpak run` that is the program they
+start.
 The right button on an application opens its menu, so it can be put in the dock
 without starting it. Alt+F2 opens the run dialog. In their text field the arrows,
 Home, End, Delete and a click move the cursor; Ctrl+V, Shift+Insert and the middle

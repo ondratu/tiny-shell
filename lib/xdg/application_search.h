@@ -26,7 +26,9 @@ std::string fold_text(std::string_view text);
  *
  * The query is split by blanks and every word must match (case and accents
  * do not matter) `Name`, `GenericName`, one of `Keywords` or the program
- * name of `Exec` (without the directory and the arguments). The order:
+ * name of `Exec` (without the directory and the arguments; behind `env`,
+ * `sh -c` and `flatpak run` it is what they start, for flatpak the program of
+ * `--command` or the id of the application). The order:
  *
  *  1. a word that starts a word of the text (`fox` in "Fire-fox" but not in
  *     "Firefox"), before a word that is anywhere in the text,
