@@ -312,6 +312,10 @@ indicator = yes
 - Without `layout` the shell does not touch the keyboard, so what the X server
   has (from `/etc/default/keyboard`, `localectl` or the configuration of Xorg)
   stays.
+  On [NomadBSD](https://nomadbsd.org/) leave it empty: `nomadbsd-setup` sets the
+  layout itself, with `setxkbmap` and the configuration in `xorg.conf.d`, and
+  IBus the input methods; a layout of the shell would replace that choice.
+  `indicator = yes` works without `layout` too.
 - With it, tiny-shell runs `setxkbmap` when it starts and whenever it is told to
   read the settings again (`tiny-shell --reload`), so `setxkbmap` has to be
   installed (every X installation has it, in the package `setxkbmap` or
