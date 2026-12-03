@@ -3,6 +3,7 @@
 #include <X11/Xlib.h>
 
 #include <memory>
+#include <string>
 
 #include "dbus/bus.h"
 #include "timers.h"
@@ -10,10 +11,21 @@
 #include "wm/status_notifier.h"
 #include "wm/status_tray.h"
 #include "wm/symbolic_icons.h"
+#include "xdg/application_index.h"
+#include "xdg/icon_theme.h"
 
 namespace tiny::wm {
 
 class Panel;
+
+/**
+ * @short The theme where the named icons of the status icons are looked for.
+ *
+ * Adwaita, from the XDG directories of the environment and `local_share`,
+ * which is searched also when `$XDG_DATA_DIRS` does not list it.
+ */
+std::unique_ptr<xdg::IconTheme>
+tray_icon_theme(const std::string& local_share = xdg::local_share_dir);
 
 /**
  * @short The status icons of the session bus (StatusNotifierItem) in the
@@ -21,7 +33,7 @@ class Panel;
  *
  * While they are shown the shell is the `org.kde.StatusNotifierWatcher`. The
  * named icons of the applications are looked for in the Adwaita theme, its
- * parents, hicolor and the pixmap directories of the environment.
+ * parents, hicolor and the pixmap directories (see tray_icon_theme).
  */
 class SessionStatus : public StatusArea {
   public:

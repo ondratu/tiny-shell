@@ -426,7 +426,8 @@ too: tiny-shell is the `org.kde.StatusNotifierWatcher`.
 - An icon is the one the application names (from its own directory or from the
   icon theme; a symbolic one gets the color of the panel) or the picture it
   sends. An application that asks for attention shows its attention icon, a
-  passive one is not shown.
+  passive one is not shown. The themes are searched in the XDG data directories,
+  and in `/usr/local/share` also when `XDG_DATA_DIRS` does not list it.
 
 Not shown: tooltips, the small overlay icon, animated attention icons and the
 icons in the items of a menu. A program that was started before the shell
