@@ -34,7 +34,7 @@ end
 -- of the others move all the channels together
 local function fader(dev, id, label, ui, balance)
     local out = {
-        id = id, label = label, tooltip = dev.label,
+        id = id, label = label, tooltip = dev.tooltip or dev.label,
         level = model.level(dev), muted = dev.muted,
         on_level = function(level) ui.on.level(dev, level) end,
         on_mute = dev.can_mute ~= false and function(muted) ui.on.mute(dev, muted) end or nil,

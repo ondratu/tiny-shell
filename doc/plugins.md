@@ -196,9 +196,13 @@ The plugin uses the first of these that answers:
 | FreeBSD where a PulseAudio server runs | `pactl` | everything above |
 | FreeBSD | `mixer` | the volume, the balance, the recording level (`rec`) and the other controls of the card; the card can be changed only by the administrator |
 | OpenBSD | `sndioctl` | the volume, the balance, the microphone, the programs that play, and the choice of the device when `sndiod` has more of them |
-| NetBSD | `mixerctl`, `audiocfg` | the volume, the balance, the recording level and the other controls of the card; the cards are listed but not changed |
+| NetBSD | `mixerctl`, `audiocfg` | the volume, the balance, the recording level (where the card has one) and the other controls of the card; the cards are listed but not changed |
 
-The names of the other controls are the ones of the system. DragonFly BSD and
+The other controls of a card stand beside the output and the microphone, after
+a line. Their names are the ones of the system; only on NetBSD `inputs.line` and
+its like, which say how loud an input is *played*, not recorded, are called
+**Line playback** and so on, with the name of the system in a tooltip. A card
+without a recording level has no microphone in the mixer. DragonFly BSD and
 macOS are not supported yet; the plugin says so in the log and shows nothing.
 
 The settings are **Show the volume in percent** (no by default), **Step of the
