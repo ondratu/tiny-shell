@@ -37,6 +37,14 @@ make DEBUG=1         # into build-debug/, with the debugging information (-Og -g
                      # and with diagnostic messages on stderr (TINY_LOG)
 ```
 
+`make deps` (`gmake deps` on the BSD systems) prints every library that the
+build needs or can use: its version or `MISSING`, and what a build would do with
+it (`BROKEN` is a package whose own requirements are missing,
+`pkg-config --print-errors --exists NAME` says which). It builds nothing and
+does not stop at a missing library, so it tells what to install. Give it the
+variables of your build (`make deps LUA=no`), and `PKG_CONFIG_PATH` where the
+build needs it.
+
 The names of the packages on other systems:
 
 | System | Packages |
