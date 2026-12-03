@@ -49,9 +49,9 @@ local function fader(dev, id, label, ui, balance)
     return out
 end
 
-local function faders(list, prefix, ui)
+local function faders(list, prefix, ui, limit)
     local out = {}
-    for i = 1, math.min(MAX_FADERS, #list) do
+    for i = 1, math.min(limit or MAX_FADERS, #list) do
         local dev = list[i]
         out[i] = fader(dev, prefix .. dev.id, dev.label, ui)
     end
@@ -108,6 +108,15 @@ function view.popup(state, reason, ui)
         main[#main + 1] = choosable(fader(state.input, "input", "Microphone", ui),
             "input", state.inputs)
     end
+    -- the other controls of the card stand beside them, after a line
+    local controls = state.controls or {}
+    local beside = #main > 0
+    if beside then
+        for i, out in ipairs(faders(controls, "ctl:", ui, MAX_FADERS - #main)) do
+            out.divider = i == 1 or nil
+            main[#main + 1] = out
+        end
+    end
     if #main > 0 then
         sections[#sections + 1] = {faders = main}
     else
@@ -128,8 +137,8 @@ function view.popup(state, reason, ui)
     if state.streams and #state.streams > 0 then
         sections[#sections + 1] = {heading = "Applications", faders = faders(state.streams, "app:", ui)}
     end
-    if state.controls and #state.controls > 0 then
-        sections[#sections + 1] = {heading = "Other controls", faders = faders(state.controls, "ctl:", ui)}
+    if not beside and #controls > 0 then
+        sections[#sections + 1] = {heading = "Other controls", faders = faders(controls, "ctl:", ui)}
     end
 
     local out = state.output

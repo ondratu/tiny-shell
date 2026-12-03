@@ -27,6 +27,8 @@ struct PopupFader {
     std::optional<double> balance;
     bool muted = false;
     bool dim = false; //!< shown weaker, and nothing happens on it
+    //! A line parts the column from the one before it
+    bool divider = false;
     //! The icon of the mute button; empty for the speaker
     std::string icon;
     //! The icon of the button while it is muted; empty: `icon` struck through
@@ -55,6 +57,9 @@ struct FaderPlace {
     Rect value{0, 0, 0, 0};
     Rect balance{0, 0, 0, 0};
     Rect mute{0, 0, 0, 0};
+    //! The line before the column: upright beside it, or across the faders
+    //! when the column starts a new line of them
+    Rect divider{0, 0, 0, 0};
 
     const Rect& part(FaderPart which) const;
 };
@@ -68,6 +73,7 @@ struct FaderSizes {
     int column = 0;    //!< the width of a column
     int track = 0;     //!< the height of the vertical slider
     int icon_size = 0; //!< of the mute button
+    int divider = 0;   //!< the room for a line between two columns
 };
 
 //! The sizes from the height of a line and the width of a short name
@@ -78,6 +84,7 @@ FaderSizes fader_sizes(int line, int icon_size, int name_width);
  * the right, as many in a line as `width` holds, the group in the middle.
  *
  * The first line starts at `top`; `*height` gets the height of all of them.
+ * The lines are aligned at the left of the widest one.
  */
 std::vector<FaderPlace> place_faders(const std::vector<PopupFader>& faders,
                                      const FaderSizes& sizes, int left,

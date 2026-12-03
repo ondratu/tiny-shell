@@ -888,6 +888,7 @@ TEST_F(HostTest, a_wrong_fader_is_an_error_of_the_plugin)
             {"faders = {{on_mute = 1}}", "on_mute must be a function"},
             {"faders = {{on_label = 1}}", "on_label must be a function"},
             {"faders = {{tooltip = {}}}", "tooltip must be a text"},
+            {"faders = {{divider = 1}}", "divider must be true or false"},
             {"rows = {{marked = 1}}", "marked must be true or false"},
     };
     std::string script = "b = tiny.panel.button{text = 'x'}\n";

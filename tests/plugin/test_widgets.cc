@@ -669,6 +669,58 @@ TEST(Faders, go_to_a_next_line_where_the_window_is_too_narrow)
     EXPECT_GT(faders[2].column.y, faders[0].column.y);
 }
 
+TEST(Faders, have_a_line_before_a_column_that_is_set_apart)
+{
+    PopupContent content = mixer_content();
+    const PopupLayout plain = layout_of(content);
+    content.sections.at(0).faders.at(2).divider = true;
+    const PopupLayout layout = layout_of(content);
+    const auto& faders = layout.faders.at(0);
+    EXPECT_EQ(faders[2].column.y, faders[0].column.y); // still beside them
+    EXPECT_EQ(faders[1].column.x, faders[0].column.x + faders[0].column.width);
+    const int end = faders[1].column.x + faders[1].column.width;
+    EXPECT_GT(faders[2].column.x, end);
+    EXPECT_EQ(faders[2].divider.width, 1);
+    EXPECT_GE(faders[2].divider.x, end);
+    EXPECT_LT(faders[2].divider.x, faders[2].column.x);
+    EXPECT_EQ(faders[2].divider.height, faders[2].column.height);
+    EXPECT_EQ(faders[0].divider.width, 0);
+    EXPECT_EQ(layout.height, plain.height);
+    EXPECT_GE(layout.width, plain.width);
+}
+
+TEST(Faders, have_the_line_across_when_the_column_starts_a_new_line)
+{
+    PopupContent content = mixer_content();
+    const PopupLayout plain = layout_of(content, 180);
+    const int per_line =
+            plain.faders.at(0)[1].column.y == plain.faders.at(0)[0].column.y
+                    ? 2
+                    : 1;
+    ASSERT_GT(plain.faders.at(0)[2].column.y, plain.faders.at(0)[0].column.y);
+    content.sections.at(0).faders.at(static_cast<size_t>(per_line)).divider =
+            true;
+    const PopupLayout layout = layout_of(content, 180);
+    const auto& faders = layout.faders.at(0);
+    const FaderPlace& apart = faders[static_cast<size_t>(per_line)];
+    const FaderPlace& above = faders[static_cast<size_t>(per_line - 1)];
+    EXPECT_EQ(apart.divider.height, 1);
+    EXPECT_GE(apart.divider.width, apart.column.width);
+    EXPECT_GE(apart.divider.y, above.column.y + above.column.height);
+    EXPECT_LT(apart.divider.y, apart.column.y);
+    EXPECT_GT(layout.height, plain.height); // room for the line
+}
+
+TEST(Faders, have_no_line_before_the_first_column)
+{
+    PopupContent content = mixer_content();
+    content.sections.at(0).faders.at(0).divider = true;
+    const PopupLayout layout = layout_of(content);
+    EXPECT_EQ(layout.faders.at(0)[0].divider.width, 0);
+    EXPECT_EQ(layout.faders.at(0)[0].column.x,
+              layout_of(mixer_content()).faders.at(0)[0].column.x);
+}
+
 TEST(Faders, tell_the_level_and_the_balance_at_a_place)
 {
     const tiny::Rect slider{10, 100, 60, 110};
@@ -1074,6 +1126,21 @@ TEST_F(MixerTest, the_name_is_lit_again_when_its_list_is_closed)
     EXPECT_EQ(popup.selected_row(), (RowRef{1, 0}));
     show(closed);
     EXPECT_EQ(popup.selected_row(), fader_part(0, FaderPart::Label));
+}
+
+TEST_F(MixerTest, draws_the_line_between_two_groups_of_faders)
+{
+    PopupContent content = mixer_content();
+    content.sections.at(0).faders.at(2).divider = true;
+    show(content);
+    pump_events();
+    const tiny::Rect at = place(2).divider;
+    ASSERT_GT(at.height, 0);
+    const XWindowAttributes window = attributes_of(popup.get_window());
+    const Image image(popup.get_window(), window.width, window.height);
+    const auto ground = image.at(at.x - 1, at.y + at.height / 2);
+    EXPECT_NE(image.at(at.x, at.y + at.height / 2), ground);
+    EXPECT_EQ(image.at(at.x + 1, at.y + at.height / 2), ground);
 }
 
 TEST_F(MixerTest, draws_the_sliders_also_muted_ones_and_with_icons)

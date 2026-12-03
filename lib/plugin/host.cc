@@ -961,6 +961,7 @@ bool read_fader(lua_State* L, int index, PopupFader& fader,
         !field_number(L, index, "balance", balance) ||
         !field_flag(L, index, "muted", fader.muted) ||
         !field_flag(L, index, "dim", fader.dim) ||
+        !field_flag(L, index, "divider", fader.divider) ||
         !field_action(L, index, "on_level", fader.on_level, refs) ||
         !field_action(L, index, "on_balance", fader.on_balance, refs) ||
         !field_action(L, index, "on_mute", fader.on_mute, refs) ||
