@@ -5,10 +5,20 @@
 
 #include "object.h"
 #include "wm/shell_theme.h"
-#include "xdg/dirs.h"
-#include "xdg/icon_theme.h"
 
 namespace tiny::wm {
+
+std::unique_ptr<xdg::IconTheme> tray_icon_theme(const std::string& local_share)
+{
+    const char* data_home = getenv("XDG_DATA_HOME");
+    const char* home = getenv("HOME");
+    const std::string with_local =
+            xdg::data_dirs_with(getenv("XDG_DATA_DIRS"), local_share);
+    const char* data_dirs = with_local.empty() ? nullptr : with_local.c_str();
+    return std::make_unique<xdg::IconTheme>(
+            xdg::icon_dirs(data_home, data_dirs, home),
+            xdg::pixmap_dirs(data_home, data_dirs, home), "Adwaita");
+}
 
 SessionStatus::SessionStatus(std::unique_ptr<tiny::dbus::Bus> bus_arg,
                              Panel& panel_arg, ::Window root_arg,
@@ -50,16 +60,8 @@ void SessionStatus::show(bool wanted)
             }
         };
     }
-    tray = std::make_unique<StatusTray>(
-            panel, root, *notifier, symbols, timers, [] {
-                const char* data_home = getenv("XDG_DATA_HOME");
-                const char* data_dirs = getenv("XDG_DATA_DIRS");
-                const char* home = getenv("HOME");
-                return std::make_unique<xdg::IconTheme>(
-                        xdg::icon_dirs(data_home, data_dirs, home),
-                        xdg::pixmap_dirs(data_home, data_dirs, home),
-                        "Adwaita");
-            });
+    tray = std::make_unique<StatusTray>(panel, root, *notifier, symbols, timers,
+                                        [] { return tray_icon_theme(); });
     tray->set_screen(screen);
 }
 
