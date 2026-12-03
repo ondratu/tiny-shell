@@ -23,7 +23,7 @@ RUN printf 'Acquire::Retries "5";\nAPT::Update::Error-Mode "any";\n' > /etc/apt/
           && apt-get install -y --no-install-recommends \
             ca-certificates wget gnupg \
             build-essential pkg-config git gh ccache cppcheck \
-            libx11-dev libxft-dev libxrender-dev libxext-dev libxrandr-dev libxinerama-dev \
+            libx11-dev libxft-dev libxrender-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev \
             libfontconfig-dev xvfb xauth libgtest-dev libpam0g-dev liblua5.4-dev \
             libdbus-1-dev dbus \
             clang-19 llvm-19 libclang-rt-19-dev libstdc++-14-dev \

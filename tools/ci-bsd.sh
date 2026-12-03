@@ -21,7 +21,7 @@ fi
 case $os in
 freebsd)
     $as_root pkg install -y gmake pkgconf googletest xorg-vfbserver xauth \
-        libX11 libXft libXrender libXext libXrandr libXinerama fontconfig dejavu \
+        libX11 libXft libXrender libXext libXrandr libXinerama libXcursor fontconfig dejavu \
         lua54 dbus
     export PKG_CONFIG_PATH=/usr/local/libdata/pkgconfig:/usr/local/lib/pkgconfig
     make=gmake
