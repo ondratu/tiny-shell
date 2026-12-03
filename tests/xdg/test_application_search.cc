@@ -196,6 +196,33 @@ TEST(SearchApplicationsTest, the_wrappers_are_read_the_way_they_are_written)
                        "app"));
 }
 
+TEST(SearchApplicationsTest, the_program_is_not_a_part_of_the_command_line)
+{
+    const auto found = [](const std::string& exec, const std::string& word) {
+        return !tiny::xdg::search_applications({app("a", "A", exec)}, word)
+                        .empty();
+    };
+    // redirections, with and without blanks, a number of a file descriptor
+    EXPECT_TRUE(found("sh -c \"gimp>/dev/null 2>&1\"", "gimp"));
+    EXPECT_FALSE(found("sh -c \"gimp>/dev/null 2>&1\"", "null"));
+    EXPECT_TRUE(found("sh -c \"2>/tmp/log >> /tmp/out gimp\"", "gimp"));
+    EXPECT_TRUE(found("sh -c \"<in gimp &>log\"", "gimp"));
+    // options of exec and of env inside --split-string
+    EXPECT_TRUE(found("sh -c \"exec -a x /usr/bin/gimp\"", "gimp"));
+    EXPECT_TRUE(found("sh -c \"exec -cl -- gimp\"", "gimp"));
+    EXPECT_TRUE(found("env -S \"-i gimp\"", "gimp"));
+    EXPECT_TRUE(found("env -S \"-u HOME A=1\" gimp", "gimp"));
+    // double quotes in a script in single quotes
+    EXPECT_TRUE(found("sh -c 'exec \"/opt/My App/gimp\"'", "gimp"));
+    // more preparations
+    EXPECT_TRUE(found("sh -c \"sleep 5 && conky\"", "conky"));
+    EXPECT_FALSE(found("sh -c \"sleep 5 && conky\"", "sleep"));
+    EXPECT_TRUE(found("sh -c \"mkdir -p /tmp/x; echo; true; conky\"", "conky"));
+    // the vendor in the id of a flatpak is not the program
+    EXPECT_TRUE(found("flatpak run com.example.Edge", "edge"));
+    EXPECT_FALSE(found("flatpak run com.example.Edge", "example"));
+}
+
 TEST(SearchApplicationsTest, every_word_must_match)
 {
     const std::vector<tiny::xdg::Application> apps = {

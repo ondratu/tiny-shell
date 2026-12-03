@@ -28,7 +28,7 @@ std::string fold_text(std::string_view text);
  * do not matter) `Name`, `GenericName`, one of `Keywords` or the program
  * name of `Exec` (without the directory and the arguments; behind `env`,
  * `sh -c` and `flatpak run` it is what they start, for flatpak the program of
- * `--command` or the id of the application). The order:
+ * `--command` or the last part of the id of the application). The order:
  *
  *  1. a word that starts a word of the text (`fox` in "Fire-fox" but not in
  *     "Firefox"), before a word that is anywhere in the text,
