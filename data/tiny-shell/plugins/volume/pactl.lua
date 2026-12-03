@@ -160,7 +160,7 @@ function pactl.master(done)
     pactl.quick(done)
 end
 
-function pactl.read(done)
+local function ask_all(done)
     json("info", function(info, why)
         if not info then
             return done(nil, why)
@@ -176,6 +176,10 @@ function pactl.read(done)
             end)
         end)
     end)
+end
+
+function pactl.read(done)
+    when_served(done, function() ask_all(done) end)
 end
 
 local function change(argv, done)
