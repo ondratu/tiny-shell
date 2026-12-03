@@ -45,6 +45,19 @@ done
 expect gtest ' [0-9].*make check'
 expect crypt '(in libc|libcrypt) +required'
 
+# an empty variable of a library means auto, as no variable does
+defines() {
+    "$MAKE" -n --no-print-directory all CXX="$CXX" BUILD="$empty/build" "$@" \
+        2>/dev/null | grep -Eo -- '-DTINY_HAVE_[A-Z]+' | sort -u
+}
+auto=$(defines LUA=auto DBUS=auto PAM=auto)
+blank=$(defines LUA= DBUS= PAM=)
+if [ "$auto" != "$blank" ]; then
+    printf 'test_deps: LUA= DBUS= PAM= build with "%s", auto with "%s"\n' \
+        "$blank" "$auto" >&2
+    rc=1
+fi
+
 # a library that a variable leaves out is still looked for
 deps RANDR=0 XCURSOR=0 LUA=no DBUS=no PAM=no
 succeeded

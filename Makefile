@@ -85,7 +85,7 @@ endif
 # libpam in the base system), so a small program is compiled and linked.
 # UNIX_CHKPWD=/path is the helper of the password check without PAM.
 PAM ?= auto
-ifneq (,$(ASK_DEPS)$(filter-out no,$(PAM)))
+ifneq ($(ASK_DEPS)/$(PAM),/no)
 PAM_FOUND := $(shell printf '\043include <security/pam_appl.h>\nint main() { return pam_start == 0; }\n' | \
     $(CXX) -x c++ - -lpam -o /dev/null 2>/dev/null && echo 1)
 ifeq ($(PAM),no)
@@ -108,7 +108,7 @@ endif
 # system without a pkg-config file, so a small program is compiled and linked
 # when pkg-config finds nothing.
 LUA ?= auto
-ifneq (,$(ASK_DEPS)$(filter-out no,$(LUA)))
+ifneq ($(ASK_DEPS)/$(LUA),/no)
 LUA_PKG := $(firstword $(foreach p,lua5.4 lua-5.4 lua54 lua5.3 lua-5.3 lua53 lua, \
     $(shell pkg-config --atleast-version=5.3 $(p) 2>/dev/null && echo $(p))))
 ifeq (,$(LUA_PKG))
@@ -135,7 +135,7 @@ endif
 # need (lib/dbus/): DBUS=auto (the default) uses it when pkg-config finds
 # dbus-1, yes insists on it, no builds a shell without it.
 DBUS ?= auto
-ifneq (,$(ASK_DEPS)$(filter-out no,$(DBUS)))
+ifneq ($(ASK_DEPS)/$(DBUS),/no)
 DBUS_FOUND := $(shell pkg-config --exists dbus-1 2>/dev/null && echo 1)
 ifeq ($(DBUS),no)
 # only looked for, for `make deps`
