@@ -390,9 +390,15 @@ popup_layout(const PopupContent& content, int line, int icon_size, int big_line,
             wide = std::max(wide, 2 * pad + text_width(section.heading));
         }
         if (!section.faders.empty()) {
-            const auto count = static_cast<int>(section.faders.size());
-            wide = std::max(wide, 2 * pad + std::min(count, fader_columns) *
-                                                    sizes.column);
+            const auto count = std::min(static_cast<int>(section.faders.size()),
+                                        fader_columns);
+            int line_wide = count * sizes.column;
+            for (int i = 1; i < count; ++i) {
+                if (section.faders[static_cast<size_t>(i)].divider) {
+                    line_wide += sizes.divider;
+                }
+            }
+            wide = std::max(wide, 2 * pad + line_wide);
         }
         const bool icons =
                 std::any_of(section.rows.begin(), section.rows.end(),

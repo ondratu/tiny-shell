@@ -209,17 +209,59 @@ FaderSizes fader_sizes(int line, int icon_size, int name_width)
     out.icon_size = icon_size;
     out.column = std::max(name_width, 4 * icon_size) + line / 2;
     out.track = 6 * line;
+    out.divider = line;
     return out;
 }
+
+namespace {
+
+//! Where a column stands: the line of the faders, its x from the start of the
+//! line and whether a divider is before it
+struct Slot {
+    int line = 0;
+    int x = 0;
+    bool divided = false;
+};
+
+//! The columns in lines no wider than `width`, as `per_line` of them at most
+std::vector<Slot> slots_of(const std::vector<PopupFader>& faders,
+                           const FaderSizes& sizes, int width, int per_line)
+{
+    std::vector<Slot> out;
+    Slot next;
+    int in_line = 0;
+    for (const PopupFader& fader : faders) {
+        next.divided = fader.divider && !out.empty();
+        int room = next.divided && in_line > 0 ? sizes.divider : 0;
+        if (in_line > 0 &&
+            (in_line >= per_line || next.x + room + sizes.column > width)) {
+            ++next.line;
+            next.x = 0;
+            in_line = 0;
+            room = 0;
+        }
+        next.x += room;
+        out.push_back(next);
+        next.x += sizes.column;
+        ++in_line;
+    }
+    return out;
+}
+
+} // namespace
 
 std::vector<FaderPlace> place_faders(const std::vector<PopupFader>& faders,
                                      const FaderSizes& sizes, int left,
                                      int width, int top, int* height)
 {
     std::vector<FaderPlace> out;
-    const auto count = static_cast<int>(faders.size());
     const int fit = std::max(1, width / std::max(1, sizes.column));
-    const int columns = std::max(1, std::min({count, fit, fader_columns}));
+    const std::vector<Slot> slots =
+            slots_of(faders, sizes, width, std::min(fit, fader_columns));
+    int widest = 0;
+    for (const Slot& slot : slots) {
+        widest = std::max(widest, slot.x + sizes.column);
+    }
     const bool balance =
             std::any_of(faders.begin(), faders.end(), [](const PopupFader& f) {
                 return f.balance.has_value();
@@ -232,12 +274,25 @@ std::vector<FaderPlace> place_faders(const std::vector<PopupFader>& faders,
     const int button = sizes.icon_size + 8;
     const int block = line + 2 + sizes.track + line + (balance ? line + 4 : 0) +
                       (mute ? button : 0) + gap;
-    const int start = left + std::max(0, (width - columns * sizes.column) / 2);
-    for (int i = 0; i < count; ++i) {
-        const PopupFader& fader = faders[static_cast<size_t>(i)];
-        const int x = start + (i % columns) * sizes.column;
-        int y = top + (i / columns) * block;
+    const int start = left + std::max(0, (width - widest) / 2);
+    const int across = sizes.divider - gap; // more room for a line across
+    int row = top;
+    for (size_t i = 0; i < faders.size(); ++i) {
+        const PopupFader& fader = faders[i];
+        const Slot& slot = slots[i];
         FaderPlace at;
+        if (i > 0 && slot.line != slots[i - 1].line) {
+            row += block;
+            if (slot.divided) {
+                row += across;
+                at.divider = {start, row - sizes.divider / 2, widest, 1};
+            }
+        }
+        const int x = start + slot.x;
+        int y = row;
+        if (slot.divided && slot.x > 0) {
+            at.divider = {x - (sizes.divider + 1) / 2, y, 1, block - gap};
+        }
         at.column = {x, y, sizes.column, block - gap};
         at.label = {x + 2, y, sizes.column - 4, line};
         y += line + 2;
@@ -258,7 +313,7 @@ std::vector<FaderPlace> place_faders(const std::vector<PopupFader>& faders,
         out.push_back(at);
     }
     if (height != nullptr) {
-        *height = count == 0 ? 0 : ((count - 1) / columns + 1) * block;
+        *height = faders.empty() ? 0 : row - top + block;
     }
     return out;
 }
@@ -316,6 +371,9 @@ void paint_fader(const FaderPaint& with, const PopupFader& fader,
         box(with, gc, at.x, at.y + offset, at.width, at.height);
     }
     const uint32_t soft = muted(with.fg, with.bg);
+    set_color(with, gc, mixed(with.bg, with.fg, 22));
+    box(with, gc, place.divider.x, place.divider.y + offset,
+        place.divider.width, place.divider.height);
     paint_name(with, gc, fader, place.label, offset);
     paint_level(with, gc, fader, place.level, offset);
     centered(with, soft, place.value, offset, percent_text(fader.level));

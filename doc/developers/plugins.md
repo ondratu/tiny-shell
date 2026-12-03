@@ -248,8 +248,9 @@ mutes:
 | `label`, `id` | the name over the slider; `id` tells the columns apart when the window is shown again |
 | `tooltip` | said in a small window while the pointer (or the keyboard) is on the name, for example the full name of the device |
 | `on_label` | called on a click on the name, which then has an arrow down; for example to show a list of devices in the next section |
-| `level` | from 0 to 1; a higher one is shown as full, with its number |
+| `level` | from 0 to 1; a higher one is shown as full, with its number, and a step down on its slider brings it to 1 or less |
 | `balance` | there is a slider of the balance only with this field |
+| `divider` | a line parts the column from the one before it, as between two groups of controls |
 | `muted`, `dim` | the state of the button; `dim` shows the column weaker and nothing happens on it |
 | `icon`, `muted_icon` | the icons of the mute button, a speaker by default; without a `muted_icon` of its own, the `icon` is struck through |
 | `on_level`, `on_balance`, `on_mute` | called with the new value; a control without a function can't be used (there is no button without `on_mute`) |
