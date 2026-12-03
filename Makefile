@@ -23,6 +23,12 @@ CXX := $(CLANGXX)
 endif
 endif
 
+# `make deps` reports what is installed: every library is looked for then, also
+# one that the variables leave out (ASK_DEPS), and when it is the only goal,
+# nothing that is missing may stop it (DEPS_ONLY)
+ASK_DEPS := $(filter deps,$(MAKECMDGOALS))
+DEPS_ONLY := $(if $(filter-out deps,$(or $(MAKECMDGOALS),all)),,1)
+
 # Strict warnings. STRICT=1 turns them into errors (used by CI); it is not the
 # default, so that a newer compiler does not break the build of a user.
 WARNINGS = -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion \
@@ -49,26 +55,29 @@ endif
 # xext has the SYNC extension (resizing without tearing); freetype2 is used
 # directly by the information about fonts (FreeBSD does not link it through Xft)
 PKGS = x11 xft xrender fontconfig xext freetype2
+REQUIRED_PKGS := $(PKGS)
 # RandR (several monitors) is used when it is installed; RANDR=0 builds without
 # it (the whole screen is one monitor then)
-RANDR ?= $(shell pkg-config --exists xrandr && echo 1 || echo 0)
+RANDR ?= $(shell pkg-config --exists xrandr 2>/dev/null && echo 1 || echo 0)
 ifeq ($(RANDR),1)
 PKGS += xrandr
 endif
 # Xinerama is the other way to tell the monitors (Xephyr +xinerama, old
 # servers); used when it is installed, XINERAMA=0 builds without it
-XINERAMA ?= $(shell pkg-config --exists xinerama && echo 1 || echo 0)
+XINERAMA ?= $(shell pkg-config --exists xinerama 2>/dev/null && echo 1 || echo 0)
 ifeq ($(XINERAMA),1)
 PKGS += xinerama
 endif
 # Xcursor makes the cursors follow a theme ([theme] cursor_theme); used when it
 # is installed, XCURSOR=0 builds without it (the cursors of the X server stay)
-XCURSOR ?= $(shell pkg-config --exists xcursor && echo 1 || echo 0)
+XCURSOR ?= $(shell pkg-config --exists xcursor 2>/dev/null && echo 1 || echo 0)
 ifeq ($(XCURSOR),1)
 PKGS += xcursor
 endif
+ifndef DEPS_ONLY
 PKG_CFLAGS := $(shell pkg-config --cflags $(PKGS))
 PKG_LIBS := $(shell pkg-config --libs $(PKGS))
+endif
 
 # PAM is optional and only tiny-lock-auth and the example examples/password.cc
 # use it: PAM=auto (the default) uses libpam when it and its header are found,
@@ -76,13 +85,15 @@ PKG_LIBS := $(shell pkg-config --libs $(PKGS))
 # libpam in the base system), so a small program is compiled and linked.
 # UNIX_CHKPWD=/path is the helper of the password check without PAM.
 PAM ?= auto
-ifneq ($(PAM),no)
+ifneq (,$(ASK_DEPS)$(filter-out no,$(PAM)))
 PAM_FOUND := $(shell printf '\043include <security/pam_appl.h>\nint main() { return pam_start == 0; }\n' | \
     $(CXX) -x c++ - -lpam -o /dev/null 2>/dev/null && echo 1)
-ifeq ($(PAM_FOUND),1)
+ifeq ($(PAM),no)
+# only looked for, for `make deps`
+else ifeq ($(PAM_FOUND),1)
 PAM_CXXFLAGS = -DTINY_HAVE_PAM
 PAM_LIBS = -lpam
-else ifeq ($(PAM),yes)
+else ifeq ($(PAM)$(DEPS_ONLY),yes)
 $(error PAM=yes, but libpam and <security/pam_appl.h> were not found (libpam0g-dev, pam-devel, linux-pam-dev))
 endif
 endif
@@ -97,23 +108,25 @@ endif
 # system without a pkg-config file, so a small program is compiled and linked
 # when pkg-config finds nothing.
 LUA ?= auto
-ifneq ($(LUA),no)
+ifneq (,$(ASK_DEPS)$(filter-out no,$(LUA)))
 LUA_PKG := $(firstword $(foreach p,lua5.4 lua-5.4 lua54 lua5.3 lua-5.3 lua53 lua, \
     $(shell pkg-config --atleast-version=5.3 $(p) 2>/dev/null && echo $(p))))
 ifeq (,$(LUA_PKG))
 LUA_BASE := $(shell printf 'extern "C" {\n\043include <lua.h>\n\043include <lauxlib.h>\n}\n\043if LUA_VERSION_NUM < 503\n\043error old\n\043endif\nint main() { return luaL_newstate() == 0; }\n' | \
     $(CXX) -x c++ - -llua -lm -o /dev/null 2>/dev/null && echo 1)
 endif
-ifneq (,$(LUA_PKG))
+ifeq ($(LUA),no)
+# only looked for, for `make deps`
+else ifneq (,$(LUA_PKG))
 LUA_CFLAGS := $(subst -I,-isystem ,$(shell pkg-config --cflags $(LUA_PKG)))
 LUA_LIBS := $(shell pkg-config --libs $(LUA_PKG))
 LUA_DEFS := -DTINY_HAVE_LUA
 else ifeq ($(LUA_BASE),1)
 LUA_LIBS := -llua -lm
 LUA_DEFS := -DTINY_HAVE_LUA
-else ifeq ($(LUA),yes)
+else ifeq ($(LUA)$(DEPS_ONLY),yes)
 $(error LUA=yes, but Lua 5.3 or newer was not found (liblua5.4-dev, lua-devel, lua54))
-else
+else ifndef DEPS_ONLY
 $(info Lua was not found: tiny-shell is built without plugins, LUA=no hides this notice)
 endif
 endif
@@ -122,15 +135,17 @@ endif
 # need (lib/dbus/): DBUS=auto (the default) uses it when pkg-config finds
 # dbus-1, yes insists on it, no builds a shell without it.
 DBUS ?= auto
-ifneq ($(DBUS),no)
+ifneq (,$(ASK_DEPS)$(filter-out no,$(DBUS)))
 DBUS_FOUND := $(shell pkg-config --exists dbus-1 2>/dev/null && echo 1)
-ifeq ($(DBUS_FOUND),1)
+ifeq ($(DBUS),no)
+# only looked for, for `make deps`
+else ifeq ($(DBUS_FOUND),1)
 DBUS_CFLAGS := $(subst -I,-isystem ,$(shell pkg-config --cflags dbus-1))
 DBUS_LIBS := $(shell pkg-config --libs dbus-1)
 DBUS_DEFS := -DTINY_HAVE_DBUS
-else ifeq ($(DBUS),yes)
+else ifeq ($(DBUS)$(DEPS_ONLY),yes)
 $(error DBUS=yes, but libdbus-1 was not found (libdbus-1-dev, dbus-devel, dbus-dev, dbus))
-else
+else ifndef DEPS_ONLY
 DBUS_NOTICE = D-Bus (dbus-1) was not found: tiny-shell is built without logind \
     and without the status icons of modern applications, DBUS=no hides this notice
 $(info $(DBUS_NOTICE))
@@ -141,6 +156,11 @@ endif
 # CRYPT_LIBS is what the linker needs on this system
 CRYPT_LIBS := $(shell printf '\043include <unistd.h>\n\043if __has_include(<crypt.h>)\n\043include <crypt.h>\n\043endif\nint main() { return crypt("a", "ab") == 0; }\n' | \
     $(CXX) -x c++ - -o /dev/null 2>/dev/null || echo -lcrypt)
+# only `make deps` asks if there is a libcrypt to link at all
+ifneq (,$(ASK_DEPS))
+CRYPT_FOUND := $(shell printf '\043include <unistd.h>\n\043if __has_include(<crypt.h>)\n\043include <crypt.h>\n\043endif\nint main() { return crypt("a", "ab") == 0; }\n' | \
+    $(CXX) -x c++ - $(CRYPT_LIBS) -o /dev/null 2>/dev/null && echo 1)
+endif
 
 # The version for --version: the tag, or the commit when there is no tag
 TINY_VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null)
@@ -216,7 +236,7 @@ OBJ = $(LIB_OBJ) $(BUILD)/src/main.o $(BUILD)/src/fonts.o $(BUILD)/src/settings.
 DEP = $(OBJ:.o=.d)
 
 .PHONY: FORCE all release examples clean check coverage format lint lint-fast \
-    lint-analyze asan cppcheck help layers install install-setuid uninstall
+    lint-analyze asan cppcheck help deps layers install install-setuid uninstall
 .DELETE_ON_ERROR:
 
 all: $(TARGET) $(FONTS) $(SETTINGS) $(ABOUT) $(WALLPAPER) $(LOCK_PWCHECK) \
@@ -276,8 +296,18 @@ uninstall:
 	    rm -f "$(DESTDIR)$(DATADIR)/$$f"; done
 	rm -f $(DESTDIR)$(DATADIR)/backgrounds/tiny-shell/tiny-shell-*.png
 
+# what the build needs or can use, what of it is installed and what a build with
+# the same variables would do with it
+deps:
+	@CXX="$(CXX)" REQUIRED_PKGS="$(REQUIRED_PKGS)" \
+	    RANDR="$(RANDR)" XINERAMA="$(XINERAMA)" XCURSOR="$(XCURSOR)" \
+	    LUA="$(LUA)" LUA_PKG="$(LUA_PKG)" LUA_BASE="$(LUA_BASE)" \
+	    DBUS="$(DBUS)" PAM="$(PAM)" PAM_FOUND="$(PAM_FOUND)" \
+	    CRYPT_LIBS="$(CRYPT_LIBS)" CRYPT_FOUND="$(CRYPT_FOUND)" tools/deps.sh
+
 help:
 	@echo "make            build tiny-shell, its programs (tiny-settings, tiny-fonts, tiny-about, tiny-wallpaper, tiny-lock...)"
+	@echo "make deps       print which libraries of the build are installed, and which the build would use"
 	@echo "make layers     check that the widgets do not include the shell"
 	@echo "make release    build small stripped programs into build-release"
 	@echo "make install    install the programs and data/ (PREFIX=/usr/local, DESTDIR)"
@@ -390,7 +420,9 @@ XVFB_RUN ?= xvfb-run -a
 
 # googletest is a system header like Xlib: its warnings are not ours (it can be
 # in /usr/pkg/include and the like, where the compiler does not know that)
+ifndef DEPS_ONLY
 GTEST_CFLAGS := $(subst -I,-isystem ,$(shell pkg-config --cflags gtest))
+endif
 
 # tests/ mirrors lib/: tests/wm/test_dock.cc covers lib/wm/dock.cc
 TEST_WIDGET_SRC = $(wildcard tests/test_*.cc tests/image/test_*.cc)
@@ -427,9 +459,14 @@ layers:
 	    lib/image/*.cc || { echo "layers: the widgets include the shell" >&2; \
 	    exit 1; }
 
+# the test of `make deps` runs make again; $(MAKE) in the recipe itself would
+# make `make -n check` run all the tests
+check: export TEST_MAKE = $(MAKE)
 check: layers $(BUILD)/.gtest_check $(TESTS) $(TARGET)
 	@rc=0; for t in $(TESTS); do \
-	    echo "running $$t"; $(XVFB_RUN) $$t || rc=1; done; exit $$rc
+	    echo "running $$t"; $(XVFB_RUN) $$t || rc=1; done; \
+	    echo "running tests/test_deps.sh"; \
+	    MAKE="$$TEST_MAKE" CXX="$(CXX)" tests/test_deps.sh || rc=1; exit $$rc
 
 $(BUILD)/.gtest_check: Makefile
 	@mkdir -p $(BUILD)

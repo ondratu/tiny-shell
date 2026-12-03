@@ -5,6 +5,7 @@
 ```sh
 sudo apt install build-essential pkg-config \
     libx11-dev libxft-dev libxrender-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libfontconfig-dev xvfb libgtest-dev xserver-xephyr libpam0g-dev liblua5.4-dev libdbus-1-dev dbus
+make deps             # which libraries of the build are installed
 make                  # build (no debugging information)
 make DEBUG=1          # build with -Og -g, for gdb, and with TINY_LOG() messages
 make check            # unit tests (run against Xvfb)
@@ -54,7 +55,8 @@ Dockerfile changes and every week; add a package for a job to the Dockerfile.
 
 ## Tests
 
-Tests live in `tests/`, which mirrors `lib/`: the tests of `lib/wm/dock.cc`
+Tests live in `tests/`, which mirrors `lib/` (`tests/test_deps.sh` tests
+`make deps`, `make check` runs it too): the tests of `lib/wm/dock.cc`
 are in `tests/wm/test_dock.cc`. They use googletest, a test suite is named
 `<Subject>Test` (`DockTest`, `DockLifeTest`). Tests that need a
 display run against Xvfb through `make check`; `tests/helpers.h` and
