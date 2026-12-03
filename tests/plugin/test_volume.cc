@@ -679,6 +679,23 @@ TEST_F(VolumeTest, the_wheel_is_not_lost_with_a_look_that_is_forgotten)
 }
 
 
+TEST_F(VolumeTest, on_freebsd_no_sound_server_is_started_to_read_the_mixer)
+{
+    program("pactl", "exit 0\n");
+    program("pgrep", "exit 1\n");
+    const EnvVar path("PATH", with_first(bin));
+    EXPECT_TRUE(run(R"LUA(
+tiny.platform = "freebsd"
+require("pactl").read(function(state, why)
+    eq(state, nil, "nothing is read")
+    eq(why, "No PulseAudio server runs", "why")
+    done()
+end)
+)LUA"));
+    EXPECT_EQ(written().find("pactl "), std::string::npos);
+}
+
+
 TEST_F(VolumeTest, the_balance_comes_back_after_silence)
 {
     // the fake keeps saying 50 % and 25 %, so the steps are made while the
