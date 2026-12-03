@@ -23,7 +23,7 @@ constexpr int max_cursor_size = 256;
  * does). What is not set gives lines to remove, so the programs keep what the
  * system says.
  */
-std::vector<ResourceChange> cursor_resources(const std::string& theme,
+std::vector<ResourceChange> cursor_resources(const std::string& theme_name,
                                              int size);
 
 //! The same for `config`
@@ -38,7 +38,8 @@ std::vector<ResourceChange> cursor_resources(const Config& config);
  * `Xcursor.*`, so publish them first). Without libXcursor the core
  * cursors of the X server stay and this does nothing.
  */
-void apply_cursor_theme(::Display* display, const std::string& theme, int size);
+void apply_cursor_theme(::Display* display, const std::string& theme_name,
+                        int size);
 
 /**
  * @short The names of the cursor themes that are installed: the directories
