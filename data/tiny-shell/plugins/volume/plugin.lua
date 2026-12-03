@@ -109,7 +109,12 @@ local function look(done)
         waiting[#waiting + 1] = done
         return
     end
-    local mine = {done}
+    -- who waits for a look that is forgotten gets the answer of this one
+    local mine = {}
+    for _, fn in ipairs(waiting or {}) do
+        mine[#mine + 1] = fn
+    end
+    mine[#mine + 1] = done
     waiting, looking_since = mine, os.time()
     local asked = changes
 
