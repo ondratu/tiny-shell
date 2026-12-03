@@ -1,7 +1,9 @@
 #include "xdg/application_search.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <tuple>
 
@@ -113,13 +115,221 @@ std::optional<int> match_kind(const std::string& text, const std::string& word)
 
 enum Field : int { NAME, GENERIC_NAME, KEYWORDS, EXEC, FIELDS };
 
-std::string program_name(const std::string& exec)
+using Args = std::vector<std::string>;
+
+std::string base_name(const std::string& path)
 {
-    const auto args = split_exec(exec);
-    if (args.empty() || args[0][0] == '%') { // a field code is no program
+    return path.substr(path.rfind('/') + 1);
+}
+
+bool is_assignment(const std::string& arg)
+{
+    const size_t equals = arg.find('=');
+    return equals != std::string::npos && equals > 0 && arg.find('/') > equals;
+}
+
+bool is_one_of(const std::string& word,
+               std::initializer_list<std::string_view> list)
+{
+    return std::find(list.begin(), list.end(), word) != list.end();
+}
+
+// The simple commands of a line of the shell: its words (the quotes removed),
+// split at ; & | and new lines. Nothing when a quote is not closed.
+std::vector<Args> shell_commands(const std::string& line)
+{
+    std::vector<Args> commands(1);
+    std::string word;
+    bool in_word = false;
+    char quote = 0;
+    const auto end_word = [&] {
+        if (in_word) {
+            commands.back().push_back(word);
+            word.clear();
+            in_word = false;
+        }
+    };
+    for (size_t i = 0; i < line.size(); ++i) {
+        const char c = line[i];
+        if (c == '\\' && quote != '\'' && i + 1 < line.size()) {
+            word += line[++i];
+            in_word = true;
+        } else if (quote != 0) {
+            if (c == quote) {
+                quote = 0;
+            } else {
+                word += c;
+            }
+        } else if (c == '\'' || c == '"') {
+            quote = c;
+            in_word = true;
+        } else if (c == ' ' || c == '\t') {
+            end_word();
+        } else if (c == ';' || c == '&' || c == '|' || c == '\n') {
+            end_word();
+            if (!commands.back().empty()) {
+                commands.emplace_back();
+            }
+        } else {
+            word += c;
+            in_word = true;
+        }
+    }
+    if (quote != 0) {
         return {};
     }
-    return args[0].substr(args[0].rfind('/') + 1);
+    end_word();
+    return commands;
+}
+
+// What `env [options] [NAME=value]... program` runs, from args[at]; empty when
+// there is no program
+Args env_command(const Args& args, size_t at)
+{
+    Args split; // the words of --split-string
+    for (; at < args.size(); ++at) {
+        const std::string& arg = args[at];
+        std::string option;
+        std::string value;
+        if (arg.compare(0, 2, "--") == 0) {
+            const size_t equals = arg.find('=');
+            option = arg.substr(0, equals);
+            if (equals != std::string::npos) {
+                value = arg.substr(equals + 1);
+            } else if (is_one_of(option, {"--unset", "--chdir", "--argv0",
+                                          "--split-string"}) &&
+                       at + 1 < args.size()) {
+                value = args[++at];
+            }
+        } else if (arg.size() > 1 && arg[0] == '-') {
+            // short options in a group, the first with a value ends it
+            const size_t taking = arg.find_first_of("uCaPS", 1);
+            if (taking != std::string::npos) {
+                option = std::string("-") + arg[taking];
+                value = arg.substr(taking + 1);
+                if (value.empty() && at + 1 < args.size()) {
+                    value = args[++at];
+                }
+            }
+        } else if (arg != "-" && !is_assignment(arg)) {
+            break;
+        }
+        if (option == "-S" || option == "--split-string") {
+            const auto commands = shell_commands(value);
+            if (!commands.empty()) {
+                split = commands.front();
+            }
+            ++at;
+            break;
+        }
+    }
+    split.insert(split.end(),
+                 args.begin() +
+                         static_cast<std::ptrdiff_t>(std::min(at, args.size())),
+                 args.end());
+    // the words of a split string may start with assignments too
+    const auto program =
+            std::find_if_not(split.begin(), split.end(), is_assignment);
+    return {program, split.end()};
+}
+
+// What `flatpak run` starts: the program of --command, else the id of the
+// application
+std::string flatpak_application(const Args& args, size_t at)
+{
+    while (at < args.size() && args[at] != "run") {
+        ++at;
+    }
+    std::string command;
+    for (++at; at < args.size(); ++at) {
+        const std::string& arg = args[at];
+        if (arg.compare(0, 10, "--command=") == 0) {
+            command = base_name(arg.substr(10));
+        } else if (is_one_of(arg, {"--command", "--branch", "--arch",
+                                   "--runtime", "--runtime-version", "--cwd",
+                                   "--env", "--filesystem", "--share",
+                                   "--socket", "--device"})) {
+            ++at; // with a value of its own
+            if (arg == "--command" && at < args.size()) {
+                command = base_name(args[at]);
+            }
+        } else if (!arg.empty() && arg[0] != '-' && arg[0] != '%' &&
+                   arg[0] != '@') {
+            return command.empty() ? arg : command;
+        }
+    }
+    return {};
+}
+
+// The script of `sh -c script` (also -lc and the like) from args[at], the shell
+std::string shell_script(const Args& args, size_t at)
+{
+    if (at + 2 >= args.size() || args[at + 1].size() < 2 ||
+        args[at + 1][0] != '-' || args[at + 1][1] == '-' ||
+        args[at + 1].back() != 'c') {
+        return {};
+    }
+    std::string script = args[at + 2];
+    if (script.empty() || script[0] != '\'') {
+        return script;
+    }
+    // Exec knows no single quotes, but files use them: the script is in pieces
+    for (size_t i = at + 3; i < args.size(); ++i) {
+        script += ' ' + args[i];
+    }
+    const auto commands = shell_commands(script);
+    return commands.empty() || commands[0].empty() ? std::string()
+                                                   : commands[0][0];
+}
+
+// The words of the first program that a script of the shell runs, after the
+// commands that only prepare it; empty when it cannot be told
+Args script_command(const std::string& script)
+{
+    for (const Args& command : shell_commands(script)) {
+        size_t at = 0;
+        while (at < command.size() &&
+               (command[at] == "exec" || is_assignment(command[at]))) {
+            ++at;
+        }
+        if (at == command.size() ||
+            is_one_of(command[at],
+                      {"cd", "export", "set", "ulimit", "umask", "unset"})) {
+            continue;
+        }
+        const std::string& first = command[at];
+        if (is_one_of(first, {"if", "test", "[", "[[", "for", "while", "until",
+                              "case", "{", "!", ".", "source", "eval"}) ||
+            first.empty() || first[0] == '(' || base_name(first)[0] == '$') {
+            return {};
+        }
+        return {command.begin() + static_cast<std::ptrdiff_t>(at),
+                command.end()};
+    }
+    return {};
+}
+
+// The name of the program of Exec. The wrappers are looked through, one that
+// wraps nothing that can be told is the program itself.
+std::string program_name(const std::string& exec)
+{
+    Args args = split_exec(exec);
+    std::string name;
+    // a field code is no program; every turn leaves less to look through
+    while (!args.empty() && !args[0].empty() && args[0][0] != '%') {
+        name = base_name(args[0]);
+        if (name == "env") {
+            args = env_command(args, 1);
+        } else if (name == "sh" || name == "bash") {
+            args = script_command(shell_script(args, 0));
+        } else if (name == "flatpak") {
+            const std::string application = flatpak_application(args, 1);
+            return application.empty() ? name : application;
+        } else {
+            break;
+        }
+    }
+    return name;
 }
 
 // The worst of the best matches of the words, lower is better; -1 for no match

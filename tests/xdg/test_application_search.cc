@@ -132,6 +132,70 @@ TEST(SearchApplicationsTest, exec_is_only_the_name_of_the_program)
     EXPECT_TRUE(tiny::xdg::search_applications(apps, "opt").empty());
 }
 
+TEST(SearchApplicationsTest, the_wrappers_of_exec_are_looked_through)
+{
+    const auto program = [](const std::string& exec, const std::string& word) {
+        return !tiny::xdg::search_applications({app("a", "A", exec)}, word)
+                        .empty();
+    };
+    EXPECT_TRUE(program("env GDK_SCALE=2 /usr/bin/gimp %U", "gimp"));
+    EXPECT_FALSE(program("env GDK_SCALE=2 /usr/bin/gimp %U", "env"));
+    EXPECT_TRUE(program("/usr/bin/env -i -u HOME A=/x/y gimp", "gimp"));
+    EXPECT_TRUE(program("sh -c \"exec /opt/x/gimp --new\"", "gimp"));
+    EXPECT_TRUE(program("/bin/bash -c \"cd /opt/x && A=1 ./gimp\"", "gimp"));
+    EXPECT_TRUE(program("sh -c \"cd /opt/x; env A=1 gimp\"", "gimp"));
+    EXPECT_TRUE(program("/usr/bin/flatpak run --branch=stable "
+                        "--command=gimp-2.10 org.gimp.GIMP @@u %U @@",
+                        "gimp-2.10"));
+    EXPECT_TRUE(program("flatpak --user run org.gimp.GIMP", "gimp"));
+    EXPECT_FALSE(program("flatpak --user run org.gimp.GIMP", "flatpak"));
+    // a wrapper that wraps nothing that can be told is the program
+    EXPECT_TRUE(program("env", "env"));
+    EXPECT_TRUE(program("bash", "bash"));
+    EXPECT_TRUE(program("sh /opt/x/start.sh", "sh"));
+    EXPECT_TRUE(program("sh -c \"cd /opt/x\"", "sh"));
+    EXPECT_TRUE(program("flatpak list", "flatpak"));
+    EXPECT_FALSE(program("env %U", "u"));
+}
+
+TEST(SearchApplicationsTest, the_wrappers_are_read_the_way_they_are_written)
+{
+    const auto found = [](const std::string& exec, const std::string& word) {
+        return !tiny::xdg::search_applications({app("a", "A", exec)}, word)
+                        .empty();
+    };
+    // single quotes, which Exec does not know but files use
+    EXPECT_TRUE(found("/bin/sh -c 'STARTED=yes /usr/bin/hp-fab'", "hp-fab"));
+    EXPECT_TRUE(found("sh -c 'exec gimp'", "gimp"));
+    EXPECT_TRUE(found("sh -c 'cd /opt/x && ./gimp'", "gimp"));
+    EXPECT_TRUE(found("sh -c \"exec '/opt/My App/gimp'\"", "gimp"));
+    EXPECT_TRUE(found("sh -c 'gimp", "sh")); // not closed
+    // operators with no blanks, other forms of -c
+    EXPECT_TRUE(found("sh -c \"gimp; true\"", "gimp"));
+    EXPECT_FALSE(found("sh -c \"gimp; true\"", "gimp;"));
+    EXPECT_TRUE(found("sh -c \"cd /opt/x;./gimp\"", "gimp"));
+    EXPECT_TRUE(found("sh -c \"cd /opt/x&&./gimp\"", "gimp"));
+    EXPECT_TRUE(found("bash -lc \"gimp\"", "gimp"));
+    EXPECT_TRUE(found("sh -c \"cd \\\"\\\" && gimp\"", "gimp"));
+    // preparations are passed, what cannot be told keeps the shell
+    EXPECT_TRUE(found("sh -c \"export A=1; umask 22; gimp\"", "gimp"));
+    EXPECT_TRUE(found("sh -c \"if true; then gimp; fi\"", "sh"));
+    EXPECT_FALSE(found("sh -c \"if true; then gimp; fi\"", "if"));
+    EXPECT_TRUE(found("sh -c \"\\\"\\$@\\\"\"", "sh"));
+    EXPECT_TRUE(found("sh -c \"\"", "sh"));
+    // values of options are not programs
+    EXPECT_TRUE(found("env -iu HOME gimp", "gimp"));
+    EXPECT_TRUE(found("env --argv0 x -P /bin --unset=A - gimp", "gimp"));
+    EXPECT_TRUE(found("env -S \"A=1 gimp --new\"", "gimp"));
+    EXPECT_TRUE(found("env --split-string=gimp", "gimp"));
+    EXPECT_TRUE(found("env -u", "env"));
+    EXPECT_TRUE(found("flatpak run --branch stable org.gimp.GIMP", "gimp"));
+    EXPECT_TRUE(found("flatpak run --command /app/bin/edge com.example.App",
+                      "edge"));
+    EXPECT_FALSE(found("flatpak run --command /app/bin/edge com.example.App",
+                       "app"));
+}
+
 TEST(SearchApplicationsTest, every_word_must_match)
 {
     const std::vector<tiny::xdg::Application> apps = {
@@ -244,6 +308,15 @@ TEST(ApplicationOfWindowTest, program_of_exec_is_the_last_resort)
 
     EXPECT_EQ(tiny::xdg::find_application_of_window(apps, "viewer", "Other"),
               1u);
+}
+
+TEST(ApplicationOfWindowTest, program_behind_a_wrapper_matches_the_class)
+{
+    const std::vector<tiny::xdg::Application> apps{
+            app("a.desktop", "A", "env A=1 /usr/bin/viewer %f")};
+
+    EXPECT_EQ(tiny::xdg::find_application_of_window(apps, "viewer", "Other"),
+              0u);
 }
 
 TEST(ApplicationOfWindowTest, no_match_or_empty_names_give_the_size)
