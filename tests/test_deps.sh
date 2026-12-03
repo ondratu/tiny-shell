@@ -80,7 +80,8 @@ if printf '%s\n' "$out" | grep -qi 'was not found'; then
     rc=1
 fi
 
-# a package whose requirements are missing cannot be used
+# a package whose requirements are missing cannot be used; an older pkg-config
+# (1.8) has no version for it and it shows as missing
 pc() {
     printf 'Name: %s\nDescription: test\nVersion: 9.9\n%s\n' "$1" "$2" \
         >"$empty/$1.pc"
@@ -89,8 +90,8 @@ pc dbus-1 'Requires: tiny-shell-nonexistent'
 pc xrandr 'Requires: tiny-shell-nonexistent'
 deps RANDR=0 XINERAMA=0
 succeeded
-expect dbus-1 'BROKEN +not used'
-expect xrandr 'BROKEN +not used: one monitor only'
+expect dbus-1 '(BROKEN|MISSING) +not used'
+expect xrandr '(BROKEN|MISSING) +not used: one monitor only'
 expect xinerama 'MISSING +not used: one monitor only'
 rm "$empty/dbus-1.pc" "$empty/xrandr.pc"
 
