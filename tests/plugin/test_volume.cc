@@ -138,7 +138,7 @@ class VolumeTest : public HostTest {
     ::Window start()
     {
         tree.add("vol", "",
-                 "[plugin]\nenabled = yes\napi = 2\n"
+                 "[plugin]\nenabled = yes\napi = 1\n"
                  "settings = percent;step;interval\n"
                  "[setting.percent]\ntype = bool\ndefault = yes\n"
                  "[setting.step]\ntype = number\ndefault = 5\n"
