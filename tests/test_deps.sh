@@ -61,7 +61,8 @@ fi
 # a library that a variable leaves out is still looked for
 deps RANDR=0 XCURSOR=0 LUA=no DBUS=no PAM=no
 succeeded
-expect xrandr 'not used \(RANDR=0\)'
+# one that is not installed says what is lacking instead of the variable
+expect xrandr 'not used( \(RANDR=0\)|: )'
 expect xcursor 'not used'
 expect lua 'not used \(LUA=no\)'
 expect dbus-1 'not used \(DBUS=no\)'
