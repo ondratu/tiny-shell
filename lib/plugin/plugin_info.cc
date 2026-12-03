@@ -233,15 +233,16 @@ PluginDirs plugin_dirs(const char* data_home, const char* data_dirs,
     PluginDirs dirs;
     const std::string with_local =
             xdg::data_dirs_with(data_dirs, xdg::local_share_dir);
-    const std::vector<std::string> system =
-            xdg::data_dir_list(nullptr, with_local.c_str(), nullptr);
-    const std::vector<std::string> all =
-            xdg::data_dir_list(data_home, with_local.c_str(), home);
-    if (all.size() > system.size()) {
-        dirs.user = all.front() + suffix;
+    const std::string user = xdg::data_home_dir(data_home, home);
+    if (!user.empty()) {
+        dirs.user = user + suffix;
     }
-    for (const std::string& dir : system) {
-        dirs.system.push_back(dir + suffix);
+    for (const std::string& dir :
+         xdg::data_dir_list(nullptr, with_local.c_str(), nullptr)) {
+        // the directory of the user is not a system one, listed or not
+        if (dir != user) {
+            dirs.system.push_back(dir + suffix);
+        }
     }
     return dirs;
 }

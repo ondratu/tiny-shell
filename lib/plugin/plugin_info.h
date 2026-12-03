@@ -116,7 +116,8 @@ struct PluginDirs {
 };
 
 //! The directories from the values of the variables (null or empty is unset);
-//! `xdg::local_share_dir` is searched after the ones of a set variable
+//! `xdg::local_share_dir` is searched after the ones of a set variable, and
+//! the data directory of the user is never one of the system
 PluginDirs plugin_dirs(const char* data_home, const char* data_dirs,
                        const char* home);
 
