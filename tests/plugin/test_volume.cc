@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 
 #ifdef TINY_HAVE_LUA
 
@@ -134,8 +135,8 @@ class VolumeTest : public HostTest {
                 [&] { return written().find(call) != std::string::npos; });
     }
 
-    //! Starts the whole plugin; its button
-    ::Window start()
+    //! Starts the whole plugin, with `before` run ahead of it; its button
+    ::Window start(const std::string& before = "")
     {
         tree.add("vol", "",
                  "[plugin]\nenabled = yes\napi = 1\n"
@@ -150,6 +151,12 @@ class VolumeTest : public HostTest {
                               tree.path / "vol" / entry.path().filename(),
                               fs::copy_options::overwrite_existing);
             }
+        }
+        if (!before.empty()) {
+            const fs::path main = tree.path / "vol" / "plugin.lua";
+            std::stringstream whole;
+            whole << before << std::ifstream(main).rdbuf();
+            std::ofstream(main) << whole.str();
         }
         running = std::make_unique<PluginHost>(services);
         running->apply(tree.find(), config);
@@ -647,6 +654,30 @@ TEST_F(VolumeTest, quick_steps_of_the_wheel_are_added_up)
     // only the newest of the waiting changes was made
     EXPECT_EQ(written().find("analog-stereo 26214"), std::string::npos);
 }
+
+TEST_F(VolumeTest, the_wheel_is_not_lost_with_a_look_that_is_forgotten)
+{
+    // the first answer comes late
+    program("pactl",
+            "case \"$*\" in\n"
+            "  *info) if [ ! -e \"$0.seen\" ]; then : >\"$0.seen\"; "
+            "/bin/sleep 5; fi; /bin/cat \"$F/pactl-info.json\" ;;\n"
+            "  *'list sinks') /bin/cat \"$F/pactl-sinks.json\" ;;\n"
+            "  *'list sources') /bin/cat \"$F/pactl-sources.json\" ;;\n"
+            "  *'list sink-inputs') /bin/cat "
+            "\"$F/pactl-inputs.json\" ;;\n"
+            "esac\n");
+    const EnvVar path("PATH", with_first(bin));
+    // a clock that jumps, as after a sleep of the computer
+    const ::Window button = start("local clock = 0\n"
+                                  "os.time = function() clock = clock + 100 "
+                                  "return clock end\n");
+    ASSERT_TRUE(wait_for("pactl -f json info"));
+    wheel(button, Button4);
+    open(button); // another look, the first one is forgotten
+    EXPECT_TRUE(wait_for("set-sink-volume"));
+}
+
 
 TEST_F(VolumeTest, the_balance_comes_back_after_silence)
 {
