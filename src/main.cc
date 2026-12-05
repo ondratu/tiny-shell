@@ -311,8 +311,9 @@ void apply_config(tiny::wm::Manager& manager, tiny::plugin::PluginHost& plugins,
 
 #ifdef TINY_HAVE_DBUS
 //! Give the manager what the buses it can reach offer: logind, the status
-//! icons and the service that lets a video keep the display on. The shell works without them. All of D-Bus is behind this function,
-//! so a build without it links none of it.
+//! icons and the service that lets a video keep the display on. The shell
+//! works without them. All of D-Bus is behind this function, so a build
+//! without it links none of it.
 void connect_buses(tiny::wm::Manager& manager, ::Window root,
                    const char* program)
 {
