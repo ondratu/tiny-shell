@@ -26,6 +26,9 @@ class DisplayPower {
     //! Whether the server switches the display off after a time now
     bool enabled() const;
 
+    //! Whether DPMS has switched the display off (or to standby or suspend)
+    bool dark() const;
+
     //! The time without input to switch the display off; empty when DPMS is
     //! off or it can't be read
     std::optional<std::chrono::seconds> timeout() const;

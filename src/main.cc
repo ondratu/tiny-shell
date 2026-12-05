@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -20,6 +21,7 @@
 #ifdef TINY_HAVE_DBUS
 #include "dbus/connect.h"
 #include "wm/logind.h"
+#include "wm/screen_saver_service.h"
 #include "wm/session_status.h"
 #endif
 #include "wm/config.h"
@@ -308,8 +310,8 @@ void apply_config(tiny::wm::Manager& manager, tiny::plugin::PluginHost& plugins,
 }
 
 #ifdef TINY_HAVE_DBUS
-//! Give the manager what the buses it can reach offer: logind and the status
-//! icons. The shell works without them. All of D-Bus is behind this function,
+//! Give the manager what the buses it can reach offer: logind, the status
+//! icons and the service that lets a video keep the display on. The shell works without them. All of D-Bus is behind this function,
 //! so a build without it links none of it.
 void connect_buses(tiny::wm::Manager& manager, ::Window root,
                    const char* program)
@@ -327,17 +329,19 @@ void connect_buses(tiny::wm::Manager& manager, ::Window root,
         fprintf(stderr, "%s: no system bus, there is no logind: %s\n", program,
                 error.c_str());
     }
-    auto session = tiny::dbus::connect(tiny::dbus::BusType::Session,
-                                       manager.get_timers(),
-                                       manager.get_fd_watch(), &error);
+    const std::shared_ptr<tiny::dbus::Bus> session = tiny::dbus::connect(
+            tiny::dbus::BusType::Session, manager.get_timers(),
+            manager.get_fd_watch(), &error);
     if (session) {
         manager.set_status_area(std::make_unique<tiny::wm::SessionStatus>(
-                std::move(session), manager.get_panel(), root,
-                manager.get_icons(), manager.get_timers()));
+                session, manager.get_panel(), root, manager.get_icons(),
+                manager.get_timers()));
+        manager.set_idle_inhibitor(
+                std::make_unique<tiny::wm::ScreenSaverService>(session));
     } else {
         fprintf(stderr,
                 "%s: no session bus, there are no status icons of "
-                "applications: %s\n",
+                "applications and a video can't keep the display on: %s\n",
                 program, error.c_str());
     }
 }
