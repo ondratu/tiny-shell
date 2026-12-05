@@ -15,14 +15,13 @@ status icons of modern applications and activation of applications.
 The base (`lib/dbus/`, `make DBUS=auto|yes|no`, see
 [doc/developers/architecture.md](doc/developers/architecture.md#d-bus)), logind
 (the lock before a sleep, `loginctl lock-session`, the power items of the main
-menu) and the status icons of applications (StatusNotifierItem and
-`com.canonical.dbusmenu`).
+menu), the status icons of applications (StatusNotifierItem and
+`com.canonical.dbusmenu`) and `org.freedesktop.ScreenSaver` (`Inhibit` and
+`UnInhibit`, see [doc/configuration.md](doc/configuration.md#videos-and-presentations)).
 
 ## Order of work
 
-1. **`org.freedesktop.ScreenSaver` and `org.freedesktop.Notifications`.** They
-   are independent. Notifications is the bigger one (its own window, drawing,
-   timers).
+1. **`org.freedesktop.Notifications`.** Its own window, drawing and timers.
 2. **`org.freedesktop.Application` activation** in the launcher and the dock
    (`DBusActivatable=true`).
 3. **The D-Bus binding of the Lua plugins** (see TODO), then the network plugin
@@ -34,15 +33,15 @@ Item 2 is in todo.txt. The others wait until they are needed.
 
 ## D-Bus services
 
-### Session and the system (logind, ScreenSaver)
+### Session and the system (logind, inhibitors)
 - logind, what is left: `Inhibit` locks of others are logind's business, but the
   shell does not show why it refused to sleep; the session is not "ended
   properly" (`TerminateSession`); not tried with elogind and on a computer with
   a lid.
-- `org.freedesktop.ScreenSaver` and `org.gnome.SessionManager.Inhibit`: video
-  players and browsers ask not to blank the screen. Without the service it does
-  not work: the shell would have to keep the display on (`DisplayPower`, set from
-  `[display] off_after`) and not lock (`[lock] delay`) while an inhibitor is held.
+- `org.gnome.SessionManager.Inhibit`: the way of GNOME applications to ask not
+  to blank the screen; it could feed the same `IdleInhibitor` as
+  `org.freedesktop.ScreenSaver`. Worth it only if a program is found that has no
+  other way.
 
 ### Notifications (`org.freedesktop.Notifications`)
 - The shell is the notification daemon: `Notify`, `CloseNotification`,

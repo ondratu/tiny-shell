@@ -123,6 +123,14 @@ limit otherwise. While it is shown it is put on top again and fitted to the scre
 except when `tiny-lock` runs: the window of the lock is above it, black after the
 same time, and the cover goes away with the first input.
 
+While an `IdleInhibitor` holds (a video, see `lib/wm/screen_saver_service.*`),
+the manager calls `XResetScreenSaver` at the start, every 30 seconds and at the
+end: it resets `IDLETIME` and the timers of the X server, so the black window,
+DPMS and the idle lock need no second way to be held back, and other programs
+that watch the idle time follow too. The two `IdleLock`s do nothing while it
+holds. A screen that is locked, covered or switched off by DPMS is not reset,
+which would wake it.
+
 ## The protocol of tiny-lock and tiny-lock-auth
 
 One line each way, text without a newline (`lib/app/lock_protocol.h`):

@@ -78,11 +78,12 @@ display off after 5 minutes of nobody being there, and lock the screen after 10.
 Without `off_after` the time of the display is the one that the X server has
 (`xset q`, read when the shell starts or reads the settings again, so a later
 `xset dpms` is not followed until then); when the display never goes off, the delay counts from the last
-input and `0` locks nothing. The time is the idle time of the whole X server, so
-a video that runs full screen without any input is locked too: there is no way
-to tell it to the shell yet. A change is read when tiny-shell starts and when it
-is told to read the settings again (`tiny-shell --reload`). If the X server has
-no such counter, the shell says so and does not lock.
+input and `0` locks nothing. The time is the idle time of the whole X server. A
+film or a presentation is not locked in the middle when its program [asks to keep
+the display on](configuration.md#videos-and-presentations), as web browsers and
+many video players do. A change is read when tiny-shell starts and when it is
+told to read the settings again (`tiny-shell --reload`). If the X server has no
+such counter, the shell says so and does not lock.
 
 The shell only looks at the idle time when the time that is left is over, so an
 unused computer is not woken every few seconds. A lock that is already shown is
