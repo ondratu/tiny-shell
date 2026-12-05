@@ -317,6 +317,12 @@ next steps:
   `resvg` (Rust, a C API in `crates/c-api`, a cargo build, megabytes, not in
   the distributions) instead of `nanosvg` only on request; `librsvg` is out
   (GLib, cairo, pango).
+- tiny-demo, a test application for window managers and shells, independent of
+  the shell and driven by hand or by scripts: the plan and the steps are in
+  TODO-DEMO.md.
+- Widget playground in Lua inside of tiny-demo (an editor, Run, the widgets in
+  a window next to it): needs a multi-line editor widget and a Lua binding of
+  the widgets; after the rest of tiny-demo (see TODO-DEMO.md, step 8).
 
 ## Ideas that are not decided
 
