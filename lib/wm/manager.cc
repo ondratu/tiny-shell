@@ -2924,8 +2924,7 @@ void Manager::update_screen_blank()
                 [this] { return idle_time->idle(); },
                 // the lock covers the screen itself
                 [this] {
-                    return screen_blank->shown() || lock_guard->running() ||
-                           idle_inhibited();
+                    return screen_blank->shown() || lock_guard->running();
                 },
                 [this] { screen_blank->show(); }});
     }
@@ -3004,10 +3003,10 @@ void Manager::update_idle_lock()
         return;
     }
     if (!idle_lock) {
-        idle_lock = std::make_unique<IdleLock>(IdleLock::Hooks{
-                [this] { return idle_time->idle(); },
-                [this] { return lock_guard->running() || idle_inhibited(); },
-                [this] { lock_screen(); }});
+        idle_lock = std::make_unique<IdleLock>(
+                IdleLock::Hooks{[this] { return idle_time->idle(); },
+                                [this] { return lock_guard->running(); },
+                                [this] { lock_screen(); }});
     }
     idle_lock->set_limit(std::chrono::duration_cast<IdleLock::Duration>(limit));
     check_idle_lock();

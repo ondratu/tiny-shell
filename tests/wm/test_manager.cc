@@ -8636,23 +8636,21 @@ TEST_F(InhibitManagerTest, a_locked_screen_is_not_woken)
     EXPECT_GE(idle_now(), just_reset);
 }
 
-TEST_F(InhibitManagerTest, nothing_is_blanked_or_locked_while_it_is_held)
+TEST_F(InhibitManagerTest, a_dark_screen_is_locked_in_time_while_it_is_held)
 {
     start_with_inhibitor();
+    manager->set_lock_command("sleep 5");
     manager->set_display_off(std::chrono::minutes(60));
     manager->set_lock_delay(std::chrono::minutes(5));
-    if (manager->blank_lock == nullptr || manager->idle_lock == nullptr) {
+    if (manager->idle_lock == nullptr) {
         GTEST_SKIP() << "the X server has no IDLETIME counter";
     }
+    manager->screen_blank->show(); // dark: the idle time is not reset
     inhibitor->set(true);
-    // limits that are over at once
-    manager->blank_lock->set_limit(std::chrono::milliseconds(1));
-    manager->idle_lock->set_limit(std::chrono::milliseconds(1));
-    usleep(20 * 1000);
-    manager->check_screen_blank();
+    manager->idle_lock->set_limit(std::chrono::milliseconds(100));
+    idle_after_a_while();
     manager->check_idle_lock();
-    EXPECT_FALSE(manager->screen_blank->shown());
-    EXPECT_FALSE(manager->lock_guard->running());
+    EXPECT_TRUE(manager->lock_guard->running());
 }
 
 TEST_F(InhibitManagerTest, an_inhibitor_that_is_taken_away_holds_nothing)
