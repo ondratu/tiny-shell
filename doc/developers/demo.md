@@ -71,8 +71,8 @@ the font of the theme can't be opened.
 | `inhibit state` | whether this program inhibits now |
 | `dialog open [NAME]` | opens a dialog of the main window, modal unless `modal=0`, and checks what the window manager does with it |
 | `dialog close [NAME]` | closes it |
-| `tray add [KIND]` | adds a status icon with a menu; the only kind is `sni` |
-| `tray remove [KIND]` | removes it |
+| `tray add [KIND]` | adds a status icon with a menu, of the kind `sni` (default) or `xembed` |
+| `tray remove [KIND]` | removes the icon of the kind |
 | `theme set light\|dark` | changes the variant of the theme of `tiny-demo`; the result is `manual`, a person looks at the windows |
 
 `notify` follows the
@@ -113,6 +113,16 @@ still waits. Every item has a D-Bus connection of its own, which `tray remove`
 closes: the AppIndicator extension of GNOME keeps an item whose name alone was
 released.
 
+`tray add xembed` follows the
+[System Tray Protocol](https://specifications.freedesktop.org/systemtray-spec/latest/)
+and [XEMBED](https://specifications.freedesktop.org/xembed-spec/latest/):
+the icon asks the owner of `_NET_SYSTEM_TRAY_S<screen>` to be docked, with the
+visual of `_NET_SYSTEM_TRAY_VISUAL`. `ok` means that the tray took the window
+and sent `XEMBED_EMBEDDED_NOTIFY` within three seconds, whether the icon is
+seen is for a person. It is `unsupported` when there is no tray. The left and
+the middle button are told as events, the right one opens the menu, the same
+as that of `sni`, which `tiny-demo` draws itself.
+
 `theme set` changes `tiny-demo` only: there is no standard way for an
 application to change the theme of the desktop.
 
@@ -131,9 +141,9 @@ What happens by itself is printed as a line of its own, between the replies:
 | `notification.token` | `id`, `token` (the activation token) |
 | `inhibit.lost` | `cookie`: the service that held the inhibition is gone |
 | `dialog.closed` | `name`: a person or the window manager closed the dialog |
-| `tray.activated` | `kind`, `how`: `activate`, `secondary`, `context` with `x` and `y`, or `scroll` with `delta` and `orientation` |
+| `tray.activated` | `kind`, `how`: `activate`, `secondary`, `context` with `x` and `y`, or `scroll` with `delta` and `orientation`; `xembed` tells the first two only |
 | `tray.menu` | `kind`, `item` (the label), `checked` for "Checked" |
-| `tray.removed` | `kind`, `by`: the menu, the watcher that is gone, or the connection of the item that is closed |
+| `tray.removed` | `kind`, `by`: the menu, the watcher that is gone or the connection of the item that is closed (`sni`), the tray (`xembed`) |
 
 Only the signals of the notifications of this run are told. An event is seen
 only while the program runs:

@@ -181,13 +181,13 @@ reference environment. A feature is "proven" only after that run.
 - [x] `--run`, `list`; `wm info`; an empty window.
 
 ### 2. The smallest useful version
-- [ ] A window with one row per feature: a switch or a button, and the last
+- [x] A window with one row per feature: a switch or a button, and the last
       result. A switch widget in the toolkit.
 - [x] `notify send/close/caps` and its signals.
 - [x] `inhibit on/off`.
 - [x] `dialog open modal=0/1`.
 - [x] `theme set`.
-- [ ] `tray add/remove`, first `kind=sni`, then `kind=xembed`, each with a
+- [x] `tray add/remove`, first `kind=sni`, then `kind=xembed`, each with a
       small menu.
 - [ ] Checked by hand in GNOME Shell.
 
