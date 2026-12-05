@@ -131,9 +131,10 @@ $(info Lua was not found: tiny-shell is built without plugins, LUA=no hides this
 endif
 endif
 
-# D-Bus (libdbus-1) is what logind and the status icons of modern applications
-# need (lib/dbus/): DBUS=auto (the default) uses it when pkg-config finds
-# dbus-1, yes insists on it, no builds a shell without it.
+# D-Bus (libdbus-1) is what logind, the status icons of modern applications and
+# videos that keep the display on need (lib/dbus/): DBUS=auto (the default) uses
+# it when pkg-config finds dbus-1, yes insists on it, no builds a shell without
+# it.
 DBUS ?= auto
 ifneq ($(ASK_DEPS)/$(DBUS),/no)
 DBUS_FOUND := $(shell pkg-config --exists dbus-1 2>/dev/null && echo 1)
@@ -146,8 +147,9 @@ DBUS_DEFS := -DTINY_HAVE_DBUS
 else ifeq ($(DBUS)$(DEPS_ONLY),yes)
 $(error DBUS=yes, but libdbus-1 was not found (libdbus-1-dev, dbus-devel, dbus-dev, dbus))
 else ifndef DEPS_ONLY
-DBUS_NOTICE = D-Bus (dbus-1) was not found: tiny-shell is built without logind \
-    and without the status icons of modern applications, DBUS=no hides this notice
+DBUS_NOTICE = D-Bus (dbus-1) was not found: tiny-shell is built without logind, \
+    the status icons of modern applications and videos that keep the display on, \
+    DBUS=no hides this notice
 $(info $(DBUS_NOTICE))
 endif
 endif
@@ -327,7 +329,7 @@ help:
 	@echo "           HARDEN=1 (hardening flags for a release build)"
 	@echo "           LUA=auto|yes|no (Lua 5.3 or newer for the plugins of the panel)"
 	@echo "           PAM=auto|yes|no (libpam for tiny-lock-auth), UNIX_CHKPWD=/path (the helper of PAM)"
-	@echo "           DBUS=auto|yes|no (libdbus-1 for logind and the status icons of applications)"
+	@echo "           DBUS=auto|yes|no (libdbus-1 for logind, the status icons of applications and videos)"
 
 examples: $(EXAMPLES)
 
