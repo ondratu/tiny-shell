@@ -17,9 +17,9 @@ namespace tiny::demo {
 
 Loop::Loop(::Display* display_arg): display(display_arg) {}
 
-void Loop::add(tiny::XftWindow& window)
+void Loop::add(tiny::XftWindow& window, std::function<void()> closed)
 {
-    windows[window.get_window()] = &window;
+    windows[window.get_window()] = {&window, std::move(closed)};
 }
 
 void Loop::remove(const tiny::XftWindow& window)
@@ -36,8 +36,15 @@ void Loop::dispatch(XEvent& e)
     const std::pair<uint16_t, ::Window> key(e.type, tiny::window_of_event(e));
     tiny::handlers.call_handler(key, e);
     const auto it = windows.find(e.xany.window);
-    if (it != windows.end()) {
-        it->second->handle(e);
+    if (it == windows.end()) {
+        return;
+    }
+    tiny::XftWindow& window = *it->second.window;
+    const bool ran = window.is_running();
+    window.handle(e);
+    if (ran && !window.is_running() && it->second.closed) {
+        const auto closed = it->second.closed; // it may remove the window
+        closed();
     }
 }
 

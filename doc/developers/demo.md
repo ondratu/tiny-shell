@@ -48,7 +48,8 @@ runs gives one line of JSON, also the one that waits when the window is closed
 
 `reason` says why for all but `ok`. The exit status is 0 when all passed, 1
 when a check failed (with `--strict` also when something is not supported), 2
-for a wrong command line, command or argument, 3 when there is no display.
+for a wrong command line, command or argument, 3 when there is no display or
+the font of the theme can't be opened.
 
 ## Commands
 
@@ -62,7 +63,9 @@ for a wrong command line, command or argument, 3 when there is no display.
 | `inhibit on` | asks that the session does not become idle (`reason=`); `data.cookie` |
 | `inhibit off` | gives the inhibition back |
 | `inhibit state` | whether this program inhibits now |
-| `theme set light\|dark` | changes the variant of the theme of `tiny-demo`; the result is `manual`, a person looks at the window |
+| `dialog open [NAME]` | opens a dialog of the main window, modal unless `modal=0`, and checks what the window manager does with it |
+| `dialog close [NAME]` | closes it |
+| `theme set light\|dark` | changes the variant of the theme of `tiny-demo`; the result is `manual`, a person looks at the windows |
 
 `notify` follows the
 [Desktop Notifications Specification](https://specifications.freedesktop.org/notification-spec/latest/),
@@ -79,7 +82,16 @@ inhibited the idle time before: the session manager does not tell whose an
 inhibition is. The inhibition ends with the program, so a
 script that is to be watched needs a `sleep` after it.
 
-A notification is not closed when the program ends.
+A notification is not closed when the program ends; the dialogs are.
+
+A dialog has `WM_TRANSIENT_FOR`, the type `_NET_WM_WINDOW_TYPE_DIALOG` and,
+when it is modal, `_NET_WM_STATE_MODAL`, all set before it is shown. Within two
+seconds the window manager has to list it in `_NET_CLIENT_LIST_STACKING` above
+the main window, and the dialog has to be modal if it was asked to be and not
+otherwise; `data.focused` only tells whether it is the active window. It is
+`unsupported` without a manager that follows EWMH or supports the modal state,
+and `manual` when the stacking can't be read. `tiny-demo` blocks no input of
+the main window itself, so a click there shows what the window manager does.
 
 `theme set` changes `tiny-demo` only: there is no standard way for an
 application to change the theme of the desktop.
@@ -98,6 +110,7 @@ What happens by itself is printed as a line of its own, between the replies:
 | `notification.action` | `id`, `action` (the key) |
 | `notification.token` | `id`, `token` (the activation token) |
 | `inhibit.lost` | `cookie`: the service that held the inhibition is gone |
+| `dialog.closed` | `name`: a person or the window manager closed the dialog |
 
 Only the signals of the notifications of this run are told. An event is seen
 only while the program runs:

@@ -2,11 +2,13 @@
 
 #include <exception>
 #include <functional>
+#include <optional>
 #include <ostream>
 
 #include "dbus/connect.h"
 
 #include "demo/core_commands.h"
+#include "demo/dialog.h"
 #include "demo/inhibit.h"
 #include "demo/loop.h"
 #include "demo/main_window.h"
@@ -16,6 +18,7 @@
 #include "demo/theme_commands.h"
 #include "demo/wm_info.h"
 #include "display.h"
+#include "theme.h"
 
 namespace tiny::demo {
 
@@ -33,7 +36,7 @@ constexpr const char* usage =
         "A script has one command a line or separated by \";\", e.g.\n"
         "       tiny-demo --run 'wm info; sleep 1'\n"
         "Every command gives one line of JSON. Exit status: 0 all passed,\n"
-        "1 a check failed, 2 a wrong command, 3 no display.\n";
+        "1 a check failed, 2 a wrong command, 3 no display or no font.\n";
 
 //! What lives as long as the program: the loop, the features and their
 //! commands
@@ -49,12 +52,14 @@ struct Program {
                                        &why);
         }),
         notifications(session, loop.get_timers(), emitter()),
-        inhibit(session, loop.get_timers(), emitter())
+        inhibit(session, loop.get_timers(), emitter()),
+        dialogs(loop, emitter())
     {
         add_core_commands(registry, loop.get_timers());
         add_wm_commands(registry);
         notifications.add_commands(registry);
         inhibit.add_commands(registry);
+        dialogs.add_commands(registry);
         add_theme_commands(registry, [this] {
             if (repaint) {
                 repaint();
@@ -78,8 +83,17 @@ struct Program {
     Emit on_event;
     Notifications notifications;
     Inhibit inhibit;
+    Dialogs dialogs;
     std::function<void()> repaint; //!< the colors of the theme in the windows
     Registry registry;
+};
+
+//! The fonts of the theme while it lives; closed before the display is
+struct ThemeFonts {
+    ThemeFonts() { tiny::theme.init(); }
+    ~ThemeFonts() { tiny::theme.release(); }
+    ThemeFonts(const ThemeFonts&) = delete;
+    ThemeFonts& operator=(const ThemeFonts&) = delete;
 };
 
 } // namespace
@@ -151,10 +165,12 @@ int run_program(const std::vector<std::string>& args, std::ostream& out,
         }
     }
 
+    std::optional<ThemeFonts> fonts;
     try {
         if (tiny::Display::live_serial() == 0) {
             tiny::Display::init();
         }
+        fonts.emplace();
     } catch (const std::exception& e) {
         err << "tiny-demo: " << e.what() << "\n";
         return exit_no_display;
@@ -163,7 +179,11 @@ int run_program(const std::vector<std::string>& args, std::ostream& out,
     Program program(tiny::get_display(), connect);
     MainWindow window(tiny::get_display());
     program.loop.add(window);
-    program.repaint = [&window] { window.restyle(); };
+    program.dialogs.set_parent(window.get_window());
+    program.repaint = [&program, &window] {
+        window.restyle();
+        program.dialogs.restyle();
+    };
     window.show();
 
     if (options.mode == Options::Mode::Window) {

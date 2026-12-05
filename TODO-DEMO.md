@@ -102,7 +102,7 @@ tiny-demo list                         # commands and their arguments
 - `wait EVENT timeout=5` and `expect KEY=VALUE` make a script a test without
   another program.
 - Exit status: 0 all passed, 1 a check failed, 2 a wrong command or script,
-  3 no display or no connection. `--strict` counts `unsupported` as failed,
+  3 no display, no font or no connection. `--strict` counts `unsupported` as failed,
   `--report FILE` writes all results.
 - `--headless` shows no main window; the commands make their own windows.
 - Objects that a script makes have names (`window open name=a type=dialog
@@ -185,7 +185,7 @@ reference environment. A feature is "proven" only after that run.
       result. A switch widget in the toolkit.
 - [x] `notify send/close/caps` and its signals.
 - [x] `inhibit on/off`.
-- [ ] `dialog open modal=0/1`.
+- [x] `dialog open modal=0/1`.
 - [x] `theme set`.
 - [ ] `tray add/remove`, first `kind=sni`, then `kind=xembed`, each with a
       small menu.

@@ -2,6 +2,8 @@
 
 #include <unistd.h>
 
+#include <memory>
+
 #include "demo/loop.h"
 
 using namespace std::chrono_literals;
@@ -54,6 +56,28 @@ TEST(DemoLoopTest, the_events_go_to_the_windows_and_the_handlers)
     loop.run_until([&] { return first.keys == 2; });
     EXPECT_EQ(second.keys, 1);
     EXPECT_EQ(handled, 2);
+}
+
+TEST(DemoLoopTest, a_window_that_an_event_closed_is_told_once)
+{
+    tiny::demo::Loop loop(tiny::get_display());
+    auto window = std::make_unique<TestWindow>();
+    const ::Window id = window->get_window();
+    int told = 0;
+    loop.add(*window, [&] {
+        ++told;
+        loop.remove(*window);
+        window.reset();
+    });
+    XEvent close = make_event(ClientMessage);
+    close.xany.display = tiny::get_display(); // XFilterEvent() reads it
+    close.xclient.window = id;
+    close.xclient.format = 32;
+    close.xclient.data.l[0] = static_cast<long>(
+            XInternAtom(tiny::get_display(), "WM_DELETE_WINDOW", False));
+    loop.dispatch(close);
+    loop.dispatch(close);
+    EXPECT_EQ(told, 1);
 }
 
 TEST(DemoLoopTest, the_timers_and_the_descriptors_are_served)

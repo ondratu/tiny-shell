@@ -122,6 +122,16 @@ TEST(DemoProgramTest, the_events_of_a_script_are_printed_between_the_replies)
             << out.str();
 }
 
+TEST(DemoProgramTest, the_window_has_the_dialogs_and_the_theme)
+{
+    const Ran ran({"--run", "theme set light; dialog open; theme set dark; "
+                            "dialog close"});
+    EXPECT_EQ(ran.status, 0) << ran.out.str();
+    EXPECT_NE(ran.out.str().find(R"("command":"dialog close","status":"ok")"),
+              std::string::npos)
+            << ran.out.str();
+}
+
 TEST(DemoProgramTest, the_window_ends_when_it_is_asked_to_close)
 {
     // what the tests before have not sent yet would map their windows now

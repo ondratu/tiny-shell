@@ -29,8 +29,9 @@ class Loop {
     tiny::Timers& get_timers() { return timers; }
     tiny::FdWatch& get_watches() { return watches; }
 
-    //! Give the events of the window to it, until `remove()`
-    void add(tiny::XftWindow& window);
+    //! Give the events of the window to it, until `remove()`; `closed` is
+    //! called after an event that closed it, and may remove and destroy it
+    void add(tiny::XftWindow& window, std::function<void()> closed = {});
     void remove(const tiny::XftWindow& window);
 
     void dispatch(XEvent& e);
@@ -52,7 +53,11 @@ class Loop {
     ::Display* display;
     tiny::Timers timers;
     tiny::FdWatch watches;
-    std::map<::Window, tiny::XftWindow*> windows;
+    struct Added {
+        tiny::XftWindow* window;
+        std::function<void()> closed;
+    };
+    std::map<::Window, Added> windows;
 };
 
 } // namespace tiny::demo

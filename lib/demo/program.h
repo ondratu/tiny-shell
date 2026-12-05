@@ -37,7 +37,7 @@ bool parse_options(const std::vector<std::string>& args, Options& options,
  * program. The replies go to `out`, what is wrong with the program itself to
  * `err`. It opens the display when it needs one and none is open. Returns the
  * exit status: 0 all passed, 1 a check failed, 2 a wrong command line or
- * script, 3 no display. Without `connect` the session bus is the one of the
+ * script, 3 no display or no font. Without `connect` the session bus is the one of the
  * environment.
  */
 int run_program(const std::vector<std::string>& args, std::ostream& out,
