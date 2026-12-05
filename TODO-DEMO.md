@@ -183,8 +183,8 @@ reference environment. A feature is "proven" only after that run.
 ### 2. The smallest useful version
 - [ ] A window with one row per feature: a switch or a button, and the last
       result. A switch widget in the toolkit.
-- [ ] `notify send/close/caps` and its signals.
-- [ ] `inhibit on/off`.
+- [x] `notify send/close/caps` and its signals.
+- [x] `inhibit on/off`.
 - [ ] `dialog open modal=0/1`.
 - [ ] `theme set`.
 - [ ] `tray add/remove`, first `kind=sni`, then `kind=xembed`, each with a
@@ -197,6 +197,8 @@ reference environment. A feature is "proven" only after that run.
 - [ ] Tests of the program against the fake bus and Xvfb without a window
       manager; a notification server of `python3-dbusmock` as an optional test.
 - [ ] A log of commands, replies and events in the window (a text view widget).
+- [ ] A countdown of the idle time (XScreenSaver extension) next to an
+      inhibition, where only a person can see whether it holds.
 
 ### 4. Reference
 - [ ] Scripts of all cases of steps 2 and 3, run in GNOME Shell, reports saved.

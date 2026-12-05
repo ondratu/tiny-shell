@@ -3,10 +3,15 @@
 #include <exception>
 #include <ostream>
 
+#include "dbus/connect.h"
+
 #include "demo/core_commands.h"
+#include "demo/inhibit.h"
 #include "demo/loop.h"
 #include "demo/main_window.h"
+#include "demo/notifications.h"
 #include "demo/runner.h"
+#include "demo/session_bus.h"
 #include "demo/wm_info.h"
 #include "display.h"
 
@@ -28,15 +33,44 @@ constexpr const char* usage =
         "Every command gives one line of JSON. Exit status: 0 all passed,\n"
         "1 a check failed, 2 a wrong command, 3 no display.\n";
 
-//! What lives as long as the program: the loop and the commands
+//! What lives as long as the program: the loop, the features and their
+//! commands
 struct Program {
-    explicit Program(::Display* display): loop(display)
+    explicit Program(::Display* display, const BusConnect& connect = {}):
+        loop(display),
+        session([this, connect](std::string& why) {
+            if (connect) {
+                return connect(loop.get_timers(), loop.get_watches(), why);
+            }
+            return tiny::dbus::connect(tiny::dbus::BusType::Session,
+                                       loop.get_timers(), loop.get_watches(),
+                                       &why);
+        }),
+        notifications(session, loop.get_timers(), emitter()),
+        inhibit(session, loop.get_timers(), emitter())
     {
         add_core_commands(registry, loop.get_timers());
         add_wm_commands(registry);
+        notifications.add_commands(registry);
+        inhibit.add_commands(registry);
     }
 
+    //! The events of the features go to whatever listens at the time
+    Emit emitter()
+    {
+        return [this](const std::string& event, const Json& data) {
+            if (on_event) {
+                on_event(event, data);
+            }
+        };
+    }
+
+    // in this order: what uses another is destroyed before it
     Loop loop;
+    SessionBus session;
+    Emit on_event;
+    Notifications notifications;
+    Inhibit inhibit;
     Registry registry;
 };
 
@@ -79,7 +113,7 @@ bool parse_options(const std::vector<std::string>& args, Options& options,
 }
 
 int run_program(const std::vector<std::string>& args, std::ostream& out,
-                std::ostream& err)
+                std::ostream& err, const BusConnect& connect)
 {
     Options options;
     std::string error;
@@ -118,7 +152,7 @@ int run_program(const std::vector<std::string>& args, std::ostream& out,
         return exit_no_display;
     }
 
-    Program program(tiny::get_display());
+    Program program(tiny::get_display(), connect);
     MainWindow window(tiny::get_display());
     program.loop.add(window);
     window.show();
@@ -127,6 +161,9 @@ int run_program(const std::vector<std::string>& args, std::ostream& out,
         program.loop.run_until([&window] { return !window.is_running(); });
         return exit_passed;
     }
+    program.on_event = [&print](const std::string& event, const Json& data) {
+        print(event_line(event, data));
+    };
     Runner runner(program.registry, print, options.strict);
     runner.load(options.script);
     runner.start({});

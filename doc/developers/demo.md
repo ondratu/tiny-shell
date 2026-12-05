@@ -56,6 +56,51 @@ for a wrong command line, command or argument, 3 when there is no display.
 | ------- | ------------ |
 | `wm info` | the name of the window manager, `_NET_SUPPORTED`, the desktops, the work area, the screen, the monitors and the session; `unsupported` without a manager that follows [EWMH](https://specifications.freedesktop.org/wm-spec/latest/) |
 | `sleep SECONDS` | waits, the events go on meanwhile |
+| `notify send SUMMARY` | sends a notification, `data.id` is its id. `body=`, `icon=`, `app=`, `urgency=low\|normal\|critical`, `category=`, `transient=1`, `timeout=` (milliseconds, `0` never, `-1` as the server likes), `actions=key:Label,key:Label`, `replace=ID\|last` |
+| `notify close [ID]` | closes it (without an id the last one) and waits for `NotificationClosed` with the reason 3 |
+| `notify caps` | the capabilities, the name and the versions of the server |
+| `inhibit on` | asks that the session does not become idle (`reason=`); `data.cookie` |
+| `inhibit off` | gives the inhibition back |
+| `inhibit state` | whether this program inhibits now |
+
+`notify` follows the
+[Desktop Notifications Specification](https://specifications.freedesktop.org/notification-spec/latest/),
+`inhibit` the
+[Idle Inhibition Service](https://specifications.freedesktop.org/idle-inhibit-spec/latest/)
+(`org.freedesktop.ScreenSaver`). Both are `unsupported` without a session bus,
+without the service, and in a build with `DBUS=no`; only `inhibit state`, which
+asks nobody, is always `ok`.
+
+Where the session manager of GNOME runs, `inhibit on` asks it whether the idle
+time really is inhibited (`ok` or `fail`). Elsewhere the result is `manual`:
+see whether the screen stays on. It is `manual` also when something else
+inhibited the idle time before: the session manager does not tell whose an
+inhibition is. The inhibition ends with the program, so a
+script that is to be watched needs a `sleep` after it.
+
+A notification is not closed when the program ends.
+
+## Events
+
+What happens by itself is printed as a line of its own, between the replies:
+
+```json
+{"event":"notification.action","data":{"id":12,"action":"open"}}
+```
+
+| Event | Data |
+| ----- | ---- |
+| `notification.closed` | `id`, `reason` (the number) and `why`: `expired`, `dismissed`, `closed`, `undefined` |
+| `notification.action` | `id`, `action` (the key) |
+| `notification.token` | `id`, `token` (the activation token) |
+| `inhibit.lost` | `cookie`: the service that held the inhibition is gone |
+
+Only the signals of the notifications of this run are told. An event is seen
+only while the program runs:
+
+```sh
+build/tiny-demo --run 'notify send Choose actions=yes:Yes,no:No; sleep 20'
+```
 
 `tiny-demo` is an X11 program. In a Wayland session it runs through Xwayland,
 and `wm info` says what the session tells about itself.

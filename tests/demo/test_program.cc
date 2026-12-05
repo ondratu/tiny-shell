@@ -1,9 +1,12 @@
 #include "helpers.h"
 
+#include <chrono>
+#include <functional>
 #include <sstream>
 #include <thread>
 
 #include "demo/program.h"
+#include "fake_bus.h"
 
 using tiny::demo::Options;
 
@@ -72,8 +75,57 @@ TEST(DemoProgramTest, a_script_runs_and_gives_a_line_for_every_command)
     EXPECT_EQ(Ran({"--strict", "--run", "wm info"}).status, 1);
 }
 
+TEST(DemoProgramTest, without_a_session_bus_its_commands_are_unsupported)
+{
+    // never the bus of the one who runs the tests
+    const EnvVar bus("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent");
+    const Ran ran({"--run", "notify caps; inhibit state"});
+    EXPECT_EQ(ran.status, 0) << ran.out.str();
+    EXPECT_NE(ran.out.str().find(R"("status":"unsupported")"),
+              std::string::npos);
+    EXPECT_EQ(Ran({"--strict", "--run", "inhibit on"}).status, 1);
+}
+
+TEST(DemoProgramTest, the_events_of_a_script_are_printed_between_the_replies)
+{
+    using Message = FakeDaemon::Message;
+    using Value = FakeDaemon::Value;
+    constexpr const char* server = ":1.5";
+    FakeDaemon daemon;
+    daemon.owners["org.freedesktop.Notifications"] = server;
+    daemon.answer("Notify", {Value::uint32(7)});
+    daemon.on("CloseNotification", [&daemon](const Message& call) {
+        daemon.signal(server, "/org/freedesktop/Notifications",
+                      "org.freedesktop.Notifications", "NotificationClosed",
+                      {Value::uint32(7), Value::uint32(3)});
+        return Message::reply_to(call, {});
+    });
+    // the daemon is served by the loop of the program
+    std::function<void(tiny::Timers&)> serve = [&](tiny::Timers& timers) {
+        timers.after(std::chrono::milliseconds(2),
+                     [&serve, &timers] { serve(timers); });
+        daemon.pump();
+    };
+    const tiny::demo::BusConnect connect = [&](tiny::Timers& timers,
+                                               tiny::FdWatch&, std::string&) {
+        auto bus = daemon.connect(timers);
+        serve(timers);
+        return bus;
+    };
+    std::ostringstream out;
+    std::ostringstream err;
+    EXPECT_EQ(tiny::demo::run_program({"--run", "notify send Hi; notify close"},
+                                      out, err, connect),
+              0);
+    EXPECT_NE(out.str().find(R"({"event":"notification.closed")"),
+              std::string::npos)
+            << out.str();
+}
+
 TEST(DemoProgramTest, the_window_ends_when_it_is_asked_to_close)
 {
+    // what the tests before have not sent yet would map their windows now
+    XSync(tiny::get_display(), False);
     // the request waits on the root until the window is there, then it is sent
     ::Display* other = XOpenDisplay(nullptr);
     ASSERT_NE(other, nullptr);
