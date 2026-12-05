@@ -71,6 +71,8 @@ the font of the theme can't be opened.
 | `inhibit state` | whether this program inhibits now |
 | `dialog open [NAME]` | opens a dialog of the main window, modal unless `modal=0`, and checks what the window manager does with it |
 | `dialog close [NAME]` | closes it |
+| `tray add [KIND]` | adds a status icon with a menu; the only kind is `sni` |
+| `tray remove [KIND]` | removes it |
 | `theme set light\|dark` | changes the variant of the theme of `tiny-demo`; the result is `manual`, a person looks at the windows |
 
 `notify` follows the
@@ -99,6 +101,18 @@ supports the modal state, and `manual` when the stacking can't be read.
 `tiny-demo` blocks no input of the main window itself, so a click there shows
 what the window manager does.
 
+`tray add sni` follows the
+[StatusNotifierItem Specification](https://specifications.freedesktop.org/status-notifier-item-spec/latest/)
+with a menu of `com.canonical.dbusmenu`. The hosts that exist use the names
+`org.kde` and not the `org.freedesktop` of the text: the watcher of `org.kde` is
+asked first. `ok` means that the watcher lists the item, whether the icon is
+seen and its menu opens is for a person. It is `unsupported` without a watcher
+or without a host. The menu has "Say hello", a separator, "Checked" and "Remove
+icon"; `tray add` fails when the watcher goes or "Remove icon" is chosen while it
+still waits. Every item has a D-Bus connection of its own, which `tray remove`
+closes: the AppIndicator extension of GNOME keeps an item whose name alone was
+released.
+
 `theme set` changes `tiny-demo` only: there is no standard way for an
 application to change the theme of the desktop.
 
@@ -117,6 +131,9 @@ What happens by itself is printed as a line of its own, between the replies:
 | `notification.token` | `id`, `token` (the activation token) |
 | `inhibit.lost` | `cookie`: the service that held the inhibition is gone |
 | `dialog.closed` | `name`: a person or the window manager closed the dialog |
+| `tray.activated` | `kind`, `how`: `activate`, `secondary`, `context` with `x` and `y`, or `scroll` with `delta` and `orientation` |
+| `tray.menu` | `kind`, `item` (the label), `checked` for "Checked" |
+| `tray.removed` | `kind`, `by`: the menu, the watcher that is gone, or the connection of the item that is closed |
 
 Only the signals of the notifications of this run are told. An event is seen
 only while the program runs:

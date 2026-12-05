@@ -13,22 +13,18 @@ namespace tiny::demo {
 
 Features::Features(::Display* display, const BusConnect& connect):
     loop(display),
-    session([this, connect](std::string& why) {
-        if (connect) {
-            return connect(loop.get_timers(), loop.get_watches(), why);
-        }
-        return tiny::dbus::connect(tiny::dbus::BusType::Session,
-                                   loop.get_timers(), loop.get_watches(), &why);
-    }),
+    session(connector(connect)),
     notifications(session, loop.get_timers(), emitter()),
     inhibit(session, loop.get_timers(), emitter()),
-    dialogs(loop, emitter())
+    dialogs(loop, emitter()),
+    tray(session, connector(connect), loop.get_timers(), emitter())
 {
     add_core_commands(registry, loop.get_timers());
     add_wm_commands(registry);
     notifications.add_commands(registry);
     inhibit.add_commands(registry);
     dialogs.add_commands(registry);
+    tray.add_commands(registry);
     add_theme_commands(registry, [this] {
         if (repaint) {
             repaint();
@@ -44,17 +40,26 @@ std::vector<Row> Features::rows()
               {"Close", "notify close"},
               {"Capabilities", "notify caps"}},
              std::nullopt,
-             "notification."},
+             "notification.",
+             ""},
             {"Inhibit idle",
              {},
              Row::Toggle{"inhibit on", "inhibit off",
                          [this] { return inhibit.active(); }},
-             "inhibit."},
+             "inhibit.",
+             ""},
+            {"Tray icon (SNI)",
+             {},
+             Row::Toggle{"tray add sni", "tray remove sni",
+                         [this] { return tray.has_sni(); }},
+             "tray.",
+             R"("kind":"sni")"},
             {"Dialog",
              {{"Modal", "dialog open modal modal=1"},
               {"Not modal", "dialog open plain modal=0"}},
              std::nullopt,
-             "dialog."},
+             "dialog.",
+             ""},
             {"Light theme",
              {},
              Row::Toggle{"theme set light", "theme set dark",
@@ -62,8 +67,9 @@ std::vector<Row> Features::rows()
                              return tiny::theme.get_variant() ==
                                     tiny::Variant::Light;
                          }},
+             "",
              ""},
-            {"Window manager", {{"Info", "wm info"}}, std::nullopt, ""}};
+            {"Window manager", {{"Info", "wm info"}}, std::nullopt, "", ""}};
 }
 
 void Features::click(const std::string& command,
@@ -83,6 +89,17 @@ void Features::click(const std::string& command,
         print(reply_line(name, result));
         done(result);
     });
+}
+
+SessionBus::Connect Features::connector(const BusConnect& connect)
+{
+    return [this, connect](std::string& why) {
+        if (connect) {
+            return connect(loop.get_timers(), loop.get_watches(), why);
+        }
+        return tiny::dbus::connect(tiny::dbus::BusType::Session,
+                                   loop.get_timers(), loop.get_watches(), &why);
+    };
 }
 
 Emit Features::emitter()

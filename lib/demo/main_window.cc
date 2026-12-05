@@ -10,11 +10,11 @@ namespace tiny::demo {
 namespace {
 
 // at the scale 1
-constexpr int start_width = 840;
+constexpr int start_width = 860;
 constexpr int margin = 12;
 constexpr int gap = 8;
 constexpr int row_height = 30;
-constexpr int title_width = 170;
+constexpr int title_width = 190;
 constexpr int controls_width = 380;
 constexpr int button_width = 120;
 constexpr int switch_width = 52;
@@ -151,7 +151,8 @@ void MainWindow::paint()
 void MainWindow::tell(const std::string& event, const Json& data)
 {
     for (Shown& one : shown) {
-        if (!one.row.events.empty() && event.rfind(one.row.events, 0) == 0) {
+        if (!one.row.events.empty() && event.rfind(one.row.events, 0) == 0 &&
+            data.dump().find(one.row.marked) != std::string::npos) {
             one.text = event + " " + data.dump();
             show_status(one);
             show_detail(one.text);

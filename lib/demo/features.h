@@ -15,6 +15,7 @@
 #include "demo/notifications.h"
 #include "demo/registry.h"
 #include "demo/session_bus.h"
+#include "demo/tray.h"
 #include "fd_watch.h"
 #include "timers.h"
 
@@ -55,12 +56,15 @@ class Features {
     Notifications notifications;
     Inhibit inhibit;
     Dialogs dialogs;
+    Tray tray;
     std::function<void()> repaint; //!< the colors of the theme in the windows
     Registry registry;
 
   private:
     //! The events of the features go to whatever listens at the time
     Emit emitter();
+    //! Makes connections to the session bus
+    SessionBus::Connect connector(const BusConnect& connect);
 };
 
 } // namespace tiny::demo

@@ -17,10 +17,12 @@ class DemoMainWindowTest : public ::testing::Test {
         return {{"Thing",
                  {{"Do", "thing do"}, {"Undo", "thing undo"}},
                  std::nullopt,
-                 "thing."},
+                 "thing.",
+                 ""},
                 {"State",
                  {},
                  Row::Toggle{"state on", "state off", [this] { return on; }},
+                 "",
                  ""}};
     }
 
@@ -120,6 +122,17 @@ TEST_F(DemoMainWindowTest, an_event_is_shown_in_the_row_of_its_feature)
     window.tell("other.happened", Json::object());
     EXPECT_EQ(window.status(0), R"(thing.happened {"id":2})");
     EXPECT_EQ(window.status(1), "");
+}
+
+TEST_F(DemoMainWindowTest, a_row_may_take_only_the_events_with_a_mark)
+{
+    MainWindow marked(tiny::get_display(),
+                      {{"One", {}, std::nullopt, "thing.", R"("kind":"a")"},
+                       {"Two", {}, std::nullopt, "thing.", R"("kind":"b")"}},
+                      [](const std::string&, const Done&) {});
+    marked.tell("thing.happened", Json::object().set("kind", "b"));
+    EXPECT_EQ(marked.status(0), "");
+    EXPECT_EQ(marked.status(1), R"(thing.happened {"kind":"b"})");
 }
 
 TEST_F(DemoMainWindowTest, a_long_result_is_kept_whole_and_shown_below)

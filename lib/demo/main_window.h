@@ -34,6 +34,8 @@ struct Row {
     std::optional<Toggle> toggle;
     //! The events whose name starts with this are shown in the row; "" none
     std::string events;
+    //! Of those only the ones whose data has this text; "" all
+    std::string marked;
 };
 
 /**
