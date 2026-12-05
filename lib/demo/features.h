@@ -5,11 +5,13 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "dbus/bus.h"
 #include "demo/dialog.h"
 #include "demo/inhibit.h"
 #include "demo/loop.h"
+#include "demo/main_window.h"
 #include "demo/notifications.h"
 #include "demo/registry.h"
 #include "demo/session_bus.h"
@@ -36,6 +38,15 @@ class Features {
 
     Features(const Features&) = delete;
     Features& operator=(const Features&) = delete;
+
+    //! The rows of the main window
+    std::vector<Row> rows();
+
+    //! Run a command for a control of the window: `print` gets the same line
+    //! of the reply as a script gives, then `done` the result
+    void click(const std::string& command,
+               const std::function<void(const std::string&)>& print,
+               const Done& done) const;
 
     // in this order: what uses another is destroyed before it
     Loop loop;

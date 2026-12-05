@@ -8,11 +8,11 @@
 
 namespace tiny::demo {
 
-//! A window of tiny-demo: it has the background of the theme. Ctrl+Q and
-//! Ctrl+W close it.
+//! A window of tiny-demo: it has the background of the theme, the widgets are
+//! on it. Ctrl+Q and Ctrl+W close it.
 class DemoWindow : public tiny::XftWindow {
   public:
-    //! Take the colors of the theme again
+    //! Take the colors of the theme again, also of the widgets
     virtual void restyle() { update(); }
 
   protected:
@@ -21,10 +21,11 @@ class DemoWindow : public tiny::XftWindow {
     void paint() override;
     void on_key(XKeyEvent& e) override;
 
-  private:
-    //! The color of 0xRRGGBB, allocated once
+    //! The color of 0xRRGGBB
     XftColor& color(uint32_t rgb);
 
+  private:
+    //! The colors by 0xRRGGBB, each allocated once
     std::map<uint32_t, XftColor*> allocated;
 };
 

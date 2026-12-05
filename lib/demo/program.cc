@@ -6,7 +6,6 @@
 #include <ostream>
 
 #include "demo/features.h"
-#include "demo/loop.h"
 #include "demo/main_window.h"
 #include "demo/runner.h"
 #include "display.h"
@@ -27,7 +26,8 @@ constexpr const char* usage =
         "  --strict    a command that is not supported counts as failed\n"
         "A script has one command a line or separated by \";\", e.g.\n"
         "       tiny-demo --run 'wm info; sleep 1'\n"
-        "Every command gives one line of JSON. Exit status: 0 all passed,\n"
+        "Every command gives one line of JSON, also one that a button of the\n"
+        "window ran. Exit status: 0 all passed,\n"
         "1 a check failed, 2 a wrong command, 3 no display or no font.\n";
 
 //! The fonts of the theme while it lives; closed before the display is
@@ -37,6 +37,49 @@ struct ThemeFonts {
     ThemeFonts(const ThemeFonts&) = delete;
     ThemeFonts& operator=(const ThemeFonts&) = delete;
 };
+
+//! The window, with a script when the options have one; the display and the
+//! fonts of the theme are open
+int serve(const Options& options,
+          const std::function<void(const std::string&)>& print,
+          const BusConnect& connect)
+{
+    Features program(tiny::get_display(), connect);
+    MainWindow window(
+            tiny::get_display(), program.rows(),
+            [&program, &print](const std::string& command, const Done& done) {
+                program.click(command, print, done);
+            });
+    program.loop.add(window);
+    program.dialogs.set_parent(window.get_window());
+    program.repaint = [&program, &window] {
+        window.restyle();
+        program.dialogs.restyle();
+    };
+    program.on_event = [&print, &window](const std::string& event,
+                                         const Json& data) {
+        print(event_line(event, data));
+        window.tell(event, data);
+    };
+    window.show();
+
+    if (options.mode != Options::Mode::Run) {
+        program.loop.run_until([&window] {
+            window.sync();
+            return !window.is_running();
+        });
+        return exit_passed;
+    }
+    Runner runner(program.registry, print, options.strict);
+    runner.load(options.script);
+    runner.start({});
+    program.loop.run_until([&runner, &window] {
+        window.sync();
+        return runner.done() || !window.is_running();
+    });
+    runner.abort("the window was closed");
+    return runner.exit_status();
+}
 
 } // namespace
 
@@ -117,32 +160,7 @@ int run_program(const std::vector<std::string>& args, std::ostream& out,
         err << "tiny-demo: " << e.what() << "\n";
         return exit_no_display;
     }
-
-    Features program(tiny::get_display(), connect);
-    MainWindow window(tiny::get_display());
-    program.loop.add(window);
-    program.dialogs.set_parent(window.get_window());
-    program.repaint = [&program, &window] {
-        window.restyle();
-        program.dialogs.restyle();
-    };
-    window.show();
-
-    if (options.mode == Options::Mode::Window) {
-        program.loop.run_until([&window] { return !window.is_running(); });
-        return exit_passed;
-    }
-    program.on_event = [&print](const std::string& event, const Json& data) {
-        print(event_line(event, data));
-    };
-    Runner runner(program.registry, print, options.strict);
-    runner.load(options.script);
-    runner.start({});
-    program.loop.run_until([&runner, &window] {
-        return runner.done() || !window.is_running();
-    });
-    runner.abort("the window was closed");
-    return runner.exit_status();
+    return serve(options, print, connect);
 }
 
 } // namespace tiny::demo

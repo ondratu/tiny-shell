@@ -1,9 +1,13 @@
 #include "demo/features.h"
 
+#include <optional>
+
 #include "dbus/connect.h"
+#include "demo/command.h"
 #include "demo/core_commands.h"
 #include "demo/theme_commands.h"
 #include "demo/wm_info.h"
+#include "theme.h"
 
 namespace tiny::demo {
 
@@ -29,6 +33,55 @@ Features::Features(::Display* display, const BusConnect& connect):
         if (repaint) {
             repaint();
         }
+    });
+}
+
+std::vector<Row> Features::rows()
+{
+    return {{"Notification",
+             {{"Send", "notify send 'Hello from tiny-demo' "
+                       "body='A test notification' actions=ok:OK"},
+              {"Close", "notify close"},
+              {"Capabilities", "notify caps"}},
+             std::nullopt,
+             "notification."},
+            {"Inhibit idle",
+             {},
+             Row::Toggle{"inhibit on", "inhibit off",
+                         [this] { return inhibit.active(); }},
+             "inhibit."},
+            {"Dialog",
+             {{"Modal", "dialog open modal modal=1"},
+              {"Not modal", "dialog open plain modal=0"}},
+             std::nullopt,
+             "dialog."},
+            {"Light theme",
+             {},
+             Row::Toggle{"theme set light", "theme set dark",
+                         [] {
+                             return tiny::theme.get_variant() ==
+                                    tiny::Variant::Light;
+                         }},
+             ""},
+            {"Window manager", {{"Info", "wm info"}}, std::nullopt, ""}};
+}
+
+void Features::click(const std::string& command,
+                     const std::function<void(const std::string&)>& print,
+                     const Done& done) const
+{
+    std::string name = command;
+    std::vector<Statement> statements;
+    std::string error;
+    if (parse_script(command, statements, error) && statements.size() == 1) {
+        const auto invocation = registry.resolve(statements.front(), error);
+        if (invocation) {
+            name = invocation->command->name;
+        }
+    }
+    registry.run(command, [print, name, done](const Result& result) {
+        print(reply_line(name, result));
+        done(result);
     });
 }
 

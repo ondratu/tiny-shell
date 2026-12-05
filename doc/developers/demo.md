@@ -18,7 +18,13 @@ build/tiny-demo list            # the commands and their arguments
 build/tiny-demo --run 'wm info; sleep 1'
 ```
 
-Ctrl+Q or Ctrl+W close the window.
+## The window
+
+One row for every feature: buttons or a switch, and the last result or event of
+the row; the latest one is shown below the rows in more lines. The controls run
+the same commands as a script and print the same lines of JSON, where nothing
+is cut. The switches follow what a script does. The window is shown also while
+a script runs. Ctrl+Q or Ctrl+W close it.
 
 ## Scripts
 
@@ -87,11 +93,11 @@ A notification is not closed when the program ends; the dialogs are.
 A dialog has `WM_TRANSIENT_FOR`, the type `_NET_WM_WINDOW_TYPE_DIALOG` and,
 when it is modal, `_NET_WM_STATE_MODAL`, all set before it is shown. Within two
 seconds the window manager has to list it in `_NET_CLIENT_LIST_STACKING` above
-the main window, and the dialog has to be modal if it was asked to be and not
-otherwise; `data.focused` only tells whether it is the active window. It is
-`unsupported` without a manager that follows EWMH or supports the modal state,
-and `manual` when the stacking can't be read. `tiny-demo` blocks no input of
-the main window itself, so a click there shows what the window manager does.
+the main window and keep the modal state; `data.focused` only tells whether it
+is the active window. It is `unsupported` without a manager that follows EWMH or
+supports the modal state, and `manual` when the stacking can't be read.
+`tiny-demo` blocks no input of the main window itself, so a click there shows
+what the window manager does.
 
 `theme set` changes `tiny-demo` only: there is no standard way for an
 application to change the theme of the desktop.
