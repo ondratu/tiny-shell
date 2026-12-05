@@ -24,12 +24,9 @@ bool DisplayPower::enabled() const
 
 bool DisplayPower::dark() const
 {
-    if (!usable) {
-        return false;
-    }
-    CARD16 level = 0;
+    CARD16 level = DPMSModeOn;
     BOOL state = False;
-    return DPMSInfo(display, &level, &state) != 0 && state != False &&
+    return usable && DPMSInfo(display, &level, &state) != 0 && state != False &&
            level != DPMSModeOn;
 }
 
