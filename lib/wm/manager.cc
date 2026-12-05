@@ -3012,6 +3012,49 @@ void Manager::update_idle_lock()
     check_idle_lock();
 }
 
+void Manager::set_idle_inhibitor(std::unique_ptr<IdleInhibitor> inhibitor)
+{
+    idle_inhibitor = std::move(inhibitor);
+    if (idle_inhibitor) {
+        idle_inhibitor->on_changed = [this] { update_idle_inhibit(); };
+    }
+    update_idle_inhibit();
+}
+
+bool Manager::idle_inhibited() const
+{
+    return idle_inhibitor && idle_inhibitor->inhibited();
+}
+
+void Manager::update_idle_inhibit()
+{
+    const bool wanted = idle_inhibited();
+    if (wanted == (awake_timer != 0)) {
+        return;
+    }
+    if (wanted) {
+        awake_timer =
+                timers.every(awake_interval, [this] { keep_display_awake(); });
+    } else {
+        timers.cancel(awake_timer);
+        awake_timer = 0;
+    }
+    // at once, and at the end: the times count from the end of the video
+    keep_display_awake();
+}
+
+void Manager::keep_display_awake()
+{
+    // a screen that is dark or locked is not woken: the video may play on
+    // behind it. With `dpms = no` the server is not asked about DPMS.
+    if (lock_guard->running() || (screen_blank && screen_blank->shown()) ||
+        (use_dpms && power().dark())) {
+        return;
+    }
+    XResetScreenSaver(display);
+    XFlush(display);
+}
+
 tiny::DisplayPower& Manager::power()
 {
     if (!display_power) {

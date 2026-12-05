@@ -22,6 +22,14 @@ bool DisplayPower::enabled() const
     return DPMSInfo(display, &level, &state) != 0 && state != False;
 }
 
+bool DisplayPower::dark() const
+{
+    CARD16 level = DPMSModeOn;
+    BOOL state = False;
+    return usable && DPMSInfo(display, &level, &state) != 0 && state != False &&
+           level != DPMSModeOn;
+}
+
 std::optional<std::chrono::seconds> DisplayPower::timeout() const
 {
     if (!enabled()) {

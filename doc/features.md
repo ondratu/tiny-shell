@@ -97,6 +97,9 @@ comparison with other window managers is in the [comparison](comparison.md).
   switches the display off as well; `[display] dpms = no` leaves DPMS alone,
   for the drivers where it does nothing or hangs the machine (see
   [Configuration](configuration.md#the-power-saving-of-the-display)).
+  Browsers and video players keep the display on and the screen unlocked while
+  they play, through `org.freedesktop.ScreenSaver` of D-Bus (see
+  [Videos and presentations](configuration.md#videos-and-presentations)).
 - **Screen lock:** `tiny-lock` (Super + L, the main menu, or `[lock] delay`
   minutes after the display goes off) asks for the password of the
   system through PAM, a checker such as `unix_chkpwd`, or the small

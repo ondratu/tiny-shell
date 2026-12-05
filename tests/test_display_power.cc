@@ -49,6 +49,12 @@ TEST_F(DisplayPowerTest, a_time_is_set_and_read_back)
     }
 }
 
+TEST_F(DisplayPowerTest, a_display_that_is_on_is_not_dark)
+{
+    DisplayPower power(display);
+    EXPECT_FALSE(power.dark());
+}
+
 TEST_F(DisplayPowerTest, zero_switches_the_power_saving_off)
 {
     DisplayPower power(display);

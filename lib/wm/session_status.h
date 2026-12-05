@@ -38,8 +38,8 @@ tray_icon_theme(const std::string& local_share = xdg::local_share_dir);
 class SessionStatus : public StatusArea {
   public:
     //! The panel, the icons and the timers must live longer; the bus uses the
-    //! event loop of them
-    SessionStatus(std::unique_ptr<tiny::dbus::Bus> bus, Panel& panel,
+    //! event loop of them and may be shared with other services
+    SessionStatus(std::shared_ptr<tiny::dbus::Bus> bus, Panel& panel,
                   ::Window root, SymbolicIcons& symbols, tiny::Timers& timers);
 
     ~SessionStatus() override;
@@ -51,7 +51,7 @@ class SessionStatus : public StatusArea {
     size_t size() const override { return tray ? tray->size() : 0; }
 
   private:
-    std::unique_ptr<tiny::dbus::Bus> bus;
+    std::shared_ptr<tiny::dbus::Bus> bus;
     Panel& panel;
     ::Window root;
     SymbolicIcons& symbols;

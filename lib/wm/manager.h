@@ -20,6 +20,7 @@
 #include "wm/recent_list.h"
 #include "wm/clock_label.h"
 #include "wm/keyboard_indicator.h"
+#include "wm/idle_inhibitor.h"
 #include "wm/idle_lock.h"
 #include "wm/idle_time.h"
 #include "wm/screen_blank.h"
@@ -99,6 +100,16 @@ class Manager : public tiny::Object {
      * (`set_system_tray()`). Null for none.
      */
     void set_status_area(std::unique_ptr<StatusArea> area);
+
+    /**
+     * @short The programs that ask to keep the display on. Null for none.
+     *
+     * While they do, the idle time of the X server is reset every now and then,
+     * so the display stays on and nothing locks the screen when idle. A screen
+     * that is dark or locked already is left as it is. The countdown starts
+     * again when the last of them lets go.
+     */
+    void set_idle_inhibitor(std::unique_ptr<IdleInhibitor> inhibitor);
 
     //! The status icons, null without them
     const StatusArea* get_status_area() const { return status_area.get(); }
@@ -596,6 +607,11 @@ class Manager : public tiny::Object {
     void update_screen_blank();
     bool idle_counter(); //!< makes `idle_time`; false without the counter
     void apply_display_power(std::chrono::minutes after);
+    bool idle_inhibited() const;
+    //! Start or end keeping the display on
+    void update_idle_inhibit();
+    //! Reset the idle time, unless the screen is dark or locked
+    void keep_display_awake();
     tiny::DisplayPower& power();
 
     void connect_window(Window* window);
@@ -943,7 +959,12 @@ class Manager : public tiny::Object {
     static constexpr std::chrono::seconds lock_request_pause{3};
     std::unique_ptr<PowerControl> logind; //!< null: none
     std::unique_ptr<StatusArea> status_area;
-    bool tray_wanted = false; //!< `[panel] system_tray`
+    //! How often the idle time is reset while a program asks for it: well
+    //! under the shortest time of the settings
+    static constexpr std::chrono::seconds awake_interval{30};
+    tiny::Timers::Id awake_timer = 0;
+    std::unique_ptr<IdleInhibitor> idle_inhibitor; //!< null: none
+    bool tray_wanted = false;                      //!< `[panel] system_tray`
 };
 
 } // namespace tiny::wm

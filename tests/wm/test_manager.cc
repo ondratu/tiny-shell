@@ -8544,6 +8544,123 @@ TEST_F(ManagerStartupTest, a_message_that_is_not_text_is_ignored)
     EXPECT_TRUE(manager->startup.sequences().empty());
 }
 
+// ---- programs that keep the display on ----
+
+namespace {
+
+class FakeInhibitor : public tiny::wm::IdleInhibitor {
+  public:
+    bool inhibited() const override { return held; }
+
+    void set(bool value)
+    {
+        held = value;
+        on_changed();
+    }
+
+    bool held = false;
+};
+
+class InhibitManagerTest : public ManagerTest {
+  protected:
+    void start_with_inhibitor()
+    {
+        start();
+        auto made = std::make_unique<FakeInhibitor>();
+        inhibitor = made.get();
+        manager->set_idle_inhibitor(std::move(made));
+    }
+
+    //! The idle time of the server after a while without input
+    std::optional<std::chrono::milliseconds> idle_after_a_while()
+    {
+        // a signal (the end of a program of another test) cuts usleep() short
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        return tiny::wm::IdleTime(dsp()).idle();
+    }
+
+    std::chrono::milliseconds idle_now()
+    {
+        XSync(dsp(), False);
+        return tiny::wm::IdleTime(dsp()).idle().value_or(std::chrono::hours(1));
+    }
+
+    FakeInhibitor* inhibitor = nullptr;
+};
+
+constexpr std::chrono::milliseconds just_reset{200};
+
+} // namespace
+
+TEST_F(InhibitManagerTest, the_idle_time_starts_again_at_both_ends)
+{
+    start_with_inhibitor();
+    EXPECT_EQ(manager->awake_timer, 0u);
+    if (!idle_after_a_while()) {
+        GTEST_SKIP() << "the X server has no IDLETIME counter";
+    }
+    inhibitor->set(true);
+    EXPECT_LT(idle_now(), just_reset);
+    EXPECT_NE(manager->awake_timer, 0u);
+
+    idle_after_a_while();
+    inhibitor->set(false);
+    EXPECT_LT(idle_now(), just_reset);
+    EXPECT_EQ(manager->awake_timer, 0u);
+}
+
+TEST_F(InhibitManagerTest, a_dark_screen_is_not_woken)
+{
+    start_with_inhibitor();
+    manager->set_display_off(std::chrono::minutes(60));
+    if (manager->screen_blank == nullptr) {
+        GTEST_SKIP() << "the X server has no IDLETIME counter";
+    }
+    manager->screen_blank->show();
+    idle_after_a_while();
+    inhibitor->set(true);
+    EXPECT_GE(idle_now(), just_reset);
+    EXPECT_TRUE(manager->screen_blank->shown());
+}
+
+TEST_F(InhibitManagerTest, a_locked_screen_is_not_woken)
+{
+    start_with_inhibitor();
+    manager->set_lock_command("sleep 5");
+    manager->lock_screen();
+    ASSERT_TRUE(manager->lock_guard->running());
+    if (!idle_after_a_while()) {
+        GTEST_SKIP() << "the X server has no IDLETIME counter";
+    }
+    inhibitor->set(true);
+    EXPECT_GE(idle_now(), just_reset);
+}
+
+TEST_F(InhibitManagerTest, a_dark_screen_is_locked_in_time_while_it_is_held)
+{
+    start_with_inhibitor();
+    manager->set_lock_command("sleep 5");
+    manager->set_display_off(std::chrono::minutes(60));
+    manager->set_lock_delay(std::chrono::minutes(5));
+    if (manager->idle_lock == nullptr) {
+        GTEST_SKIP() << "the X server has no IDLETIME counter";
+    }
+    manager->screen_blank->show(); // dark: the idle time is not reset
+    inhibitor->set(true);
+    manager->idle_lock->set_limit(std::chrono::milliseconds(100));
+    idle_after_a_while();
+    manager->check_idle_lock();
+    EXPECT_TRUE(manager->lock_guard->running());
+}
+
+TEST_F(InhibitManagerTest, an_inhibitor_that_is_taken_away_holds_nothing)
+{
+    start_with_inhibitor();
+    inhibitor->set(true);
+    manager->set_idle_inhibitor(nullptr);
+    EXPECT_EQ(manager->awake_timer, 0u);
+}
+
 // ---- logind ----
 
 namespace {

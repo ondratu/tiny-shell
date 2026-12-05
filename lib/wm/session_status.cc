@@ -20,7 +20,7 @@ std::unique_ptr<xdg::IconTheme> tray_icon_theme(const std::string& local_share)
             xdg::pixmap_dirs(data_home, data_dirs, home), "Adwaita");
 }
 
-SessionStatus::SessionStatus(std::unique_ptr<tiny::dbus::Bus> bus_arg,
+SessionStatus::SessionStatus(std::shared_ptr<tiny::dbus::Bus> bus_arg,
                              Panel& panel_arg, ::Window root_arg,
                              SymbolicIcons& symbols_arg,
                              tiny::Timers& timers_arg):
@@ -32,7 +32,7 @@ SessionStatus::SessionStatus(std::unique_ptr<tiny::dbus::Bus> bus_arg,
 {
     bus->on_closed = [] {
         tiny::error("The session bus is gone, there are no status icons of "
-                    "applications");
+                    "applications and a video can't keep the display on");
     };
 }
 
