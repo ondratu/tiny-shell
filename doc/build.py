@@ -58,6 +58,7 @@ NAV = [
         ("developers/screen-lock.md", "Screen lock"),
         ("developers/ui-guidelines.md", "User interface"),
         ("developers/testing.md", "Setup and tests"),
+        ("developers/demo.md", "tiny-demo"),
     ]),
     ("more.md", "More"),
 ]

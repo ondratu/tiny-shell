@@ -1,0 +1,34 @@
+#pragma once
+
+#include <iosfwd>
+#include <string>
+#include <vector>
+
+namespace tiny::demo {
+
+//! What the command line of tiny-demo asks for
+struct Options {
+    enum class Mode { Window, Run, List, Help };
+
+    Mode mode = Mode::Window;
+    std::string script;  //!< of `--run`
+    bool strict = false; //!< "unsupported" counts as failed
+};
+
+//! False with the reason in `error` for a wrong command line
+bool parse_options(const std::vector<std::string>& args, Options& options,
+                   std::string& error);
+
+/**
+ * @short The program tiny-demo.
+ *
+ * `args` are the arguments of the command line without the name of the
+ * program. The replies go to `out`, what is wrong with the program itself to
+ * `err`. It opens the display when it needs one and none is open. Returns the
+ * exit status: 0 all passed, 1 a check failed, 2 a wrong command line or
+ * script, 3 no display.
+ */
+int run_program(const std::vector<std::string>& args, std::ostream& out,
+                std::ostream& err);
+
+} // namespace tiny::demo

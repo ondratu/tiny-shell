@@ -59,10 +59,10 @@ commands, and the tools of the last row check `tiny-demo` itself.
 
 ## Architecture
 
-- `src/demo.cc`: the program (window, loop), like `src/settings.cc`.
-- `lib/demo/`: the logic that can be tested without a display (command parser,
-  registry, results, protocol) and the clients of the protocols. A library of
-  its own; `make layers` also checks that it includes nothing from `wm/`,
+- `src/demo.cc`: only `main()`.
+- `lib/demo/`: the program, its window and loop, the logic (command parser,
+  registry, results) and the clients of the protocols, so that all of it has
+  tests. A library of its own; `make layers` also checks that it includes nothing from `wm/`,
   `xdg/`, `app/` and `plugin/`.
 - `lib/dbus/` is reused: it is a generic transport over libdbus that depends
   only on the timers and the descriptors of the widgets. The protocols on top
@@ -176,9 +176,9 @@ Every step ends with tests (`make check`), a page in doc/ and a run in the
 reference environment. A feature is "proven" only after that run.
 
 ### 1. Skeleton
-- [ ] `make demo`, `src/demo.cc`, `lib/demo/`, the layer check.
-- [ ] Command parser and registry, results as JSON, exit statuses.
-- [ ] `--run`, `list`; `wm info`; an empty window.
+- [x] `make demo`, `src/demo.cc`, `lib/demo/`, the layer check.
+- [x] Command parser and registry, results as JSON, exit statuses.
+- [x] `--run`, `list`; `wm info`; an empty window.
 
 ### 2. The smallest useful version
 - [ ] A window with one row per feature: a switch or a button, and the last

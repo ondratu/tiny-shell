@@ -208,14 +208,21 @@ LDLIBS = $(PKG_LIBS) $(LUA_LIBS) -pthread
 WIDGET_SRC = $(filter-out lib/third_party/%,$(wildcard lib/*.cc lib/image/*.cc))
 SHELL_SRC = $(wildcard lib/wm/*.cc lib/xdg/*.cc lib/app/*.cc lib/plugin/*.cc \
     lib/dbus/*.cc)
-LIB_SRC = $(WIDGET_SRC) $(SHELL_SRC)
+# libtiny-demo.a is the logic of tiny-demo, the test application: it is built
+# on the widgets and on the transport of D-Bus (lib/dbus/) and takes nothing
+# else of the shell (`make layers`)
+DEMO_SRC = $(wildcard lib/demo/*.cc)
+LIB_SRC = $(WIDGET_SRC) $(SHELL_SRC) $(DEMO_SRC)
 # the vendored libraries are built into the widgets, but not analyzed
 VENDOR_SRC = $(wildcard lib/third_party/*.cc)
 WIDGET_OBJ = $(WIDGET_SRC:%.cc=$(BUILD)/%.o) $(VENDOR_SRC:%.cc=$(BUILD)/%.o)
 SHELL_OBJ = $(SHELL_SRC:%.cc=$(BUILD)/%.o)
+DEMO_OBJ = $(DEMO_SRC:%.cc=$(BUILD)/%.o)
+DBUS_OBJ = $(filter $(BUILD)/lib/dbus/%,$(SHELL_OBJ))
 LIB_OBJ = $(SHELL_OBJ) $(WIDGET_OBJ)
 WIDGET_LIB = $(BUILD)/lib/libtiny-widgets.a
 SHELL_LIB = $(BUILD)/lib/libtiny-shell.a
+DEMO_LIB = $(BUILD)/lib/libtiny-demo.a
 # the order matters: the shell uses the widgets
 LIB = $(SHELL_LIB) $(WIDGET_LIB)
 
@@ -228,16 +235,18 @@ WALLPAPER = $(BUILD)/tiny-wallpaper
 LOCK_PWCHECK = $(BUILD)/tiny-lock-pwcheck
 LOCK_AUTH = $(BUILD)/tiny-lock-auth
 LOCK = $(BUILD)/tiny-lock
+# not installed and not a part of `all`, see `make demo`
+DEMO = $(BUILD)/tiny-demo
 
 PROGS = $(TARGET) $(FONTS) $(SETTINGS) $(ABOUT) $(WALLPAPER) $(LOCK_PWCHECK) \
-    $(LOCK_AUTH) $(LOCK) $(EXAMPLES)
-OBJ = $(LIB_OBJ) $(BUILD)/src/main.o $(BUILD)/src/fonts.o $(BUILD)/src/settings.o \
+    $(LOCK_AUTH) $(LOCK) $(DEMO) $(EXAMPLES)
+OBJ = $(LIB_OBJ) $(DEMO_OBJ) $(BUILD)/src/demo.o $(BUILD)/src/main.o $(BUILD)/src/fonts.o $(BUILD)/src/settings.o \
     $(BUILD)/src/about.o $(BUILD)/src/wallpaper.o $(BUILD)/src/lock_pwcheck.o \
     $(BUILD)/src/lock_auth.o $(BUILD)/src/lock.o \
     $(addsuffix .o,$(EXAMPLES))
 DEP = $(OBJ:.o=.d)
 
-.PHONY: FORCE all release examples clean check coverage format lint lint-fast \
+.PHONY: FORCE all release demo examples clean check coverage format lint lint-fast \
     lint-analyze asan cppcheck help deps layers install install-setuid uninstall
 .DELETE_ON_ERROR:
 
@@ -307,6 +316,9 @@ deps:
 	    DBUS="$(DBUS)" PAM="$(PAM)" PAM_FOUND="$(PAM_FOUND)" \
 	    CRYPT_LIBS="$(CRYPT_LIBS)" CRYPT_FOUND="$(CRYPT_FOUND)" tools/deps.sh
 
+demo: $(DEMO)
+	$(if $(DBUS_NOTICE),@echo "$(DBUS_NOTICE)")
+
 help:
 	@echo "make            build tiny-shell, its programs (tiny-settings, tiny-fonts, tiny-about, tiny-wallpaper, tiny-lock...)"
 	@echo "make deps       print which libraries of the build are installed, and which the build would use"
@@ -315,6 +327,7 @@ help:
 	@echo "make install    install the programs and data/ (PREFIX=/usr/local, DESTDIR)"
 	@echo "make install-setuid  install, and give tiny-lock-pwcheck the rights to read the hash of the password (root)"
 	@echo "make uninstall  remove what install put there"
+	@echo "make demo       build tiny-demo, the test application for window managers and shells"
 	@echo "make examples   build the toolkit examples"
 	@echo "make check      run the unit tests (against Xvfb)"
 	@echo "make coverage   run the tests and print the coverage table"
@@ -356,6 +369,15 @@ $(WIDGET_LIB): $(WIDGET_OBJ)
 
 $(SHELL_LIB): $(SHELL_OBJ)
 	$(AR) rcs $@ $^
+
+$(DEMO_LIB): $(DEMO_OBJ)
+	$(AR) rcs $@ $^
+
+# tiny-demo does not link the shell: of its objects only the transport of D-Bus
+$(DEMO): $(BUILD)/src/demo.o $(DEMO_LIB) $(DBUS_OBJ) $(WIDGET_LIB)
+	$(CXX) $^ $(LDFLAGS) $(LDLIBS) -o $@
+
+$(DEMO): override LDLIBS += $(DBUS_LIBS)
 
 # tiny-shell is built from src/main.cc, tiny-fonts from src/fonts.cc,
 # tiny-settings from src/settings.cc, tiny-about from src/about.cc,
@@ -430,10 +452,12 @@ endif
 TEST_WIDGET_SRC = $(wildcard tests/test_*.cc tests/image/test_*.cc)
 TEST_SHELL_SRC = $(wildcard tests/wm/test_*.cc tests/xdg/test_*.cc \
     tests/app/test_*.cc tests/plugin/test_*.cc tests/dbus/test_*.cc)
-TEST_SRC = $(TEST_WIDGET_SRC) $(TEST_SHELL_SRC)
+TEST_DEMO_SRC = $(wildcard tests/demo/test_*.cc)
+TEST_SRC = $(TEST_WIDGET_SRC) $(TEST_SHELL_SRC) $(TEST_DEMO_SRC)
 TESTS = $(TEST_SRC:%.cc=$(BUILD)/%)
 TESTS_WIDGET = $(TEST_WIDGET_SRC:%.cc=$(BUILD)/%)
 TESTS_SHELL = $(TEST_SHELL_SRC:%.cc=$(BUILD)/%)
+TESTS_DEMO = $(TEST_DEMO_SRC:%.cc=$(BUILD)/%)
 TEST_OBJ = $(TEST_SRC:%.cc=$(BUILD)/%.o) $(BUILD)/tests/main.o
 DEP += $(TEST_OBJ:.o=.d)
 
@@ -445,7 +469,11 @@ $(BUILD)/tests/%.o: override CXXFLAGS += $(GTEST_CFLAGS) -I./tests
 $(TESTS_WIDGET): %: %.o $(BUILD)/tests/main.o $(WIDGET_LIB)
 	$(CXX) $^ $(LDFLAGS) $(shell pkg-config --libs gtest) $(LDLIBS) -o $@
 
-$(TESTS_SHELL): override LDLIBS += $(DBUS_LIBS)
+# the tests of tiny-demo link what the program links
+$(TESTS_DEMO): %: %.o $(BUILD)/tests/main.o $(DEMO_LIB) $(DBUS_OBJ) $(WIDGET_LIB)
+	$(CXX) $^ $(LDFLAGS) $(shell pkg-config --libs gtest) $(LDLIBS) -o $@
+
+$(TESTS_SHELL) $(TESTS_DEMO): override LDLIBS += $(DBUS_LIBS)
 
 # crypt() is needed by what checks a password, libpam by what asks PAM
 $(BUILD)/tests/app/test_lock_pam: override LDLIBS += $(PAM_LIBS)
@@ -455,16 +483,20 @@ $(BUILD)/tests/app/test_pwcheck: override LDLIBS += $(CRYPT_LIBS)
 $(TESTS_SHELL): %: %.o $(BUILD)/tests/main.o $(LIB)
 	$(CXX) $^ $(LDFLAGS) $(shell pkg-config --libs gtest) $(LDLIBS) -o $@
 
-# The widget toolkit must not include the shell (the layers of doc/developers/architecture.md)
+# The widget toolkit must not include the shell (the layers of
+# doc/developers/architecture.md), and tiny-demo only the widgets and D-Bus
 layers:
 	@! grep -nE '#include "(wm|xdg|app|plugin|dbus)/' lib/*.h lib/*.cc lib/image/*.h \
 	    lib/image/*.cc || { echo "layers: the widgets include the shell" >&2; \
+	    exit 1; }
+	@! grep -nE '#include "(wm|xdg|app|plugin)/' lib/demo/*.h lib/demo/*.cc \
+	    src/demo.cc || { echo "layers: tiny-demo includes the shell" >&2; \
 	    exit 1; }
 
 # the test of `make deps` runs make again; $(MAKE) in the recipe itself would
 # make `make -n check` run all the tests
 check: export TEST_MAKE = $(MAKE)
-check: layers $(BUILD)/.gtest_check $(TESTS) $(TARGET)
+check: layers $(BUILD)/.gtest_check $(TESTS) $(TARGET) $(DEMO)
 	@rc=0; for t in $(TESTS); do \
 	    echo "running $$t"; $(XVFB_RUN) $$t || rc=1; done; \
 	    echo "running tests/test_deps.sh"; \

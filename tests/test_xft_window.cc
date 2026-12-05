@@ -234,6 +234,17 @@ TEST(XftWindowTest, an_input_method_is_used_for_the_typing)
     EXPECT_EQ(w.key, static_cast<KeySym>(XK_Left));
 }
 
+TEST(XftWindowTest, show_paints_and_maps_the_window_without_a_loop)
+{
+    TestWindow w;
+    w.show();
+    EXPECT_EQ(w.painted, 1);
+    EXPECT_NE(attributes_of(w.get_window()).map_state, IsUnmapped);
+    EXPECT_TRUE(w.is_running());
+    w.quit();
+    EXPECT_FALSE(w.is_running());
+}
+
 TEST(XftWindowTest, run_ends_when_the_window_manager_asks_to_close)
 {
     TestWindow w;

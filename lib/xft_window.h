@@ -54,13 +54,24 @@ class XftWindow {
      */
     void set_icon(const std::vector<image::Image>& icons);
 
+    //! Paint and show the window; for a program that has a loop of its own
+    //! and gives the events to `dispatch()`
+    void show();
+
     //! Paint, show the window and handle the events until `quit()`
     void run();
 
     //! Handle one event; what `run()` does for each
     void dispatch(XEvent& e);
 
+    //! `dispatch()` for a loop that gave the event to `XFilterEvent()` itself,
+    //! because it serves more than this window
+    void handle(XEvent& e);
+
     void quit() { running = false; }
+
+    //! False after `quit()`, also when the window manager asked to close
+    bool is_running() const { return running; }
 
     int get_width() const { return width; }
     int get_height() const { return height; }

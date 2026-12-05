@@ -137,10 +137,15 @@ void XftWindow::new_buffer()
     }
 }
 
-void XftWindow::run()
+void XftWindow::show()
 {
     paint(); // the first Expose copies what is in the buffer
     XMapWindow(display, window);
+}
+
+void XftWindow::run()
+{
+    show();
     while (running) {
         XEvent e;
         XNextEvent(display, &e);
@@ -153,6 +158,11 @@ void XftWindow::dispatch(XEvent& e)
     if (XFilterEvent(&e, None) != 0) {
         return; // the input method used the event
     }
+    handle(e);
+}
+
+void XftWindow::handle(XEvent& e)
+{
     switch (e.type) {
         case Expose:
             if (e.xexpose.count == 0) {

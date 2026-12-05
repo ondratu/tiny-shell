@@ -5,12 +5,18 @@ example `#include "wm/dock.h"`.
 
 ## Two libraries
 
-Two static libraries are built from `lib/`:
+Two static libraries of the shell and its programs are built from `lib/` (the
+third one, of the test application, is described below):
 
 | Library | Directories | Namespace | What it is |
 | ------- | ----------- | --------- | ---------- |
 | `libtiny-widgets.a` | `lib/*.cc`, `lib/image/`, the vendored libraries | `tiny`, `tiny::image` | the widget toolkit; it includes nothing from `wm/`, `xdg/`, `app/`, `plugin/` and `dbus/` (`make layers` checks it, and the tests of the widgets link only this library) |
 | `libtiny-shell.a` | `lib/wm/`, `lib/xdg/`, `lib/app/`, `lib/plugin/`, `lib/dbus/` | `tiny::wm`, `tiny::xdg`, `tiny::app`, `tiny::plugin`, `tiny::dbus` | the window manager and the shell, the freedesktop.org files, the logic of the programs, the Lua plugins (see [Writing plugins](plugins.md)) and D-Bus (see [Architecture](architecture.md#d-bus)) |
+
+`lib/demo/` is `libtiny-demo.a`, the logic of [tiny-demo](demo.md), in the
+namespace `tiny::demo`. The program links it with the widgets and, of the shell,
+only the transport of D-Bus (`lib/dbus/`); `make layers` checks that it includes
+nothing from `wm/`, `xdg/`, `app/` and `plugin/`.
 
 ## Programs
 
@@ -24,6 +30,7 @@ display is in `lib/`.
 | `tiny-settings`, the settings form | `src/settings.cc` | `lib/app/settings_form.*`, `lib/app/command_page.*`, `lib/app/plugin_list.*` |
 | `tiny-about`, the about window | `src/about.cc` | `lib/app/about.*` |
 | `tiny-wallpaper`, draws the wallpaper | `src/wallpaper.cc` | `lib/app/wallpaper.*`, the decoder of photos in `lib/image/photo.*` |
+| `tiny-demo`, the test application (`make demo`) | `src/demo.cc` | `lib/demo/`, see [tiny-demo](demo.md) |
 | `tiny-lock`, `tiny-lock-auth`, `tiny-lock-pwcheck`, the screen lock | `src/lock.cc`, `src/lock_auth.cc`, `src/lock_pwcheck.cc` | `lib/app/lock_*.*`, `lib/app/pwcheck.*`; see [The screen lock](screen-lock.md) |
 
 `tiny-fonts` and `tiny-settings` are windows of `tiny::XftWindow` (the window,

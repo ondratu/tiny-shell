@@ -9,6 +9,7 @@ make deps             # which libraries of the build are installed
 make                  # build (no debugging information)
 make DEBUG=1          # build with -Og -g, for gdb, and with TINY_LOG() messages
 make check            # unit tests (run against Xvfb)
+make demo             # build tiny-demo, the test application (see demo.md)
 make help             # all the targets and variables
 tools/run-xephyr.sh   # run the window manager in a nested Xephyr
 ```
