@@ -1,6 +1,7 @@
 #include "demo/program.h"
 
 #include <exception>
+#include <functional>
 #include <ostream>
 
 #include "dbus/connect.h"
@@ -12,6 +13,7 @@
 #include "demo/notifications.h"
 #include "demo/runner.h"
 #include "demo/session_bus.h"
+#include "demo/theme_commands.h"
 #include "demo/wm_info.h"
 #include "display.h"
 
@@ -53,6 +55,11 @@ struct Program {
         add_wm_commands(registry);
         notifications.add_commands(registry);
         inhibit.add_commands(registry);
+        add_theme_commands(registry, [this] {
+            if (repaint) {
+                repaint();
+            }
+        });
     }
 
     //! The events of the features go to whatever listens at the time
@@ -71,6 +78,7 @@ struct Program {
     Emit on_event;
     Notifications notifications;
     Inhibit inhibit;
+    std::function<void()> repaint; //!< the colors of the theme in the windows
     Registry registry;
 };
 
@@ -155,6 +163,7 @@ int run_program(const std::vector<std::string>& args, std::ostream& out,
     Program program(tiny::get_display(), connect);
     MainWindow window(tiny::get_display());
     program.loop.add(window);
+    program.repaint = [&window] { window.restyle(); };
     window.show();
 
     if (options.mode == Options::Mode::Window) {

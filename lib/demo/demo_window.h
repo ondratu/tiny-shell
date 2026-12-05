@@ -11,6 +11,10 @@ namespace tiny::demo {
 //! A window of tiny-demo: it has the background of the theme. Ctrl+Q and
 //! Ctrl+W close it.
 class DemoWindow : public tiny::XftWindow {
+  public:
+    //! Take the colors of the theme again
+    virtual void restyle() { update(); }
+
   protected:
     explicit DemoWindow(tiny::Display& display): XftWindow(display) {}
 

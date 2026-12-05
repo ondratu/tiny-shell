@@ -24,6 +24,22 @@ TEST(DemoMainWindowTest, it_shows_the_background_of_the_theme)
                                       tiny::Style::State::Normal)));
 }
 
+TEST(DemoMainWindowTest, it_takes_the_colors_of_another_variant)
+{
+    tiny::demo::MainWindow window(tiny::get_display());
+    window.show();
+    for (const tiny::Variant variant :
+         {tiny::Variant::Light, tiny::Variant::Dark}) {
+        tiny::theme.set_variant(variant);
+        window.restyle();
+        const Image shown(window.get_window(), window.get_width(),
+                          window.get_height());
+        EXPECT_EQ(shown.at(5, 5),
+                  tiny::theme.widget.get_bg(
+                          static_cast<uint8_t>(tiny::Style::State::Normal)));
+    }
+}
+
 TEST(DemoMainWindowTest, control_q_and_control_w_close_it)
 {
     for (const KeySym key : {KeySym{XK_q}, KeySym{XK_w}}) {

@@ -62,6 +62,7 @@ for a wrong command line, command or argument, 3 when there is no display.
 | `inhibit on` | asks that the session does not become idle (`reason=`); `data.cookie` |
 | `inhibit off` | gives the inhibition back |
 | `inhibit state` | whether this program inhibits now |
+| `theme set light\|dark` | changes the variant of the theme of `tiny-demo`; the result is `manual`, a person looks at the window |
 
 `notify` follows the
 [Desktop Notifications Specification](https://specifications.freedesktop.org/notification-spec/latest/),
@@ -79,6 +80,9 @@ inhibition is. The inhibition ends with the program, so a
 script that is to be watched needs a `sleep` after it.
 
 A notification is not closed when the program ends.
+
+`theme set` changes `tiny-demo` only: there is no standard way for an
+application to change the theme of the desktop.
 
 ## Events
 

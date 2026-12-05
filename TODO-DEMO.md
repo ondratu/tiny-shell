@@ -186,7 +186,7 @@ reference environment. A feature is "proven" only after that run.
 - [x] `notify send/close/caps` and its signals.
 - [x] `inhibit on/off`.
 - [ ] `dialog open modal=0/1`.
-- [ ] `theme set`.
+- [x] `theme set`.
 - [ ] `tray add/remove`, first `kind=sni`, then `kind=xembed`, each with a
       small menu.
 - [ ] Checked by hand in GNOME Shell.
