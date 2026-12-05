@@ -299,15 +299,23 @@ to keep the display on. tiny-shell answers both common ways:
 - **The X server**: `xdg-screensaver reset` or `XResetScreenSaver`. It needs
   nothing.
 
-While a program holds a request over D-Bus, the display is not switched off and
-the screen is not locked by the idle time. The countdown starts again when the
-last program lets go, and a program that exits or crashes lets go by itself.
-The request does not stop anything that you ask for: Super + L, the main menu,
-Suspend and a closed lid lock the screen as always. It also wakes nothing: a
-screen that is already dark or locked stays so.
+While a program holds a request over D-Bus, a screen that is on stays on, and
+the idle time does not lock it. The countdown starts again when the last program
+lets go, and a program that exits or crashes lets go by itself. The request does
+not stop anything that you ask for: Super + L, the main menu, Suspend and a
+closed lid lock the screen as always. It also does not wake a screen that the
+shell has made dark or locked, and a dark screen is still locked when the time
+of its lock comes.
 
-Only one program of a session can offer the service. If another one runs already
-(`xscreensaver`, `light-locker`...), tiny-shell says so on stderr and leaves the
+The shell can tell that the screen is locked only while the lock command runs, so
+use a command that stays until the screen is unlocked (`i3lock -n`, not plain
+`i3lock`). Otherwise a video that plays behind the lock keeps the display on.
+
+Only one program of a session can offer the service, and tiny-shell takes it when
+it starts, before the programs of the autostart. A screen saver or a locker that
+offers it too (`xscreensaver`, `light-locker`...) does not get the requests then;
+tiny-shell is meant to be used with `tiny-lock` or a plain locker. If another
+program has the service already, tiny-shell says so on stderr and leaves the
 requests to it. The requests of `org.gnome.SessionManager` are not answered.
 
 ## The keyboard
