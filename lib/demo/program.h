@@ -1,21 +1,12 @@
 #pragma once
 
-#include <functional>
 #include <iosfwd>
-#include <memory>
 #include <string>
 #include <vector>
 
-#include "dbus/bus.h"
-#include "fd_watch.h"
-#include "timers.h"
+#include "demo/features.h"
 
 namespace tiny::demo {
-
-//! Makes the connection to the session bus, served by the event loop of the
-//! program; null with the reason in `error`
-using BusConnect = std::function<std::unique_ptr<tiny::dbus::Bus>(
-        tiny::Timers& timers, tiny::FdWatch& watches, std::string& error)>;
 
 //! What the command line of tiny-demo asks for
 struct Options {
