@@ -166,7 +166,9 @@ TEST_F(ScreenSaverServiceTest, it_says_what_it_offers)
 {
     const auto reply = daemon.call(
             ":1.20", path, "org.freedesktop.DBus.Introspectable", "Introspect");
-    ASSERT_TRUE(reply.has_value());
+    if (!reply) {
+        FAIL() << "no reply";
+    }
     EXPECT_NE(reply->arg(0).as_string().find("UnInhibit"), std::string::npos);
 }
 
