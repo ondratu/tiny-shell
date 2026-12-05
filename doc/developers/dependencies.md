@@ -25,7 +25,8 @@
 - Optional at build time, now: **libdbus-1**, the reference library of D-Bus
   (the make variable `DBUS=auto|yes|no`; `auto`, the default, uses it when
   `pkg-config` finds `dbus-1` and prints a notice when it does not). It is what
-  logind and the status icons of applications need; with them the shell is about
+  logind, the status icons of applications and the `org.freedesktop.ScreenSaver`
+  service need; with them the shell is about
   150 kB of code bigger, and uses a few hundred kB of memory more while no icon
   is shown. Only `tiny-shell` (and the
   tests of the shell library) links it, and only `lib/dbus/libdbus.cc` includes
