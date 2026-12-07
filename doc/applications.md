@@ -89,7 +89,9 @@ settings (XSETTINGS, GSettings).
 
 The mode of the dock (Auto-hide, On, Off), the format of the clock and **Tray
 icons**, Yes or No: the icons of programs in the panel, see
-[The system tray](configuration.md#the-system-tray).
+[The system tray](configuration.md#the-system-tray). **Top left corner** is what
+the pointer in the corner of the screen does: Nothing or Show desktop, see
+[Show desktop](usage.md#show-desktop).
 
 #### Displays
 
@@ -174,7 +176,7 @@ When a change takes effect:
 | Change | When |
 | ------ | ---- |
 | Monitors, the wallpaper, the text rendering of programs started later | at once |
-| Keyboard, plugins, mouse pointer, tray icons, sleep lock, App theme, the commands of the main menu | at once: Save asks the shell to read its files |
+| Keyboard, plugins, mouse pointer, tray icons, top left corner, sleep lock, App theme, the commands of the main menu | at once: Save asks the shell to read its files |
 | Everything else | after the next login, or after `tiny-shell --reload` (the scale and the font of the shell itself need a restart of the shell) |
 
 A few keys are only in the configuration file: how the lock checks the password

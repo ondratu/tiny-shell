@@ -25,6 +25,7 @@ its code (`cz`) is left of the clock, and a click on it opens a menu of the layo
 | Alt+F4 | close the window |
 | Super + T | open a terminal (the Terminal item of the main menu) |
 | Super + L | lock the screen, see [Screen lock](lock.md) |
+| Super + D | [show the desktop](#show-desktop), again brings the windows back |
 | F11 | fullscreen |
 | Alt + left button, or Super + left button | move a window by any point of it |
 
@@ -32,8 +33,8 @@ The same list is in `tiny-settings` (Shortcuts, **Show**, in the section
 Keyboard), where the layouts
 of the keyboard and the keys that switch them are set too (see
 [The keyboard](configuration.md#the-keyboard)). The shortcuts of the shell
-follow a change of the keyboard layout (Super + L and Super + T need a Latin
-layout among the loaded ones). Alt+; is
+follow a change of the keyboard layout (Super + L, Super + T and Super + D need a
+Latin layout among the loaded ones). Alt+; is
 taken only from the keys that type a semicolon without Shift or AltGr (in every
 group of the layout), so Alt with the other keys stays for the applications.
 
@@ -174,7 +175,16 @@ The action `show-desktop` (or a request of a program or a pager,
 `_NET_SHOWING_DESKTOP`) minimizes all the windows to show the desktop, and
 asking again brings back the windows it hid. The windows that were minimized
 before stay so. Focusing any window (Alt+Tab, the dock, a new window) ends the
-mode and brings the others back. There is no key and no button for it yet.
+mode and brings the others back.
+
+**Super + D** runs the action. The **top left corner** of the screen can do it
+too: set "Top left corner" to "Show desktop" in `tiny-settings` (the section
+Panel & Dock) or `hot_corner = show-desktop` in `[desktop]` (see
+[Configuration](configuration.md)), and bringing the pointer to the corner
+shows the desktop, and again brings the windows back. The corner is a single
+pixel of the monitor of the panel and it does nothing by default. A pointer
+that comes with a button held (a window dragged to the corner) does not count.
+There is no button in the panel for it yet.
 
 ## Startup notification
 
