@@ -3680,13 +3680,17 @@ void Manager::publish_panel_strut()
 Struts Manager::panel_strut() const
 {
     // measured from the top of the screen, not of the monitor
-    return {0, 0, monitors[choice.primary].area.y + wm_panel.get_height(), 0};
+    Struts strut;
+    strut.top = monitors[choice.primary].area.y + wm_panel.get_height();
+    const tiny::Rect& primary = monitors[choice.primary].area;
+    strut.top_span = {primary.x, primary.x + primary.width - 1};
+    return strut;
 }
 
 void Manager::update_work_area()
 {
-    XWindowAttributes screen;
-    XGetWindowAttributes(display, root, &screen);
+    // screen_width and screen_height are the cached size of the root window;
+    // on_root_configure() refreshes them before it calls this
     std::vector<Struts> docks;
     docks.reserve(wm_docks.size() + 1);
     for (const auto& dock : wm_docks) {
@@ -3700,8 +3704,8 @@ void Manager::update_work_area()
             // our own panel is a dock like the others, on its monitor only
             reserved.push_back(panel_strut());
         }
-        areas.push_back(compute_monitor_area(monitors[i].area, screen.width,
-                                             screen.height, reserved));
+        areas.push_back(compute_monitor_area(monitors[i].area, screen_width,
+                                             screen_height, reserved));
     }
     const auto same = [](const tiny::Rect& a, const tiny::Rect& b) {
         return a.x == b.x && a.y == b.y && a.width == b.width &&

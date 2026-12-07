@@ -35,14 +35,36 @@ Struts read_struts(::Window window)
 {
     const tiny::Display& dsp = tiny::get_display();
     long v[12] = {};
-    if (!read_cardinals(window, dsp._NET_WM_STRUT_PARTIAL, 12, v) &&
-        !read_cardinals(window, dsp._NET_WM_STRUT, 4, v)) {
+    const bool partial =
+            read_cardinals(window, dsp._NET_WM_STRUT_PARTIAL, 12, v);
+    if (!partial && !read_cardinals(window, dsp._NET_WM_STRUT, 4, v)) {
         return {};
     }
     const auto edge = [](long value) {
         return static_cast<int>(std::clamp(value, 0L, 65535L));
     };
-    return {edge(v[0]), edge(v[1]), edge(v[2]), edge(v[3])};
+    Struts rv;
+    rv.left = edge(v[0]);
+    rv.right = edge(v[1]);
+    rv.top = edge(v[2]);
+    rv.bottom = edge(v[3]);
+    if (partial) {
+        // an end before the start, or no range at all (both zero, as docks that
+        // do not know the field leave it), means the whole edge
+        const auto span = [](long start, long end) {
+            Span rv;
+            if (end >= start && end > 0) {
+                rv.start = static_cast<int>(std::clamp(start, 0L, 1L << 30));
+                rv.end = static_cast<int>(std::clamp(end, 0L, 1L << 30));
+            }
+            return rv;
+        };
+        rv.left_span = span(v[4], v[5]);
+        rv.right_span = span(v[6], v[7]);
+        rv.top_span = span(v[8], v[9]);
+        rv.bottom_span = span(v[10], v[11]);
+    }
+    return rv;
 }
 
 tiny::Rect compute_work_area(int screen_width, int screen_height,
@@ -60,15 +82,27 @@ tiny::Rect compute_monitor_area(const tiny::Rect& monitor, int screen_width,
     int right = 0;
     int top = 0;
     int bottom = 0;
+    // does the strut along an edge reach the monitor (its rows or columns)
+    const auto reaches = [](const Span& span, int first, int size) {
+        return span.start <= first + size - 1 && span.end >= first;
+    };
     for (const Struts& s : docks) {
         // the part of the strip along an edge of the screen that is on the
         // monitor
-        left = std::max(left, s.left - monitor.x);
-        top = std::max(top, s.top - monitor.y);
-        right = std::max(right,
-                         monitor.x + monitor.width - (screen_width - s.right));
-        bottom = std::max(bottom, monitor.y + monitor.height -
-                                          (screen_height - s.bottom));
+        if (reaches(s.left_span, monitor.y, monitor.height)) {
+            left = std::max(left, s.left - monitor.x);
+        }
+        if (reaches(s.top_span, monitor.x, monitor.width)) {
+            top = std::max(top, s.top - monitor.y);
+        }
+        if (reaches(s.right_span, monitor.y, monitor.height)) {
+            right = std::max(right, monitor.x + monitor.width -
+                                            (screen_width - s.right));
+        }
+        if (reaches(s.bottom_span, monitor.x, monitor.width)) {
+            bottom = std::max(bottom, monitor.y + monitor.height -
+                                              (screen_height - s.bottom));
+        }
     }
     // the docks cannot take the whole monitor
     top = std::min(top, std::max(monitor.height - 1, 0));
@@ -86,12 +120,16 @@ tiny::Rect inner_area(const tiny::Rect& area, int border)
             std::max(area.height - 2 * border, 1)};
 }
 
-tiny::Rect fit_in_area(tiny::Rect frame, const tiny::Rect& area)
+tiny::Rect fit_in_area(tiny::Rect frame, const tiny::Rect& area, int min_width,
+                       int min_height)
 {
-    frame.width = std::min(frame.width, area.width);
-    frame.height = std::min(frame.height, area.height);
-    frame.x = std::clamp(frame.x, area.x, area.x + area.width - frame.width);
-    frame.y = std::clamp(frame.y, area.y, area.y + area.height - frame.height);
+    // the client cannot work under its minimum, the rest sticks out
+    frame.width = std::min(frame.width, std::max(area.width, min_width));
+    frame.height = std::min(frame.height, std::max(area.height, min_height));
+    frame.x = std::clamp(frame.x, area.x,
+                         area.x + std::max(area.width - frame.width, 0));
+    frame.y = std::clamp(frame.y, area.y,
+                         area.y + std::max(area.height - frame.height, 0));
     return frame;
 }
 

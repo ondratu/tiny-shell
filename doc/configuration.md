@@ -558,7 +558,11 @@ monitor.
   takes the top of the primary monitor, the struts of other docks reduce the
   monitors they touch: a strut is measured from the edge of the whole screen (as
   `_NET_WM_STRUT` says), so a top strut does not touch a monitor that is below
-  another one. `_NET_WORKAREA` is the work area of the primary monitor.
+  another one. A `_NET_WM_STRUT_PARTIAL` reserves only the part of the edge
+  between its start and its end: a panel over the left monitor leaves the
+  right one whole. A window is not made smaller than the minimum size of its
+  client, even when the work area is smaller. `_NET_WORKAREA` is the work area
+  of the primary monitor.
 - **Position.** `[monitors] placement` puts the secondary monitor to the
   `right`, `left`, `above` or `below` the primary one by running `xrandr
   --output SECONDARY --right-of PRIMARY` (the program `xrandr` must be
