@@ -131,6 +131,12 @@ style = auto
 # yes (the default) or no. Set no when another tray (stalonetray, trayer) runs.
 system_tray = yes
 
+[desktop]
+# What the pointer in the top left corner of the screen (the monitor of the
+# panel) does: off (the default) or show-desktop, which minimizes the windows,
+# and again brings them back, like Super + D
+hot_corner = off
+
 [monitors]
 # The monitors are numbered from the left (and from the top when they start at
 # the same place). The monitor of the panel, the dock, the launcher and the
