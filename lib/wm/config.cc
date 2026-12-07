@@ -183,6 +183,18 @@ bool valid_dock_bar_choice(const std::string& text)
     return has_choice(dock_bar_choices(), text);
 }
 
+XftChoices hot_corner_choices()
+{
+    static constexpr XftChoice corners[] = {{"", "Nothing"},
+                                            {"show-desktop", "Show desktop"}};
+    return {std::begin(corners), std::end(corners)};
+}
+
+bool valid_hot_corner_choice(const std::string& text)
+{
+    return has_choice(hot_corner_choices(), text);
+}
+
 XftChoices look_choices()
 {
     static constexpr XftChoice looks[] = {
@@ -728,6 +740,16 @@ void apply(const Ini& ini, const std::string& name, Config& config,
             config.dock_bar = *bar;
         } else {
             problem("[dock] bar must be full, half or none");
+        }
+    }
+    if (const auto value = ini.get("desktop", "hot_corner")) {
+        const std::string action = lower(trim(*value));
+        if (action == "off" || action == "none") {
+            config.hot_corner.clear();
+        } else if (valid_hot_corner_choice(action)) {
+            config.hot_corner = action;
+        } else {
+            problem("[desktop] hot_corner must be off or show-desktop");
         }
     }
     if (const auto value = ini.get("dock", "favorites")) {

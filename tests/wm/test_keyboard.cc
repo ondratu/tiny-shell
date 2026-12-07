@@ -193,6 +193,10 @@ TEST(KeyboardTest, the_shortcuts_have_keys_and_an_action)
 {
     const auto shortcuts = keyboard_shortcuts();
     EXPECT_GE(shortcuts.size(), 8U);
+    EXPECT_TRUE(std::any_of(shortcuts.begin(), shortcuts.end(),
+                            [](const auto& shortcut) {
+                                return std::string(shortcut.keys) == "Super+D";
+                            }));
     for (const auto& shortcut : shortcuts) {
         EXPECT_NE(std::string(shortcut.keys), "");
         EXPECT_NE(std::string(shortcut.action), "");
