@@ -434,8 +434,16 @@ class Manager : public tiny::Object {
      * Windows that were minimized before stay minimized. Focusing a window
      * (a new one, the dock, Alt + Tab) ends the mode and brings the others
      * back, too.
+     *
+     * Returns how many windows were hidden or brought back.
      */
-    void show_desktop(bool show);
+    size_t show_desktop(bool show);
+
+    //! The action "show-desktop": the same with the toggle and a message
+    void toggle_desktop();
+
+    //! Over the windows again: the strip that shows the dock and the corner
+    void raise_pointer_strips();
 
     //! `_NET_WM_FULLSCREEN_MONITORS`: the fullscreen window covers the
     //! monitors that the message names

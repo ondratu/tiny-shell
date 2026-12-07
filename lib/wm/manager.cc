@@ -358,7 +358,7 @@ void Manager::register_actions()
     actions.add("next-window", [this] { activate_next_window(); });
     actions.add("prev-window", [this] { activate_prev_window(); });
     actions.add("window-menu", [this] { open_active_window_menu(); });
-    actions.add("show-desktop", [this] { show_desktop(!showing_desktop); });
+    actions.add("show-desktop", [this] { toggle_desktop(); });
     actions.add("theme-dark", [this] { set_variant(Variant::Dark); });
     actions.add("theme-light", [this] { set_variant(Variant::Light); });
     actions.add("theme-toggle", [this] {
@@ -554,11 +554,28 @@ void Manager::publish_showing_desktop()
                     reinterpret_cast<const unsigned char*>(&value), 1);
 }
 
-void Manager::show_desktop(bool show)
+void Manager::toggle_desktop()
+{
+    // the key and the corner are quick, so say what happened (a pager or a
+    // click on a window shows it by itself)
+    const bool show = !showing_desktop;
+    const size_t count = show_desktop(show);
+    OsdContent content;
+    content.icon = show ? "window-minimize" : "window-restore";
+    if (show) {
+        content.text = count ? "Windows hidden" : "No windows to hide";
+    } else {
+        content.text = count ? "Windows restored" : "No windows to restore";
+    }
+    show_osd(content, Osd::default_time);
+}
+
+size_t Manager::show_desktop(bool show)
 {
     if (show == showing_desktop) {
-        return;
+        return 0;
     }
+    size_t count = 0;
     showing_desktop = show;
     if (show) {
         desktop_hidden.clear();
@@ -570,6 +587,7 @@ void Manager::show_desktop(bool show)
                 desktop_hidden.push_back(entry.first);
             }
         }
+        count = desktop_hidden.size();
         for (const ::Window child : desktop_hidden) {
             wm_windows[child]->minimize();
         }
@@ -580,10 +598,12 @@ void Manager::show_desktop(bool show)
             const auto it = wm_windows.find(child);
             if (it != wm_windows.end() && it->second->get_minimized()) {
                 it->second->restore();
+                ++count;
             }
         }
     }
     publish_showing_desktop();
+    return count;
 }
 
 void Manager::clear_published()
@@ -710,12 +730,20 @@ void Manager::restack_layers()
     }
     // over everything, also over a maximized or full screen window, or the
     // pointer at the edge of the screen would not reach it
-    XRaiseWindow(display, wm_dock_reveal.get_window());
-    if (wm_hot_corner.get_maped()) {
-        XRaiseWindow(display, wm_hot_corner.get_window());
-    }
+    raise_pointer_strips();
     monitor_labels.raise();
     wm_osd.raise();
+}
+
+void Manager::raise_pointer_strips()
+{
+    if (wm_dock_reveal.get_maped()) {
+        XRaiseWindow(display, wm_dock_reveal.get_window());
+    }
+    if (wm_hot_corner.get_maped()) {
+        XRaiseWindow(display, wm_hot_corner.get_window());
+        wm_hot_corner.settle();
+    }
 }
 
 void Manager::set_fullscreen_monitors(Window* window,
@@ -1293,12 +1321,7 @@ void Manager::main_loop()
         if (raise_labels) { // after the handler of that event
             raise_labels = false;
             monitor_labels.raise();
-            if (wm_dock_reveal.get_maped()) {
-                XRaiseWindow(display, wm_dock_reveal.get_window());
-            }
-            if (wm_hot_corner.get_maped()) {
-                XRaiseWindow(display, wm_hot_corner.get_window());
-            }
+            raise_pointer_strips();
             wm_osd.raise();
         }
         if (!wait_for_event()) {
@@ -1361,12 +1384,7 @@ void Manager::main_loop()
         if ((event.type == ConfigureNotify || event.type == MapNotify) &&
             window != wm_dock_reveal.get_window() &&
             window != wm_hot_corner.get_window()) {
-            if (wm_dock_reveal.get_maped()) {
-                XRaiseWindow(display, wm_dock_reveal.get_window());
-            }
-            if (wm_hot_corner.get_maped()) {
-                XRaiseWindow(display, wm_hot_corner.get_window());
-            }
+            raise_pointer_strips();
         }
 
         // the numbers of the monitors and the on-screen display stay over the
@@ -2365,6 +2383,7 @@ void Manager::set_hot_corner(const std::string& action)
     } else if (!action.empty() && !wm_hot_corner.get_maped()) {
         wm_hot_corner.map();
         XRaiseWindow(display, wm_hot_corner.get_window());
+        wm_hot_corner.settle(); // the pointer may rest in the corner already
     }
 }
 
@@ -2692,6 +2711,7 @@ void Manager::arrange_shell()
     }
     if (wm_hot_corner.get_realized()) {
         XMoveWindow(display, wm_hot_corner.get_window(), primary.x, primary.y);
+        wm_hot_corner.settle();
     }
     wm_run.set_screen(primary);
     wm_session.set_screen(primary);
