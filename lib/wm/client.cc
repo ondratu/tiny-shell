@@ -90,6 +90,9 @@ static tiny::Rect first_place(const XWindowAttributes& attrs,
     const int header = header_height_for(decorations);
     const tiny::Rect inner = inner_area(area, border);
     const bool wished = (hints.flags & (USPosition | PPosition)) != 0;
+    // a tiny area does not make the window smaller than its client can be
+    const int min_width = minimum_client_size(hints, true);
+    const int min_height = minimum_client_size(hints, false);
     if (!fresh || wished) {
         int x = attrs.x;
         int y = attrs.y;
@@ -103,13 +106,15 @@ static tiny::Rect first_place(const XWindowAttributes& attrs,
         }
         // the border is drawn outside of the window, so it is not over the
         // panel
-        return fit_in_area({x, y, attrs.width, attrs.height + header}, inner);
+        return fit_in_area({x, y, attrs.width, attrs.height + header}, inner,
+                           min_width, min_height + header);
     }
     // no position of its own: the middle of the work area
-    tiny::Rect frame =
-            fit_in_area({0, 0, attrs.width, attrs.height + header}, inner);
-    frame.x = inner.x + (inner.width - frame.width) / 2;
-    frame.y = inner.y + (inner.height - frame.height) / 2;
+    tiny::Rect frame = fit_in_area({0, 0, attrs.width, attrs.height + header},
+                                   inner, min_width, min_height + header);
+    // a window at its minimum in a smaller area starts at the corner of it
+    frame.x = inner.x + std::max(inner.width - frame.width, 0) / 2;
+    frame.y = inner.y + std::max(inner.height - frame.height, 0) / 2;
     return frame;
 }
 
@@ -506,14 +511,16 @@ void Client::keep_in_work_area()
     if (is_shaded()) {
         // only the title bar is left, it must not stay under a dock; the
         // height comes back with unshade
-        place = fit_in_area({frame.x, frame.y, frame.width, frame.height},
-                            area);
+        place = fit_in_area({frame.x, frame.y, frame.width, frame.height}, area,
+                            minimum_client_size(*hints, true));
         place.height = frame.height;
         place.y = std::clamp(frame.y, area.y,
                              area.y + std::max(area.height - frame.height, 0));
     } else {
-        place = fit_in_area({frame.x, frame.y, frame.width, frame.height},
-                            area);
+        place = fit_in_area({frame.x, frame.y, frame.width, frame.height}, area,
+                            minimum_client_size(*hints, true),
+                            minimum_client_size(*hints, false) +
+                                    header_height());
     }
     if (place.x == frame.x && place.y == frame.y &&
         place.width == frame.width && place.height == frame.height) {
@@ -669,8 +676,9 @@ void Client::restore(int x, int y)
 {
     use_monitor_of(frame_geometry());
     if (get_maximized()) {
-        const tiny::Rect place =
-                restore_place(x, y, inner_area(work_area, get_border()));
+        const tiny::Rect place = restore_place(
+                x, y, inner_area(work_area, get_border()),
+                minimum_client_size(*hints, false) + header_height());
         x = place.x;
         y = place.y;
 

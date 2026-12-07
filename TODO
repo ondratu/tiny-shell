@@ -12,10 +12,6 @@ names a dependency. Every item needs a test (see CONTRIBUTING.md).
 
 ### Window geometry
 
-- Work area: the start and the end of a partial strut are ignored (the whole
-  edge is reserved; it shows with several monitors); the screen size is read
-  at each change (cache it, refresh by RandR); the minimum size from the hints
-  is not honoured when the area is tiny.
 - Resize by the keyboard and the maximize do not wait for the client
   (`_NET_WM_SYNC_REQUEST`): they are a jump, not a stream of sizes. Look at it
   again when the keyboard resize of the window menu is made (see "Window menu"
@@ -197,9 +193,8 @@ next steps:
   key for `identify-monitors` and a button for it in `tiny-settings`, a
   picture of the layout in the form (drag a monitor to the side of another one
   instead of the choice), the rotation and the resolution (now only `xrandr`
-  by hand), a wallpaper per monitor, the start and the end of a partial strut
-  (see the work area; a dock's strut now reaches every monitor along its edge), and the unresponsive dialog and the menus that are kept
-  inside of the whole screen, not of one monitor.
+  by hand), a wallpaper per monitor, and the unresponsive dialog and the menus
+  that are kept inside of the whole screen, not of one monitor.
 - Virtual desktops: more than the one desktop that is published now
   (`_NET_NUMBER_OF_DESKTOPS`, `_NET_CURRENT_DESKTOP`, `_NET_WM_DESKTOP`,
   sticky windows work with it), switching, hiding the windows of the other

@@ -1,6 +1,8 @@
 #include "fake_client.h"
 #include "wm_helpers.h"
 
+#include <limits>
+
 #include "wm/work_area.h"
 
 using tiny::wm::compute_work_area;
@@ -226,4 +228,113 @@ TEST(WorkAreaTest, docks_cannot_take_a_whole_monitor)
     EXPECT_GE(a.height, 1);
     EXPECT_GE(a.x, 1000);
     EXPECT_LE(a.x + a.width, 1100);
+}
+
+namespace {
+
+Struts partial_top(int top, int from, int to)
+{
+    Struts s;
+    s.top = top;
+    s.top_span = {from, to};
+    return s;
+}
+
+} // namespace
+
+TEST(WorkAreaTest, a_partial_strut_reserves_only_the_monitors_it_reaches)
+{
+    // two monitors side by side, the panel is over the left one only
+    const Struts panel = partial_top(30, 0, 999);
+    const tiny::Rect left = tiny::wm::compute_monitor_area({0, 0, 1000, 800},
+                                                           2000, 800, {panel});
+    const tiny::Rect right = tiny::wm::compute_monitor_area(
+            {1000, 0, 1000, 800}, 2000, 800, {panel});
+
+    EXPECT_EQ(left.y, 30);
+    EXPECT_EQ(left.height, 770);
+    EXPECT_EQ(right.y, 0);
+    EXPECT_EQ(right.height, 800);
+}
+
+TEST(WorkAreaTest,
+     a_strut_that_ends_on_the_first_column_of_a_monitor_reaches_it)
+{
+    const Struts panel = partial_top(30, 0, 1000);
+
+    const tiny::Rect right = tiny::wm::compute_monitor_area(
+            {1000, 0, 1000, 800}, 2000, 800, {panel});
+
+    EXPECT_EQ(right.y, 30);
+}
+
+TEST(WorkAreaTest, partial_struts_of_the_other_edges_follow_rows_too)
+{
+    Struts s;
+    s.left = 40;
+    s.left_span = {800, 1599}; // the lower monitor only
+    const tiny::Rect upper =
+            tiny::wm::compute_monitor_area({0, 0, 1000, 800}, 1000, 1600, {s});
+    const tiny::Rect lower = tiny::wm::compute_monitor_area({0, 800, 1000, 800},
+                                                            1000, 1600, {s});
+
+    EXPECT_EQ(upper.x, 0);
+    EXPECT_EQ(lower.x, 40);
+    EXPECT_EQ(lower.width, 960);
+}
+
+TEST(ReadStrutsTest, the_start_and_the_end_come_from_the_partial_strut)
+{
+    FakeClient c;
+    c.set_cardinals(dsp()._NET_WM_STRUT_PARTIAL,
+                    {0, 0, 30, 0, 0, 0, 0, 0, 100, 500, 0, 0});
+
+    const Struts s = read_struts(c.window);
+
+    EXPECT_EQ(s.top_span.start, 100);
+    EXPECT_EQ(s.top_span.end, 500);
+}
+
+TEST(ReadStrutsTest, the_plain_strut_and_a_backwards_range_cover_the_whole_edge)
+{
+    FakeClient c;
+    c.set_cardinals(dsp()._NET_WM_STRUT, {0, 0, 30, 0});
+    EXPECT_EQ(read_struts(c.window).top_span.start, 0);
+    EXPECT_EQ(read_struts(c.window).top_span.end,
+              std::numeric_limits<int>::max());
+
+    c.set_cardinals(dsp()._NET_WM_STRUT_PARTIAL,
+                    {0, 0, 30, 0, 0, 0, 0, 0, 500, 100, 0, 0});
+    EXPECT_EQ(read_struts(c.window).top_span.end,
+              std::numeric_limits<int>::max());
+}
+
+TEST(ReadStrutsTest, a_partial_strut_without_a_range_covers_the_whole_edge)
+{
+    FakeClient c;
+    c.set_cardinals(dsp()._NET_WM_STRUT_PARTIAL,
+                    {0, 0, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+
+    EXPECT_EQ(read_struts(c.window).top_span.end,
+              std::numeric_limits<int>::max());
+}
+
+TEST(FitInAreaTest, the_minimum_size_is_kept_in_a_tiny_area)
+{
+    const tiny::Rect r =
+            fit_in_area({300, 200, 400, 300}, {0, 0, 100, 80}, 250, 150);
+
+    EXPECT_EQ(r.width, 250);
+    EXPECT_EQ(r.height, 150);
+    EXPECT_EQ(r.x, 0);
+    EXPECT_EQ(r.y, 0);
+}
+
+TEST(FitInAreaTest, the_minimum_does_not_stop_a_shrink_in_a_big_area)
+{
+    const tiny::Rect r =
+            fit_in_area({10, 10, 2000, 1500}, {0, 0, 1000, 700}, 250, 150);
+
+    EXPECT_EQ(r.width, 1000);
+    EXPECT_EQ(r.height, 700);
 }

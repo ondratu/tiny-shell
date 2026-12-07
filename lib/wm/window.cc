@@ -86,6 +86,11 @@ int fit_client_size(const XSizeHints& hints, bool horizontal, int size,
     return size;
 }
 
+int minimum_client_size(const XSizeHints& hints, bool horizontal)
+{
+    return axis_of(hints, horizontal).min;
+}
+
 void fit_aspect(const XSizeHints& hints, int& width, int& height,
                 bool keep_width)
 {
@@ -464,7 +469,9 @@ Window* Window::create(::Window root, ::Window child,
 
     // inside of the work area, the border is outside of the window
     const tiny::Rect place = fit_in_area(
-            {attrs.x, attrs.y, attrs.width, attrs.height}, inner_area(area, 1));
+            {attrs.x, attrs.y, attrs.width, attrs.height}, inner_area(area, 1),
+            minimum_client_size(*win->hints, true),
+            minimum_client_size(*win->hints, false));
     XMoveResizeWindow(display, child, place.x, place.y,
                       tiny::x_dim(place.width), tiny::x_dim(place.height));
     XMapWindow(display, child);
@@ -1259,7 +1266,9 @@ void Window::keep_in_work_area()
     // the border is outside of the window
     const tiny::Rect place =
             fit_in_area({attrs.x, attrs.y, attrs.width, attrs.height},
-                        grow_by(inner_area(work_area, 1), gtk_extents));
+                        grow_by(inner_area(work_area, 1), gtk_extents),
+                        minimum_client_size(*hints, true),
+                        minimum_client_size(*hints, false));
     if (place.x != attrs.x || place.y != attrs.y ||
         place.width != attrs.width || place.height != attrs.height) {
         XMoveResizeWindow(dsp, child, place.x, place.y,
@@ -1323,14 +1332,15 @@ void Window::remember_restore_place(const tiny::Rect& frame)
     state = frame;
 }
 
-tiny::Rect Window::restore_place(int x, int y, const tiny::Rect& area)
+tiny::Rect Window::restore_place(int x, int y, const tiny::Rect& area,
+                                 int min_height)
 {
     // the window returns inside of the work area, which may have changed; the
     // pointer (x, y, when given) is in the middle of it
-    const tiny::Rect place = fit_in_area({x ? (x - state.width / 2) : state.x,
-                                          y ? (y - state.height / 2) : state.y,
-                                          state.width, state.height},
-                                         area);
+    const tiny::Rect place = fit_in_area(
+            {x ? (x - state.width / 2) : state.x,
+             y ? (y - state.height / 2) : state.y, state.width, state.height},
+            area, minimum_client_size(*hints, true), min_height);
     state.width = place.width;
     state.height = place.height;
     return place;
@@ -1341,7 +1351,8 @@ void Window::restore(int x, int y)
     use_monitor_of(frame_geometry());
     if (get_maximized()) {
         const tiny::Rect place = restore_place(
-                x, y, grow_by(inner_area(work_area, 1), gtk_extents));
+                x, y, grow_by(inner_area(work_area, 1), gtk_extents),
+                minimum_client_size(*hints, false));
 
         XMoveResizeWindow(dsp, child, place.x, place.y,
                           tiny::x_uint(place.width),

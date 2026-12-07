@@ -62,6 +62,10 @@ tiny::Rect resize_by_edges(const XSizeHints& hints, const tiny::Rect& start,
 /// Number of increments (e.g. columns or rows of a terminal) in a client size.
 int client_size_units(const XSizeHints& hints, bool horizontal, int size);
 
+/// The smallest client size on one axis that the hints ask for (`PMinSize`,
+/// else `PBaseSize`), 0 when they say nothing.
+int minimum_client_size(const XSizeHints& hints, bool horizontal);
+
 /// The client counts its size in units bigger than a pixel (a terminal).
 bool has_resize_increment(const XSizeHints& hints);
 
@@ -787,7 +791,8 @@ class Window {
      * root coordinates) it is in the middle of the window. The remembered size
      * is cut to the area.
      */
-    tiny::Rect restore_place(int x, int y, const tiny::Rect& area);
+    tiny::Rect restore_place(int x, int y, const tiny::Rect& area,
+                             int min_height = 0);
 
     //! The size to restore to of a window that starts maximized; `title` is
     //! the height of the frame above the client
