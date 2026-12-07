@@ -2280,6 +2280,48 @@ TEST_F(ManagerTest, the_show_desktop_action_toggles_and_forgets_closed_windows)
     EXPECT_FALSE(manager->wm_windows[second.window]->get_minimized());
 }
 
+TEST_F(ManagerTest, the_show_desktop_action_says_what_it_did)
+{
+    start();
+    add_client();
+    run_loop();
+    pump_events();
+
+    manager->get_actions().run("show-desktop");
+    EXPECT_NE(attributes_of(manager->get_osd()).map_state, IsUnmapped);
+    EXPECT_EQ(manager->get_osd().get_content().text, "Windows hidden");
+    EXPECT_EQ(manager->get_osd().get_content().icon, "window-minimize");
+
+    manager->get_actions().run("show-desktop");
+    EXPECT_EQ(manager->get_osd().get_content().text, "Windows restored");
+    EXPECT_EQ(manager->get_osd().get_content().icon, "window-restore");
+}
+
+TEST_F(ManagerTest, the_show_desktop_action_says_when_there_was_nothing_to_do)
+{
+    start();
+
+    manager->get_actions().run("show-desktop");
+    EXPECT_EQ(manager->get_osd().get_content().text, "No windows to hide");
+
+    manager->get_actions().run("show-desktop");
+    EXPECT_EQ(manager->get_osd().get_content().text, "No windows to restore");
+}
+
+TEST_F(ManagerTest, a_request_of_a_pager_to_show_the_desktop_shows_no_message)
+{
+    start();
+    add_client();
+    run_loop();
+    pump_events();
+
+    request(root_window(), dsp()._NET_SHOWING_DESKTOP, 1);
+    run_loop();
+
+    EXPECT_TRUE(manager->showing_desktop);
+    EXPECT_FALSE(manager->get_osd().get_realized());
+}
+
 TEST_F(ManagerTest, showing_the_desktop_without_windows_only_sets_the_property)
 {
     start();
@@ -4634,6 +4676,13 @@ XEvent pointer_enters(int mode = NotifyNormal, unsigned state = 0)
     return e;
 }
 
+XEvent pointer_leaves()
+{
+    XEvent e = make_event(LeaveNotify);
+    e.xcrossing.mode = NotifyNormal;
+    return e;
+}
+
 } // namespace
 
 TEST_F(ManagerTest, the_hot_corner_does_nothing_by_default)
@@ -4672,8 +4721,36 @@ TEST_F(ManagerTest, the_pointer_in_the_hot_corner_shows_the_desktop)
 
     EXPECT_TRUE(manager->showing_desktop);
     EXPECT_TRUE(manager->wm_windows[c.window]->get_minimized());
+    send(manager->wm_hot_corner.get_window(), pointer_leaves());
     send(manager->wm_hot_corner.get_window(), pointer_enters());
     EXPECT_FALSE(manager->showing_desktop) << "the second time brings it back";
+}
+
+TEST_F(ManagerTest, a_pointer_that_stays_in_the_hot_corner_acts_once)
+{
+    start();
+    manager->set_hot_corner("show-desktop");
+
+    send(manager->wm_hot_corner.get_window(), pointer_enters());
+    send(manager->wm_hot_corner.get_window(), pointer_enters());
+
+    EXPECT_TRUE(manager->showing_desktop) << "the second one did not toggle";
+}
+
+TEST_F(ManagerTest, a_pointer_at_rest_in_the_corner_does_not_use_a_new_corner)
+{
+    start();
+    XWarpPointer(dsp(), None, root_window(), 0, 0, 0, 0, 0, 0);
+    XSync(dsp(), False);
+
+    // what the server sends when the corner appears under the pointer
+    manager->set_hot_corner("show-desktop");
+    send(manager->wm_hot_corner.get_window(), pointer_enters());
+
+    EXPECT_FALSE(manager->showing_desktop);
+    send(manager->wm_hot_corner.get_window(), pointer_leaves());
+    send(manager->wm_hot_corner.get_window(), pointer_enters());
+    EXPECT_TRUE(manager->showing_desktop) << "it works after the pointer left";
 }
 
 TEST_F(ManagerTest, a_pointer_that_drags_something_does_not_use_the_hot_corner)

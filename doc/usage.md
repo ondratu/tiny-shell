@@ -184,6 +184,11 @@ Panel & Dock) or `hot_corner = show-desktop` in `[desktop]` (see
 shows the desktop, and again brings the windows back. The corner is a single
 pixel of the monitor of the panel and it does nothing by default. A pointer
 that comes with a button held (a window dragged to the corner) does not count.
+The key and the corner are quick, so the shell says what it did in a small
+on-screen display at the bottom of the screen for a moment: "Windows hidden" or
+"Windows restored" (or "No windows to hide" and "No windows to restore" when
+there was nothing to do). A request of a pager and a window that you focus
+show no message, the change is seen there.
 There is no button in the panel for it yet.
 
 ## Startup notification
