@@ -52,12 +52,12 @@ Struts read_struts(::Window window)
         // an end before the start, or no range at all (both zero, as docks that
         // do not know the field leave it), means the whole edge
         const auto span = [](long start, long end) {
-            Span rv;
+            Span range;
             if (end >= start && end > 0) {
-                rv.start = static_cast<int>(std::clamp(start, 0L, 1L << 30));
-                rv.end = static_cast<int>(std::clamp(end, 0L, 1L << 30));
+                range.start = static_cast<int>(std::clamp(start, 0L, 1L << 30));
+                range.end = static_cast<int>(std::clamp(end, 0L, 1L << 30));
             }
-            return rv;
+            return range;
         };
         rv.left_span = span(v[4], v[5]);
         rv.right_span = span(v[6], v[7]);
