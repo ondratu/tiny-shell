@@ -106,6 +106,7 @@ constexpr SettingsForm::Field fields[] = {
         SettingsForm::Field::SystemTray,
         SettingsForm::Field::LockBeforeSleep,
         SettingsForm::Field::Xsettings,
+        SettingsForm::Field::HotCorner,
         SettingsForm::Field::Commands};
 
 } // namespace
@@ -166,6 +167,7 @@ SettingsForm::SettingsForm(const Values& initial,
             TextField(initial.system_tray),
             TextField(initial.lock_before_sleep),
             TextField(initial.xsettings),
+            TextField(initial.hot_corner),
             TextField()},
     styles_of_(std::move(styles_of)),
     all_(std::move(families)),
@@ -285,7 +287,8 @@ SettingsForm::Values SettingsForm::values() const
                  text(Field::CursorSize),
                  text(Field::SystemTray),
                  text(Field::LockBeforeSleep),
-                 text(Field::Xsettings)};
+                 text(Field::Xsettings),
+                 text(Field::HotCorner)};
     read_command_page(commands_, rv);
     return rv;
 }
@@ -358,7 +361,8 @@ SettingsForm::section_fields(Section section)
             Field::Wallpaper, Field::WallpaperMode, Field::CursorTheme,
             Field::CursorSize};
     static const std::vector<Field> panel = {Field::Dock, Field::ClockFormat,
-                                             Field::SystemTray};
+                                             Field::SystemTray,
+                                             Field::HotCorner};
     static const std::vector<Field> displays = {Field::PrimaryMonitor,
                                                 Field::SecondaryMonitor,
                                                 Field::MonitorPlacement};
@@ -480,6 +484,9 @@ const char* SettingsForm::hint(Field field)
             return "The icons of programs; No when another tray runs.";
         case Field::Xsettings:
             return "GTK and Qt programs get the theme and the font.";
+        case Field::HotCorner:
+            return "The pointer in the top left corner of the screen; Super "
+                   "+ D does it too.";
         case Field::SessionPrograms:
             return "Return or Space opens the list of the programs.";
         case Field::KeyboardLayouts:
@@ -569,7 +576,8 @@ bool SettingsForm::is_choice(Field field)
            field == Field::KeyboardSwitch ||
            field == Field::KeyboardIndicator || field == Field::CursorTheme ||
            field == Field::CursorSize || field == Field::SystemTray ||
-           field == Field::LockBeforeSleep || field == Field::Xsettings;
+           field == Field::LockBeforeSleep || field == Field::Xsettings ||
+           field == Field::HotCorner;
 }
 
 //! Open the list that the focused field opens
@@ -708,6 +716,9 @@ wm::XftChoices SettingsForm::choices_of(Field field)
     if (field == Field::DockBar) {
         return wm::dock_bar_choices();
     }
+    if (field == Field::HotCorner) {
+        return wm::hot_corner_choices();
+    }
     if (field == Field::KeyboardSwitch) {
         return wm::keyboard_switch_choices();
     }
@@ -807,6 +818,10 @@ std::string SettingsForm::problem(Field field) const
                            : "Choose one of the values that are offered.";
         case Field::Dock:
             return wm::valid_dock_choice(value)
+                           ? ""
+                           : "Choose one of the values that are offered.";
+        case Field::HotCorner:
+            return wm::valid_hot_corner_choice(value)
                            ? ""
                            : "Choose one of the values that are offered.";
         case Field::DockBar:
@@ -934,7 +949,8 @@ SettingsForm::Values SettingsForm::clean_values() const
                  clean(v.cursor_size),
                  clean(v.system_tray),
                  clean(v.lock_before_sleep),
-                 clean(v.xsettings)};
+                 clean(v.xsettings),
+                 clean(v.hot_corner)};
     for (const auto member : {&Values::lock_command, &Values::reboot_command,
                               &Values::poweroff_command, &Values::suspend_item,
                               &Values::suspend_command, &Values::hibernate_item,
@@ -2057,7 +2073,8 @@ bool SettingsForm::act(size_t target, int x, int y)
         case CursorSizeField:
         case SystemTrayField:
         case LockBeforeSleepField:
-        case XsettingsField: {
+        case XsettingsField:
+        case HotCornerField: {
             focus_ = fields[target - FontField];
             if (is_choice(focus_)) {
                 // the left half goes back, the right half goes on

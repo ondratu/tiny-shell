@@ -1068,6 +1068,49 @@ TEST(ConfigTest, the_choices_of_the_bar_start_with_the_default)
     EXPECT_FALSE(tiny::wm::valid_dock_bar_choice("tall"));
 }
 
+TEST(ConfigTest, the_hot_corner_does_nothing_by_default)
+{
+    EXPECT_EQ(Config().hot_corner, "");
+    EXPECT_EQ(parse_config({}).hot_corner, "");
+}
+
+TEST(ConfigTest, reads_the_hot_corner)
+{
+    EXPECT_EQ(parse_config({{"a", "[desktop]\nhot_corner = show-desktop\n"}})
+                      .hot_corner,
+              "show-desktop");
+    EXPECT_EQ(parse_config({{"a", "[desktop]\nhot_corner = Show-Desktop\n"}})
+                      .hot_corner,
+              "show-desktop");
+    EXPECT_EQ(parse_config({{"a", "[desktop]\nhot_corner = show-desktop\n"},
+                            {"b", "[desktop]\nhot_corner = off\n"}})
+                      .hot_corner,
+              "");
+}
+
+TEST(ConfigTest, a_wrong_hot_corner_is_a_problem)
+{
+    Strings problems;
+
+    const Config c =
+            parse_config({{"a", "[desktop]\nhot_corner = lock\n"}}, &problems);
+
+    EXPECT_EQ(c.hot_corner, "");
+    ASSERT_EQ(problems.size(), 1u);
+    EXPECT_NE(problems[0].find("hot_corner"), std::string::npos);
+}
+
+TEST(ConfigTest, the_choices_of_the_hot_corner_start_with_nothing)
+{
+    const tiny::wm::XftChoices choices = tiny::wm::hot_corner_choices();
+
+    ASSERT_EQ(choices.size(), 2u);
+    EXPECT_STREQ(choices[0].value, "");
+    EXPECT_STREQ(choices[1].value, "show-desktop");
+    EXPECT_TRUE(tiny::wm::valid_hot_corner_choice("show-desktop"));
+    EXPECT_FALSE(tiny::wm::valid_hot_corner_choice("lock"));
+}
+
 TEST(ConfigTest, the_choices_of_the_dock_start_with_the_default)
 {
     const tiny::wm::XftChoices choices = tiny::wm::dock_choices();

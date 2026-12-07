@@ -124,6 +124,15 @@ Manager::Manager(::Display* display_arg, ::Window root_arg):
                 }
             });
 
+    // the pixel in the top left corner of the screen
+    wm_hot_corner.realize(root_arg, primary.x, primary.y);
+    wm_hot_corner.set_events();
+    wm_hot_corner.on_reach.connect([this](const XEvent&) {
+        if (!hot_corner_action.empty()) {
+            actions.run(hot_corner_action);
+        }
+    });
+
     wm_run.realize(root_arg, 0, 0);
     wm_run.set_events();
 
@@ -702,6 +711,9 @@ void Manager::restack_layers()
     // over everything, also over a maximized or full screen window, or the
     // pointer at the edge of the screen would not reach it
     XRaiseWindow(display, wm_dock_reveal.get_window());
+    if (wm_hot_corner.get_maped()) {
+        XRaiseWindow(display, wm_hot_corner.get_window());
+    }
     monitor_labels.raise();
     wm_osd.raise();
 }
@@ -1284,6 +1296,9 @@ void Manager::main_loop()
             if (wm_dock_reveal.get_maped()) {
                 XRaiseWindow(display, wm_dock_reveal.get_window());
             }
+            if (wm_hot_corner.get_maped()) {
+                XRaiseWindow(display, wm_hot_corner.get_window());
+            }
             wm_osd.raise();
         }
         if (!wait_for_event()) {
@@ -1345,8 +1360,13 @@ void Manager::main_loop()
         // not hide the strip that shows the dock
         if ((event.type == ConfigureNotify || event.type == MapNotify) &&
             window != wm_dock_reveal.get_window() &&
-            wm_dock_reveal.get_maped()) {
-            XRaiseWindow(display, wm_dock_reveal.get_window());
+            window != wm_hot_corner.get_window()) {
+            if (wm_dock_reveal.get_maped()) {
+                XRaiseWindow(display, wm_dock_reveal.get_window());
+            }
+            if (wm_hot_corner.get_maped()) {
+                XRaiseWindow(display, wm_hot_corner.get_window());
+            }
         }
 
         // the numbers of the monitors and the on-screen display stay over the
@@ -2334,6 +2354,20 @@ void Manager::run_wallpaper()
     run_program(argv); // nothing when there is no wallpaper
 }
 
+void Manager::set_hot_corner(const std::string& action)
+{
+    hot_corner_action = action;
+    if (!wm_hot_corner.get_realized()) {
+        return;
+    }
+    if (action.empty() && wm_hot_corner.get_maped()) {
+        wm_hot_corner.unmap();
+    } else if (!action.empty() && !wm_hot_corner.get_maped()) {
+        wm_hot_corner.map();
+        XRaiseWindow(display, wm_hot_corner.get_window());
+    }
+}
+
 void Manager::set_dock_mode(DockMode mode)
 {
     dock_mode = mode;
@@ -2351,6 +2385,7 @@ bool Manager::changes_stacking(int type, ::Window window) const
     }
     return !monitor_labels.owns(window) &&
            window != wm_dock_reveal.get_window() &&
+           window != wm_hot_corner.get_window() &&
            window != wm_osd.get_window();
 }
 
@@ -2654,6 +2689,9 @@ void Manager::arrange_shell()
         XMoveResizeWindow(display, wm_dock_reveal.get_window(), primary.x,
                           primary.y + primary.height - shell_theme.dock_reveal,
                           x_dim(primary.width), x_dim(shell_theme.dock_reveal));
+    }
+    if (wm_hot_corner.get_realized()) {
+        XMoveWindow(display, wm_hot_corner.get_window(), primary.x, primary.y);
     }
     wm_run.set_screen(primary);
     wm_session.set_screen(primary);
@@ -3166,6 +3204,8 @@ void Manager::grab_shortcuts(bool grab)
     add(key_of(XK_l), Mod4Mask);
     // Super + T, a terminal
     add(key_of(XK_t), Mod4Mask);
+    // Super + D, show the desktop
+    add(key_of(XK_d), Mod4Mask);
     // Super alone opens the launcher, so a shortcut with Super is not passed
     // to an application
     add(key_of(XK_Super_L), 0);
@@ -3214,7 +3254,7 @@ void Manager::on_mapping_notify(XMappingEvent& e)
     if (e.request == MappingPointer) {
         return;
     }
-    // Tab, F2, ;, L, T and Super can be other keys now; the old ones are
+    // Tab, F2, ;, L, T, D and Super can be other keys now; the old ones are
     // released
     grab_shortcuts(true);
     for (const auto& entry : wm_windows) {
@@ -3368,6 +3408,15 @@ void Manager::on_key_press(const XKeyEvent& xkey)
         xkey.state & Mod4Mask) {
         super_down = false;
         actions.run("terminal");
+        key_done = true;
+        return;
+    }
+    /* Super + D, show the desktop or bring the windows back (the same reason
+     * as Super + L) */
+    if (xkey.keycode == XKeysymToKeycode(display, XK_d) &&
+        xkey.state & Mod4Mask) {
+        super_down = false;
+        actions.run("show-desktop");
         key_done = true;
         return;
     }

@@ -307,6 +307,7 @@ std::vector<KeyboardShortcut> keyboard_shortcuts()
             {"Alt+F4", "Close the window"},
             {"Super+T", "Open a terminal"},
             {"Super+L", "Lock the screen"},
+            {"Super+D", "Show the desktop, again to bring the windows back"},
             {"F11", "Fullscreen"},
             {"Alt or Super + left button", "Move the window by any point"}};
 }

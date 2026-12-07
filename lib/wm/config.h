@@ -202,6 +202,10 @@ struct Config {
     Placement monitor_placement = Placement::Keep;
     //! [dock] mode: autohide (the default), on or off
     DockMode dock_mode = DockMode::AutoHide;
+    //! [desktop] hot_corner: what the top left corner of the screen does when
+    //! the pointer reaches it: "" (nothing) or the name of an action, one of
+    //! `hot_corner_choices()`
+    std::string hot_corner;
     //! [dock] favorites: ids of desktop files, `;` between them
     std::vector<std::string> favorites;
     //! [plugin.<id>]: what the user set for a plugin, by its id
@@ -285,6 +289,15 @@ XftChoices dock_bar_choices();
 
 //! Whether the text is one of the values of `dock_bar_choices()`
 bool valid_dock_bar_choice(const std::string& text);
+
+/**
+ * @short The values that `[desktop] hot_corner` can have: "" (nothing, the
+ * default) and "show-desktop", with the names a form shows.
+ */
+XftChoices hot_corner_choices();
+
+//! Whether the text is one of the values of `hot_corner_choices()`
+bool valid_hot_corner_choice(const std::string& text);
 
 /**
  * @short The values that `[monitors] placement` can have: "" (keep), right,

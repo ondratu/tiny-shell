@@ -198,7 +198,8 @@ class SettingsApp : public tiny::XftWindow {
                                         : "",
                  config.system_tray ? "yes" : "no",
                  config.lock_before_sleep ? "yes" : "no",
-                 config.xsettings ? "yes" : "no"},
+                 config.xsettings ? "yes" : "no",
+                 config.hot_corner},
                 config)),
         form(initial, std::move(families), metrics, tiny::xdg::font_styles),
         ui_family(config.font),
@@ -642,12 +643,18 @@ class SettingsApp : public tiny::XftWindow {
             if (v.xsettings != initial.xsettings) {
                 changed.push_back({"theme", "xsettings", v.xsettings});
             }
+            if (v.hot_corner != initial.hot_corner) {
+                changed.push_back(
+                        {"desktop", "hot_corner",
+                         v.hot_corner.empty() ? "off" : v.hot_corner});
+            }
             auto commands = tiny::app::command_changes(initial, v);
             // the shell can follow these while it runs
             const bool switches_changed =
                     !commands.empty() || v.system_tray != initial.system_tray ||
                     v.lock_before_sleep != initial.lock_before_sleep ||
-                    v.xsettings != initial.xsettings;
+                    v.xsettings != initial.xsettings ||
+                    v.hot_corner != initial.hot_corner;
             for (auto& change : commands) {
                 changed.push_back(std::move(change));
             }
@@ -1309,6 +1316,7 @@ class SettingsApp : public tiny::XftWindow {
                     {SettingsForm::Field::SystemTray, "Tray icons"},
                     {SettingsForm::Field::LockBeforeSleep, "Sleep lock"},
                     {SettingsForm::Field::Xsettings, "App theme"},
+                    {SettingsForm::Field::HotCorner, "Top left corner"},
                     {SettingsForm::Field::Commands, "Commands"}};
         for (const auto& row : rows) {
             if (SettingsForm::section_of(row.id) != form.section()) {

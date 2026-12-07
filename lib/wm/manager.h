@@ -45,6 +45,7 @@
 #include "wm/dock.h"
 #include "wm/dock_mode.h"
 #include "wm/dock_reveal.h"
+#include "wm/hot_corner.h"
 #include "wm/window_menu.h"
 #include "wm/selection.h"
 #include "wm/tray.h"
@@ -260,6 +261,14 @@ class Manager : public tiny::Object {
     DockMode get_dock_mode() const { return dock_mode; }
 
     /**
+     * @short What the pointer in the top left corner of the screen does.
+     *
+     * "" is nothing, else the name of an action (`show-desktop`). The corner
+     * is the one of the monitor of the panel.
+     */
+    void set_hot_corner(const std::string& action);
+
+    /**
      * @short The favorite applications of the dock, the ids of desktop files.
      *
      * Their icons stay in the dock when they do not run. An id that is not an
@@ -462,12 +471,13 @@ class Manager : public tiny::Object {
     bool is_alt(unsigned int keycode) const;
 
     //! Grab (or release) the keys of the shortcuts of the manager: Alt + Tab,
-    //! Alt + F2, Super + L, Super + T, Super, and Alt + ; on every key that
-    //! makes a semicolon with no modifier in any group of the keyboard (the
-    //! layout can have it on another key; a key that makes it only with Shift
-    //! or AltGr is left alone). L and T are found as the Latin letters, so a
-    //! keyboard with no Latin layout loaded has no Super + L and Super + T. The keys of the last grab are released first, so it also
-    //! follows a change of the layout.
+    //! Alt + F2, Super + L, Super + T, Super + D, Super, and Alt + ; on every
+    //! key that makes a semicolon with no modifier in any group of the
+    //! keyboard (the layout can have it on another key; a key that makes it
+    //! only with Shift or AltGr is left alone). L, T and D are found as the
+    //! Latin letters, so a keyboard with no Latin layout loaded has no Super +
+    //! L, Super + T and Super + D. The keys of the last grab are released
+    //! first, so it also follows a change of the layout.
     void grab_shortcuts(bool grab);
 
     //! The keyboard layout changed: the keys of the shortcuts are other ones
@@ -841,6 +851,8 @@ class Manager : public tiny::Object {
     DockReveal wm_dock_reveal{shell_theme.dock_reveal};
     DockMode dock_mode = DockMode::AutoHide;
     bool dock_revealed = false; //!< the pointer brought a hidden dock back
+    HotCorner wm_hot_corner;
+    std::string hot_corner_action; //!< "" is nothing
 
     Window* active = nullptr;
     Window* dragged = nullptr; //!< moved or resized by the manager

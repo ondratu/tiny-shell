@@ -1343,7 +1343,7 @@ TEST(SettingsFormSectionTest, every_field_is_in_one_section)
             ++count;
         }
     }
-    EXPECT_EQ(count, 37u);
+    EXPECT_EQ(count, 38u);
 }
 
 TEST(SettingsFormSectionTest, the_sections_go_from_the_look_to_the_system)
@@ -2181,6 +2181,31 @@ TEST(SettingsFormStyleTest, a_wrong_bar_is_a_problem)
     v.dock_bar = "tall";
     EXPECT_FALSE(make(v).problem(Field::DockBar).empty());
     v.dock_bar = "half";
+    EXPECT_TRUE(make(v).problem().empty());
+}
+
+TEST(SettingsFormStyleTest, the_hot_corner_is_a_choice_of_panel_and_dock)
+{
+    EXPECT_TRUE(SettingsForm::is_choice(Field::HotCorner));
+    EXPECT_EQ(SettingsForm::section_of(Field::HotCorner),
+              SettingsForm::Section::PanelDock);
+    EXPECT_NE(std::string(SettingsForm::hint(Field::HotCorner)), "");
+    SettingsForm form = make();
+    EXPECT_EQ(form.choice_label(Field::HotCorner), "Nothing");
+
+    focus_on(form, Field::HotCorner);
+    form.key(Key::Right);
+
+    EXPECT_EQ(form.clean_values().hot_corner, "show-desktop");
+    EXPECT_EQ(form.choice_label(Field::HotCorner), "Show desktop");
+}
+
+TEST(SettingsFormStyleTest, a_wrong_hot_corner_is_a_problem)
+{
+    SettingsForm::Values v = V("Gamma", "xterm -e", "1");
+    v.hot_corner = "lock";
+    EXPECT_FALSE(make(v).problem(Field::HotCorner).empty());
+    v.hot_corner = "show-desktop";
     EXPECT_TRUE(make(v).problem().empty());
 }
 
@@ -3215,7 +3240,7 @@ TEST(SettingsFormSwitchTest, every_switch_is_in_its_section)
     using Section = SettingsForm::Section;
     EXPECT_EQ(SettingsForm::section_fields(Section::PanelDock),
               (std::vector<Field>{Field::Dock, Field::ClockFormat,
-                                  Field::SystemTray}));
+                                  Field::SystemTray, Field::HotCorner}));
     EXPECT_EQ(SettingsForm::section_of(Field::LockBeforeSleep),
               Section::Security);
     EXPECT_EQ(SettingsForm::section_of(Field::Xsettings),
@@ -3561,7 +3586,7 @@ TEST(SettingsFormPageFieldTest, the_summary_is_the_one_of_the_field)
     EXPECT_EQ(form.summary(Field::SessionPrograms), form.programs_summary());
     EXPECT_EQ(form.summary(Field::KeyboardLayouts), form.layouts_summary());
     EXPECT_EQ(form.summary(Field::Commands), form.commands_summary());
-    EXPECT_EQ(form.summary(Field::KeyboardShortcuts), "11 shortcuts");
+    EXPECT_EQ(form.summary(Field::KeyboardShortcuts), "12 shortcuts");
 }
 
 TEST(SettingsFormPluginsTest, a_failed_save_is_told_over_a_broken_plugin)

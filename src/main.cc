@@ -298,6 +298,9 @@ void apply_config(tiny::wm::Manager& manager, tiny::plugin::PluginHost& plugins,
     if (old == nullptr || old->dock_mode != config.dock_mode) {
         manager.set_dock_mode(config.dock_mode);
     }
+    if (old == nullptr || old->hot_corner != config.hot_corner) {
+        manager.set_hot_corner(config.hot_corner);
+    }
     if (old == nullptr || old->dock_bar != config.dock_bar) {
         manager.set_dock_bar(config.dock_bar);
     }

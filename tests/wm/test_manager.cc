@@ -4567,6 +4567,162 @@ TEST_F(ManagerTest, super_t_starts_the_terminal_and_does_not_open_the_launcher)
     std::filesystem::remove(program);
 }
 
+TEST_F(ManagerTest, super_d_shows_the_desktop_and_does_not_open_the_launcher)
+{
+    start();
+    const FakeClient& c = add_client();
+    run_loop();
+    pump_events();
+
+    manager->on_key_press(key(XK_Super_L, 0));
+    manager->on_key_press(key(XK_d, Mod4Mask));
+    manager->on_key_release(key(XK_Super_L, Mod4Mask));
+    XSync(dsp(), False);
+
+    EXPECT_TRUE(manager->key_done);
+    EXPECT_TRUE(manager->showing_desktop);
+    EXPECT_TRUE(manager->wm_windows[c.window]->get_minimized());
+    EXPECT_EQ(attributes_of(manager->wm_launcher).map_state, IsUnmapped);
+}
+
+TEST_F(ManagerTest, super_d_again_brings_the_windows_back)
+{
+    start();
+    const FakeClient& c = add_client();
+    run_loop();
+    pump_events();
+
+    manager->on_key_press(key(XK_d, Mod4Mask));
+    manager->on_key_press(key(XK_d, Mod4Mask));
+
+    EXPECT_FALSE(manager->showing_desktop);
+    EXPECT_FALSE(manager->wm_windows[c.window]->get_minimized());
+}
+
+TEST_F(ManagerTest, d_without_super_is_not_show_desktop)
+{
+    start();
+
+    manager->on_key_press(key(XK_d, 0));
+
+    EXPECT_FALSE(manager->key_done);
+    EXPECT_FALSE(manager->showing_desktop);
+}
+
+TEST_F(ManagerTest, grabs_super_d_for_show_desktop)
+{
+    start();
+
+    const XErrors errors;
+    const FakeClient other;
+    XGrabKey(other.display, XKeysymToKeycode(other.display, XK_d), Mod4Mask,
+             root_window(), True, GrabModeAsync, GrabModeAsync);
+    other.sync();
+
+    EXPECT_EQ(errors.errors(), 1); // BadAccess: already grabbed
+}
+
+// ---- The hot corner ----
+
+namespace {
+
+XEvent pointer_enters(int mode = NotifyNormal, unsigned state = 0)
+{
+    XEvent e = make_event(EnterNotify);
+    e.xcrossing.mode = mode;
+    e.xcrossing.state = state;
+    return e;
+}
+
+} // namespace
+
+TEST_F(ManagerTest, the_hot_corner_does_nothing_by_default)
+{
+    start();
+
+    EXPECT_EQ(attributes_of(manager->wm_hot_corner).map_state, IsUnmapped);
+    send(manager->wm_hot_corner, EnterNotify);
+
+    EXPECT_FALSE(manager->showing_desktop);
+}
+
+TEST_F(ManagerTest, the_hot_corner_is_a_pixel_in_the_top_left_corner)
+{
+    start();
+
+    manager->set_hot_corner("show-desktop");
+
+    const XWindowAttributes corner = attributes_of(manager->wm_hot_corner);
+    EXPECT_NE(corner.map_state, IsUnmapped);
+    EXPECT_EQ(corner.x, 0);
+    EXPECT_EQ(corner.y, 0);
+    EXPECT_EQ(corner.width, 1);
+    EXPECT_EQ(corner.height, 1);
+}
+
+TEST_F(ManagerTest, the_pointer_in_the_hot_corner_shows_the_desktop)
+{
+    start();
+    const FakeClient& c = add_client();
+    run_loop();
+    pump_events();
+    manager->set_hot_corner("show-desktop");
+
+    send(manager->wm_hot_corner.get_window(), pointer_enters());
+
+    EXPECT_TRUE(manager->showing_desktop);
+    EXPECT_TRUE(manager->wm_windows[c.window]->get_minimized());
+    send(manager->wm_hot_corner.get_window(), pointer_enters());
+    EXPECT_FALSE(manager->showing_desktop) << "the second time brings it back";
+}
+
+TEST_F(ManagerTest, a_pointer_that_drags_something_does_not_use_the_hot_corner)
+{
+    start();
+    manager->set_hot_corner("show-desktop");
+
+    send(manager->wm_hot_corner.get_window(),
+         pointer_enters(NotifyNormal, Button1Mask));
+    send(manager->wm_hot_corner.get_window(), pointer_enters(NotifyGrab));
+    send(manager->wm_hot_corner.get_window(), pointer_enters(NotifyUngrab));
+
+    EXPECT_FALSE(manager->showing_desktop);
+}
+
+TEST_F(ManagerTest, the_hot_corner_can_be_turned_off_again)
+{
+    start();
+    manager->set_hot_corner("show-desktop");
+
+    manager->set_hot_corner("");
+
+    EXPECT_EQ(attributes_of(manager->wm_hot_corner).map_state, IsUnmapped);
+    send(manager->wm_hot_corner.get_window(), pointer_enters());
+    EXPECT_FALSE(manager->showing_desktop);
+}
+
+TEST_F(ManagerTest, the_hot_corner_stays_over_the_windows)
+{
+    start();
+    const FakeClient& c = add_client();
+    run_loop();
+    pump_events();
+    manager->set_hot_corner("show-desktop");
+
+    XRaiseWindow(dsp(), manager->wm_windows[c.window]->frame());
+    XSync(dsp(), False);
+    run_loop();
+
+    const std::vector<::Window> order = children_of(root_window());
+    const auto corner = std::find(order.begin(), order.end(),
+                                  manager->wm_hot_corner.get_window());
+    const auto frame = std::find(order.begin(), order.end(),
+                                 manager->wm_windows[c.window]->frame());
+    ASSERT_NE(corner, order.end());
+    ASSERT_NE(frame, order.end());
+    EXPECT_GT(corner, frame);
+}
+
 TEST_F(ManagerTest, refreshing_the_cursors_makes_the_arrow_again)
 {
     start();
@@ -8008,6 +8164,22 @@ TEST_F(TwoMonitorsTest, the_panel_is_on_the_primary_monitor)
     EXPECT_EQ(panel.x, half);
     EXPECT_EQ(panel.y, 0);
     EXPECT_EQ(panel.width, attributes_of(root_window()).width - half);
+}
+
+TEST_F(TwoMonitorsTest, the_hot_corner_is_in_the_corner_of_the_primary_monitor)
+{
+    split();
+    manager->set_hot_corner("show-desktop");
+    manager->arrange_shell();
+    XSync(dsp(), False);
+    EXPECT_EQ(attributes_of(manager->wm_hot_corner).x, half);
+
+    manager->choice = {0, 1};
+    manager->arrange_shell();
+    XSync(dsp(), False);
+
+    EXPECT_EQ(attributes_of(manager->wm_hot_corner).x, 0);
+    EXPECT_EQ(attributes_of(manager->wm_hot_corner).y, 0);
 }
 
 TEST_F(TwoMonitorsTest, the_panel_follows_another_primary_monitor)
