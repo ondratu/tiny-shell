@@ -82,3 +82,16 @@ wont.md (what was judged and left out on purpose).
   clients in `~/.local/state`. Programs that do not speak XSMP could be started
   again by their `WM_COMMAND` only, which restores little.
 - **Mentioned in:** `doc/comparison.md` (the symbol `?`) and `doc/roadmap.md`.
+
+## Show desktop button in the panel
+
+- **What:** an optional icon in the panel (off by default) that runs the action
+  `show-desktop`, like the button of Windows or the pager of other panels.
+- **Status:** not decided, and doubtful. Super + D, the top left corner
+  (`[desktop] hot_corner`) and the on-screen message already do the job, so the
+  button would be a fourth way to one action, with a setting, a field in
+  `tiny-settings`, tests and documentation to keep. It makes sense only if users
+  without a keyboard shortcut (a touch screen) ask for it.
+- **Notes:** the action and `_NET_SHOWING_DESKTOP` are there, so the work is a
+  panel item and the setting (about an hour of code, more of tests and docs).
+  Value for the user: the lowest possible (1).
