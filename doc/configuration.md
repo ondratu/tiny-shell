@@ -159,8 +159,8 @@ style = auto
 # desktop show between and around the icons
 bar = full
 # When the dock is shown: autohide (the default: it is hidden while the active
-# window covers it, and the pointer at the bottom edge of the screen shows it
-# until the pointer leaves the dock), on (always) or off (never)
+# window covers it, and the pointer resting at the bottom edge of the screen
+# shows it until the pointer has left the dock), on (always) or off (never)
 mode = autohide
 # Applications that stay in the dock when they do not run: the ids of their
 # desktop files, separated by ;. The menu of the dock writes it (see [Using the shell](usage.md#the-dock-and-the-favorite-applications))

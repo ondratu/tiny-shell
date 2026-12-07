@@ -35,10 +35,6 @@ names a dependency. Every item needs a test (see CONTRIBUTING.md).
   the flicker of hover in the panel and the dock. `Widget` gets
   `begin_paint()`/`end_paint()`.
 
-- Dock mode `autohide`: a short delay before the dock appears and hides (now it
-  reacts at once). The reveal strip is at the bottom edge of the primary
-  monitor.
-
 ### Configuration
 
 The ini file is there (see doc/configuration.md); these are the next steps. Unknown

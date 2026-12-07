@@ -98,10 +98,11 @@ on stderr.
 
 `[dock] mode` (or the setting Dock in `tiny-settings`) says when the dock is
 shown. **autohide** (the default) hides it while the active window covers any
-part of it, and brings it back when the pointer reaches the bottom edge of the
-screen (a strip of a few pixels, scaled with `[theme] scale`); it hides again
-when the pointer leaves it, but not while a menu of the dock is open or an icon
-is dragged. **on** always shows it, **off** never does.
+part of it, and brings it back when the pointer rests at the bottom edge of the
+screen (a strip of a few pixels, scaled with `[theme] scale`) for a quarter of
+a second; a pointer that only passes does not show it. It hides again when the
+pointer has been away from it for 0.4 s, but not while a menu of the dock is
+open or an icon is dragged. **on** always shows it, **off** never does.
 
 The bar under the icons can be lower: `[dock] bar = half` (or Dock bar in the
 Appearance of `tiny-settings`) makes it only a half of the dock high, and the

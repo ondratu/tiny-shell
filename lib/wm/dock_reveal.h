@@ -20,9 +20,12 @@ class DockReveal : public tiny::Widget {
 
     /// The pointer came into the strip
     tiny::Signal on_reach;
+    /// The pointer went out of the strip (not by a grab)
+    tiny::Signal on_leave;
 
   private:
     void on_enter_notify(const XEvent& e);
+    void on_leave_notify(const XEvent& e);
 };
 
 } // namespace tiny::wm
