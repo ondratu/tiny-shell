@@ -726,6 +726,10 @@ class Manager : public tiny::Object {
     //! Show or hide the dock as its mode, the active window and the pointer
     //! want (see `DockMode`); cheap when nothing changed
     void update_dock_visibility();
+    //! Hide the revealed dock after `dock_hide_delay` (later while it is busy)
+    void arm_dock_hide();
+    //! A menu of the dock is open or an icon is being dragged
+    bool dock_busy();
 
     //! Add or remove the dock icon of the window, as its state wants
     void update_dock_entry(Window* window);
@@ -859,6 +863,8 @@ class Manager : public tiny::Object {
     DockReveal wm_dock_reveal{shell_theme.dock_reveal};
     DockMode dock_mode = DockMode::AutoHide;
     bool dock_revealed = false; //!< the pointer brought a hidden dock back
+    tiny::Timers::Id dock_show_timer = 0; //!< the pointer rests at the edge
+    tiny::Timers::Id dock_hide_timer = 0; //!< the pointer is off the dock
     HotCorner wm_hot_corner;
     std::string hot_corner_action; //!< "" is nothing
 

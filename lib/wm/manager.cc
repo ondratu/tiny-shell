@@ -100,29 +100,48 @@ Manager::Manager(::Display* display_arg, ::Window root_arg):
     wm_dock.set_icons(&wm_icons);
     wm_dock.set_screen(primary);
     wm_dock.realize(root_arg, wm_dock.area().x, wm_dock.area().y);
-    wm_dock.set_events(LeaveWindowMask);
+    wm_dock.set_events(EnterWindowMask | LeaveWindowMask);
     // the strip at the bottom of the screen that shows a hidden dock
     wm_dock_reveal.realize(root_arg, primary.x,
                            primary.y + primary.height -
                                    shell_theme.dock_reveal);
     wm_dock_reveal.resize(primary.width, shell_theme.dock_reveal);
     wm_dock_reveal.set_events();
+    // the dock shows after the pointer has rested at the edge a moment, and
+    // hides after the pointer has been off it a moment
     wm_dock_reveal.on_reach.connect([this](const XEvent&) {
-        dock_revealed = true;
-        update_dock_visibility();
-        restack_layers();
+        timers.cancel(dock_hide_timer);
+        dock_hide_timer = 0;
+        if (dock_revealed || dock_show_timer) {
+            return;
+        }
+        dock_show_timer = timers.after(dock_show_delay, [this] {
+            dock_show_timer = 0;
+            dock_revealed = true;
+            update_dock_visibility();
+            restack_layers();
+        });
     });
-    Object::connect_window(
-            LeaveNotify, wm_dock.get_window(), [this](const XEvent& e) {
-                // moving between the icons of the dock is not leaving it
-                // (the grab of a menu is not leaving it either)
-                if (e.xcrossing.detail != NotifyInferior &&
-                    e.xcrossing.mode != NotifyGrab &&
-                    e.xcrossing.mode != NotifyUngrab && dock_revealed) {
-                    dock_revealed = false;
-                    update_dock_visibility();
-                }
-            });
+    wm_dock_reveal.on_leave.connect([this](const XEvent&) {
+        timers.cancel(dock_show_timer);
+        dock_show_timer = 0;
+    });
+    Object::connect_window(EnterNotify, wm_dock.get_window(),
+                           [this](const XEvent&) {
+                               timers.cancel(dock_hide_timer);
+                               dock_hide_timer = 0;
+                           });
+    Object::connect_window(LeaveNotify, wm_dock.get_window(),
+                           [this](const XEvent& e) {
+                               // moving between the icons of the dock is not leaving it
+                               // (the grab of a menu is not leaving it either)
+                               if (e.xcrossing.detail != NotifyInferior &&
+                                   e.xcrossing.mode != NotifyGrab &&
+                                   e.xcrossing.mode != NotifyUngrab &&
+                                   dock_revealed && !dock_hide_timer) {
+                                   arm_dock_hide();
+                               }
+                           });
 
     // the pixel in the top left corner of the screen
     wm_hot_corner.realize(root_arg, primary.x, primary.y);
@@ -2387,10 +2406,35 @@ void Manager::set_hot_corner(const std::string& action)
     }
 }
 
+void Manager::arm_dock_hide()
+{
+    dock_hide_timer = timers.after(dock_hide_delay, [this] {
+        dock_hide_timer = 0;
+        if (dock_busy()) { // a menu or a drag: ask again later
+            arm_dock_hide();
+            return;
+        }
+        dock_revealed = false;
+        update_dock_visibility();
+    });
+}
+
+bool Manager::dock_busy()
+{
+    // a menu of the dock, or an icon that is being dragged, keeps it
+    return wm_dock.get_menu().get_maped() ||
+           wm_dock.get_windows_menu().get_maped() ||
+           (dock_revealed && is_button_down && is_button_down());
+}
+
 void Manager::set_dock_mode(DockMode mode)
 {
     dock_mode = mode;
     dock_revealed = false;
+    timers.cancel(dock_show_timer);
+    timers.cancel(dock_hide_timer);
+    dock_show_timer = 0;
+    dock_hide_timer = 0;
     update_dock_visibility();
 }
 
@@ -2454,11 +2498,7 @@ void Manager::update_dock_visibility()
         covered = overlaps(rect_of(active->frame()), dock_rect);
     }
     bool shown = dock_shown(dock_mode, covered, dock_revealed);
-    // a menu of the dock, or an icon that is being dragged, keeps it
-    const bool busy = wm_dock.get_menu().get_maped() ||
-                      wm_dock.get_windows_menu().get_maped() ||
-                      (dock_revealed && is_button_down && is_button_down());
-    if (!shown && busy && wm_dock.get_maped()) {
+    if (!shown && dock_busy() && wm_dock.get_maped()) {
         shown = true;
     }
     if (shown && !wm_dock.get_maped()) {
@@ -2476,6 +2516,10 @@ void Manager::update_dock_visibility()
         XMoveResizeWindow(display, wm_dock_reveal.get_window(), area.x,
                           primary.y + primary.height - shell_theme.dock_reveal,
                           x_dim(area.width), x_dim(shell_theme.dock_reveal));
+    }
+    if (!strip) { // no strip, nothing to wait for
+        timers.cancel(dock_show_timer);
+        dock_show_timer = 0;
     }
     if (strip && !wm_dock_reveal.get_maped()) {
         wm_dock_reveal.map();

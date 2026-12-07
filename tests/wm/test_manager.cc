@@ -7115,6 +7115,26 @@ class DockModeTest : public ManagerTest {
         e.xcrossing.detail = detail;
         send(manager->wm_dock.get_window(), e);
     }
+
+    // The pointer rests at the edge until the dock shows
+    void pointer_reaches_the_edge()
+    {
+        send(manager->wm_dock_reveal, EnterNotify);
+        pass(tiny::wm::dock_show_delay);
+    }
+
+    // The pointer leaves the dock and stays away until the dock hides
+    void pointer_leaves_for_good()
+    {
+        pointer_leaves_the_dock();
+        pass(tiny::wm::dock_hide_delay);
+    }
+
+    // Run the timers that are due after `time`
+    void pass(std::chrono::milliseconds time)
+    {
+        manager->get_timers().run_due(tiny::Timers::Clock::now() + time);
+    }
 };
 
 TEST_F(DockModeTest,
@@ -7188,13 +7208,14 @@ TEST_F(DockModeTest, the_strip_is_at_the_bottom_edge_of_the_screen)
 TEST_F(DockModeTest, leaving_by_a_grab_of_a_menu_does_not_hide_the_dock)
 {
     cover_the_dock();
-    send(manager->wm_dock_reveal, EnterNotify);
+    pointer_reaches_the_edge();
     XEvent e = make_event(LeaveNotify);
     e.xcrossing.window = manager->wm_dock.get_window();
     e.xcrossing.detail = NotifyAncestor;
     e.xcrossing.mode = NotifyGrab;
 
     send(manager->wm_dock.get_window(), e);
+    pass(tiny::wm::dock_hide_delay);
 
     EXPECT_TRUE(dock_shown());
 }
@@ -7203,45 +7224,158 @@ TEST_F(DockModeTest, the_pointer_at_the_edge_shows_the_dock)
 {
     cover_the_dock();
 
-    send(manager->wm_dock_reveal, EnterNotify);
+    pointer_reaches_the_edge();
 
     EXPECT_TRUE(dock_shown());
     EXPECT_FALSE(strip_shown());
 }
 
-TEST_F(DockModeTest, leaving_the_dock_hides_it_again)
+TEST_F(DockModeTest, the_dock_does_not_show_at_once)
 {
     cover_the_dock();
-    send(manager->wm_dock_reveal, EnterNotify);
 
-    pointer_leaves_the_dock();
+    send(manager->wm_dock_reveal, EnterNotify);
+    pass(tiny::wm::dock_show_delay - std::chrono::milliseconds(50));
 
     EXPECT_FALSE(dock_shown());
     EXPECT_TRUE(strip_shown());
 }
 
+TEST_F(DockModeTest, a_pointer_that_only_passes_the_edge_does_not_show_the_dock)
+{
+    cover_the_dock();
+
+    send(manager->wm_dock_reveal, EnterNotify);
+    send(manager->wm_dock_reveal, LeaveNotify);
+    pass(tiny::wm::dock_show_delay);
+
+    EXPECT_FALSE(dock_shown());
+    EXPECT_TRUE(strip_shown());
+}
+
+TEST_F(DockModeTest, a_leave_by_a_grab_does_not_cancel_the_showing)
+{
+    cover_the_dock();
+    send(manager->wm_dock_reveal, EnterNotify);
+    XEvent e = make_event(LeaveNotify);
+    e.xcrossing.mode = NotifyGrab;
+    send(manager->wm_dock_reveal.get_window(), e);
+
+    pass(tiny::wm::dock_show_delay);
+
+    EXPECT_TRUE(dock_shown());
+}
+
+TEST_F(DockModeTest, leaving_the_dock_hides_it_again)
+{
+    cover_the_dock();
+    pointer_reaches_the_edge();
+
+    pointer_leaves_for_good();
+
+    EXPECT_FALSE(dock_shown());
+    EXPECT_TRUE(strip_shown());
+}
+
+TEST_F(DockModeTest, the_dock_does_not_hide_at_once)
+{
+    cover_the_dock();
+    pointer_reaches_the_edge();
+
+    pointer_leaves_the_dock();
+    pass(tiny::wm::dock_hide_delay - std::chrono::milliseconds(50));
+
+    EXPECT_TRUE(dock_shown());
+}
+
+TEST_F(DockModeTest, a_pointer_that_comes_back_in_time_keeps_the_dock)
+{
+    cover_the_dock();
+    pointer_reaches_the_edge();
+
+    pointer_leaves_the_dock();
+    send(manager->wm_dock, EnterNotify);
+    pass(tiny::wm::dock_hide_delay);
+
+    EXPECT_TRUE(dock_shown());
+}
+
+TEST_F(DockModeTest, a_pointer_that_leaves_again_hides_the_dock_later)
+{
+    cover_the_dock();
+    pointer_reaches_the_edge();
+    pointer_leaves_the_dock();
+    send(manager->wm_dock, EnterNotify);
+
+    pointer_leaves_for_good();
+
+    EXPECT_FALSE(dock_shown());
+}
+
 TEST_F(DockModeTest, moving_over_the_icons_does_not_hide_the_dock)
+{
+    cover_the_dock();
+    pointer_reaches_the_edge();
+
+    pointer_leaves_the_dock(NotifyInferior);
+    pass(tiny::wm::dock_hide_delay);
+
+    EXPECT_TRUE(dock_shown());
+}
+
+TEST_F(DockModeTest, an_icon_that_is_dragged_keeps_the_dock_until_it_is_dropped)
+{
+    cover_the_dock();
+    pointer_reaches_the_edge();
+    bool down = true;
+    manager->is_button_down = [&down] { return down; };
+
+    pointer_leaves_for_good();
+    EXPECT_TRUE(dock_shown());
+    down = false;
+    pass(tiny::wm::dock_hide_delay * 2);
+
+    EXPECT_FALSE(dock_shown());
+}
+
+TEST_F(DockModeTest, a_menu_that_closes_lets_the_dock_hide_after_the_delay)
+{
+    cover_the_dock();
+    pointer_reaches_the_edge();
+    manager->wm_dock.get_menu().set_items({"Close"});
+    manager->wm_dock.get_menu().map();
+    pointer_leaves_for_good();
+
+    manager->wm_dock.get_menu().unmap();
+    pass(tiny::wm::dock_hide_delay * 2);
+
+    EXPECT_FALSE(dock_shown());
+}
+
+TEST_F(DockModeTest, a_change_of_the_mode_cancels_the_waiting)
 {
     cover_the_dock();
     send(manager->wm_dock_reveal, EnterNotify);
 
-    pointer_leaves_the_dock(NotifyInferior);
+    manager->set_dock_mode(tiny::wm::DockMode::AutoHide);
+    pass(tiny::wm::dock_show_delay);
 
-    EXPECT_TRUE(dock_shown());
+    EXPECT_FALSE(dock_shown());
 }
 
 TEST_F(DockModeTest, an_open_menu_keeps_the_dock)
 {
     cover_the_dock();
-    send(manager->wm_dock_reveal, EnterNotify);
+    pointer_reaches_the_edge();
     manager->wm_dock.get_menu().set_items({"Close"});
     manager->wm_dock.get_menu().map();
 
-    pointer_leaves_the_dock();
+    pointer_leaves_for_good();
 
     EXPECT_TRUE(dock_shown());
     manager->wm_dock.get_menu().unmap();
     manager->wm_dock.on_menu_closed();
+    pass(tiny::wm::dock_hide_delay);
     EXPECT_FALSE(dock_shown());
 }
 

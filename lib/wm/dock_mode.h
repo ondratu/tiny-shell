@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <optional>
 #include <string>
 
@@ -38,6 +39,15 @@ std::optional<DockBar> parse_dock_bar(const std::string& text);
 
 /// The text a setting has for the bar.
 const char* dock_bar_name(DockBar bar);
+
+/// How long the pointer must stay at the bottom edge of the screen before a
+/// hidden dock shows (a pointer that only passes does not show it).
+inline constexpr std::chrono::milliseconds dock_show_delay{250};
+
+/// How long the pointer must be away from a dock that was shown by it before
+/// the dock hides again (a pointer that slips off for a moment does not hide
+/// it).
+inline constexpr std::chrono::milliseconds dock_hide_delay{400};
 
 /// Whether two rectangles have a pixel in common.
 bool overlaps(const Rect& a, const Rect& b);
