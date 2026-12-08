@@ -288,16 +288,16 @@ TEST(ThemeScaleTest, the_scale_is_one_until_it_is_set)
 
 TEST(ThemeFontTest, xft_name_has_the_family_the_size_and_the_style)
 {
-    EXPECT_EQ(tiny::xft_name("Cantarell", 12), "Cantarell-12");
+    EXPECT_EQ(tiny::xft_name("Cantarell", 12), "Cantarell-12:dpi=96");
     EXPECT_EQ(tiny::xft_name("Cantarell", 10.5, ":bold"),
-              "Cantarell-10.5:bold");
+              "Cantarell-10.5:bold:dpi=96");
 }
 
 TEST(ThemeFontTest, xft_name_escapes_what_fontconfig_would_read)
 {
-    EXPECT_EQ(tiny::xft_name("A-B:C", 9), "A\\-B\\:C-9");
-    EXPECT_EQ(tiny::xft_name("D\\E", 9), "D\\\\E-9");
-    EXPECT_EQ(tiny::xft_name("Noto Sans Mono", 9), "Noto Sans Mono-9");
+    EXPECT_EQ(tiny::xft_name("A-B:C", 9), "A\\-B\\:C-9:dpi=96");
+    EXPECT_EQ(tiny::xft_name("D\\E", 9), "D\\\\E-9:dpi=96");
+    EXPECT_EQ(tiny::xft_name("Noto Sans Mono", 9), "Noto Sans Mono-9:dpi=96");
 }
 
 TEST(ThemeFontTest, the_font_of_the_theme_is_set_before_init)
@@ -420,7 +420,8 @@ TEST(ThemeVariantTest, going_back_to_dark_restores_the_colors)
 TEST(ThemeFontTest, a_list_of_families_is_kept_as_a_list)
 {
     EXPECT_EQ(tiny::xft_family("DejaVu Sans,sans"), "DejaVu Sans,sans");
-    EXPECT_EQ(tiny::xft_name("DejaVu Sans,sans", 12), "DejaVu Sans,sans-12");
+    EXPECT_EQ(tiny::xft_name("DejaVu Sans,sans", 12),
+              "DejaVu Sans,sans-12:dpi=96");
 }
 
 TEST(ThemeFontTest, the_blanks_and_empty_names_of_a_list_are_dropped)

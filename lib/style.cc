@@ -86,7 +86,9 @@ std::string xft_name(const std::string& family, double size,
     const std::string name = xft_family(family);
     char number[32];
     snprintf(number, sizeof number, "-%g", size);
-    return name + number + style;
+    // the size is in points at 96 dpi: the sizes of the shell and its scale
+    // do not follow `Xft.dpi`, which the programs of the display read
+    return name + number + style + ":dpi=96";
 }
 
 bool variant_from_name(const std::string& name, Variant& variant)

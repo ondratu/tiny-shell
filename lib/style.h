@@ -24,10 +24,12 @@ int scaled(int value, double factor);
 std::string xft_family(const std::string& families);
 
 /**
- * @short The name of a font for Xft: `family-size:style`.
+ * @short The name of a font for Xft: `family-size:style:dpi=96`.
  *
  * The family is a list, see `xft_family`. `style` is added as it is (e.g.
- * ":bold").
+ * ":bold"). The size is in points at 96 dpi whatever `Xft.dpi` says: the
+ * shell scales its own sizes (`[theme] scale`) and tells the programs the
+ * DPI, so a font that followed it would be scaled twice.
  */
 std::string xft_name(const std::string& family, double size,
                      const std::string& style = "");
