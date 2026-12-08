@@ -121,7 +121,8 @@ comparison with other window managers is in the [comparison](comparison.md).
   dock shows their icons) and wallpapers for the light and the dark style,
   installed by `make install` (see [Installation](install.md#installation)).
 - **Look:** two built-in themes, dark (the default) and light, chosen by
-  `[theme] style` or in `tiny-settings`, and switchable while the shell runs
+  `[theme] style` or in `tiny-settings`, or by the time of day (`style = auto`
+  with `light_from` and `light_to`), and switchable while the shell runs
   (the actions `theme-dark`, `theme-light` and `theme-toggle`, and the plugin
   Theme with a button in the panel; no key is bound to the actions yet, see the
   key bindings in the plan). The theme
@@ -163,8 +164,9 @@ comparison with other window managers is in the [comparison](comparison.md).
   - the volume: the wheel over the speaker changes it, a click opens a mixer
     with the balance, the microphone, the programs that play and the choice of
     the device;
-  - the theme: a moon or a sun that shows the style in use; a click switches
-    between the dark and the light colors;
+  - the theme: a moon or a sun that shows the style in use (a half circle for
+    the style by the time of day); a click switches between the dark and the
+    light colors, and with a setting also to the time of day;
   - the weather: the symbol and the temperature, a click opens the details and
     the forecast;
   - the system monitor: the load of the processor, the memory, the swap and the
