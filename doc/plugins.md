@@ -224,8 +224,10 @@ all change. The plugin is off until you switch it on in `tiny-settings`
 (Plugins); it has no settings.
 
 The change lasts until the shell is restarted: what stays is `[theme] style` in
-`tiny-shell.ini`, which `tiny-settings` writes. When the style is changed there,
-or the file is read again with another style, the button follows it.
+`tiny-shell.ini`, which `tiny-settings` writes. When the style in the file
+changes (in `tiny-settings`, or by hand and a reload), the button follows it; a
+style that the file already has is not applied again, so a click that switched
+away from it stays until the file says something else or the shell restarts.
 
 ## The weather
 

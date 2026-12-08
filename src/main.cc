@@ -557,8 +557,13 @@ int main(int argc, char** argv)
                                                                      : "dark";
         };
         services.set_theme = [&manager](const std::string& style) {
-            manager.set_variant(style == "light" ? tiny::Variant::Light
-                                                 : tiny::Variant::Dark);
+            const tiny::Variant variant = style == "light"
+                                                  ? tiny::Variant::Light
+                                                  : tiny::Variant::Dark;
+            if (tiny::theme.get_variant() !=
+                variant) { // not the wallpaper again
+                manager.set_variant(variant);
+            }
         };
         services.version = tiny::wm::version_number();
         services.show_osd = [&manager](const tiny::wm::OsdContent& content,

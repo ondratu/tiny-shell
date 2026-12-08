@@ -356,10 +356,11 @@ int l_theme(lua_State* L)
 //! `tiny.theme()` gives the new one when this returns
 int l_set_theme(lua_State* L)
 {
-    const std::string style = luaL_checkstring(L, 1);
-    if (style != "dark" && style != "light") {
+    // a plain pointer: luaL_error may longjmp, which would skip a destructor
+    const char* style = luaL_checkstring(L, 1);
+    if (std::strcmp(style, "dark") != 0 && std::strcmp(style, "light") != 0) {
         return luaL_error(L, "the theme is \"dark\" or \"light\", not \"%s\"",
-                          style.c_str());
+                          style);
     }
     const auto& set_theme = self(L).host->services.set_theme;
     if (set_theme) {
