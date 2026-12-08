@@ -4,6 +4,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cerrno>
 #include <cctype>
 #include <cstdio>
@@ -69,6 +70,25 @@ std::optional<double> parse_scale(const std::string& text)
         return std::nullopt;
     }
     return scale;
+}
+
+XftChoices scale_choices()
+{
+    static constexpr XftChoice scales[] = {{"1", "100 %"},
+                                           {"1.25", "125 %"},
+                                           {"1.5", "150 %"},
+                                           {"2", "200 %"},
+                                           {"2.5", "250 %"}};
+    return {std::begin(scales), std::end(scales)};
+}
+
+std::string scale_label(const std::string& text)
+{
+    const auto scale = parse_scale(text);
+    if (!scale) {
+        return text;
+    }
+    return std::to_string(std::lround(*scale * 100)) + " %";
 }
 
 std::optional<double> parse_font_size(const std::string& text)
