@@ -71,4 +71,9 @@ double xft_dpi(::Display* display, double fallback);
 bool publish_resources(::Display* display,
                        const std::vector<ResourceChange>& changes);
 
+//! Free the database of resources that `publish_resources` gave to `display`
+//! (call it before the connection is closed; it is harmless when there is
+//! none)
+void release_resources(::Display* display);
+
 } // namespace tiny::wm

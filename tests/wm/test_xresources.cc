@@ -115,11 +115,7 @@ class XResourcesDisplayTest : public ::testing::Test {
   protected:
     void TearDown() override
     {
-        ::Display* display = tiny::get_display();
-        if (XrmDatabase db = XrmGetDatabase(display)) {
-            XrmDestroyDatabase(db);
-            XrmSetDatabase(display, nullptr);
-        }
+        tiny::wm::release_resources(tiny::get_display());
     }
 };
 
@@ -217,6 +213,20 @@ TEST_F(XResourcesDisplayTest, the_fonts_of_the_shell_do_not_follow_xft_dpi)
     };
     EXPECT_DOUBLE_EQ(pixels(tiny::xft_name("sans", 12)), 16);
     EXPECT_DOUBLE_EQ(pixels("sans-12"), 32); // what the programs get
+
+    set_resource_manager(before);
+}
+
+TEST_F(XResourcesDisplayTest, the_database_of_the_connection_can_be_released)
+{
+    const std::string before = resource_manager();
+    ::Display* display = tiny::get_display();
+    ASSERT_TRUE(tiny::wm::publish_resources(display, {{"Xft.dpi", "144"}}));
+    ASSERT_NE(XrmGetDatabase(display), nullptr);
+
+    tiny::wm::release_resources(display);
+    EXPECT_EQ(XrmGetDatabase(display), nullptr);
+    tiny::wm::release_resources(display); // nothing left: harmless
 
     set_resource_manager(before);
 }
