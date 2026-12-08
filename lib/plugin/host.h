@@ -23,8 +23,13 @@ struct HostServices {
     wm::SymbolicIcons* icons = nullptr;
     //! The style of the theme in use: "dark" or "light"
     std::function<std::string()> theme;
-    //! Change the theme to "dark" or "light" (`tiny.set_theme`). Null: the
-    //! shell has no way to do it and `tiny.set_theme` does nothing.
+    //! How the style is chosen: "auto" while it follows the time of day, else
+    //! the style ("dark" or "light"); `tiny.theme_mode()`. Null: the style
+    //! is chosen by hand.
+    std::function<std::string()> theme_mode;
+    //! Change the theme to "dark" or "light", or to "auto" (follow the time
+    //! of day, `tiny.set_theme`). Null: the shell has no way to do it and
+    //! `tiny.set_theme` does nothing.
     std::function<void(const std::string&)> set_theme;
     //! The on-screen display of `tiny.osd`: show it, and take it away (when
     //! the plugins stop). Null: there is none and `tiny.osd` does nothing.

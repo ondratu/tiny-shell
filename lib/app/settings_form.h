@@ -79,7 +79,9 @@ class SettingsForm {
         LockDelay,   //!< a choice: the minutes from the display off to the lock
         DisplayOff,  //!< a choice: the minutes to switch the display off
         DisplayDpms, //!< a choice: yes or no, DPMS switches the display off
-        Theme,       //!< a choice: the style of the theme, dark or light
+        Theme,       //!< a choice: the style of the theme, dark, light or auto
+        LightFrom,   //!< a choice: the time of day that the light style begins
+        LightTo,     //!< a choice: the time of day that the dark style begins
         PanelStyle,  //!< a choice: the panel follows the theme, light or dark
         DockStyle,   //!< a choice: the same for the dock
         DockBar,     //!< a choice: the bar of the dock is full or half height
@@ -158,10 +160,13 @@ class SettingsForm {
         //! the X server as it is, then "never", 5, 10, 15, 30 and 60)
         std::string display_off{};
         std::string display_dpms = "yes"; //!< the default
-        //! The style of the theme ("" is dark, then "light") and the looks of
-        //! the panel and the dock ("" follows the theme, then "light" and
-        //! "dark")
+        //! The style of the theme ("" is dark, then "light" and "auto"), the
+        //! times of the day that "auto" is light from and to ("07:00") and
+        //! the looks of the panel and the dock ("" follows the theme, then
+        //! "light" and "dark")
         std::string theme{};
+        std::string light_from = "07:00";
+        std::string light_to = "19:00";
         std::string panel_style{};
         std::string dock_style{};
         //! The height of the bar of the dock ("" is full, then "half")
@@ -656,6 +661,8 @@ class SettingsForm {
         DisplayOffField,
         DisplayDpmsField,
         ThemeField,
+        LightFromField,
+        LightToField,
         PanelStyleField,
         DockStyleField,
         DockBarField,
@@ -759,7 +766,7 @@ class SettingsForm {
     bool key_in_view(Key pressed); //!< a row, the gap and the note
     int controls_top() const;
 
-    std::array<TextField, 39> fields_;
+    std::array<TextField, 41> fields_;
     //! value and label of the monitors, Auto first
     std::vector<std::string> cursor_themes_;
     std::vector<std::pair<std::string, std::string>> monitor_options_ = {

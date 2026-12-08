@@ -352,14 +352,30 @@ int l_theme(lua_State* L)
     return 1;
 }
 
-//! `tiny.set_theme("dark" | "light")`: the colors of the shell change at once;
-//! `tiny.theme()` gives the new one when this returns
+int l_theme_mode(lua_State* L)
+{
+    const auto& mode = self(L).host->services.theme_mode;
+    const auto& theme = self(L).host->services.theme;
+    std::string text = "dark";
+    if (mode) {
+        text = mode();
+    } else if (theme) {
+        text = theme();
+    }
+    lua_pushlstring(L, text.data(), text.size());
+    return 1;
+}
+
+//! `tiny.set_theme("dark" | "light" | "auto")`: the colors of the shell change
+//! at once; `tiny.theme()` gives the new one when this returns
 int l_set_theme(lua_State* L)
 {
     // a plain pointer: luaL_error may longjmp, which would skip a destructor
     const char* style = luaL_checkstring(L, 1);
-    if (std::strcmp(style, "dark") != 0 && std::strcmp(style, "light") != 0) {
-        return luaL_error(L, R"(the theme is "dark" or "light", not "%s")",
+    if (std::strcmp(style, "dark") != 0 && std::strcmp(style, "light") != 0 &&
+        std::strcmp(style, "auto") != 0) {
+        return luaL_error(L,
+                          R"(the theme is "dark", "light" or "auto", not "%s")",
                           style);
     }
     const auto& set_theme = self(L).host->services.set_theme;
@@ -1444,6 +1460,7 @@ const luaL_Reg tiny_functions[] = {{"log", l_log},
                                    {"config", l_config},
                                    {"theme", l_theme},
                                    {"set_theme", l_set_theme},
+                                   {"theme_mode", l_theme_mode},
                                    {"has_icon", l_has_icon},
                                    {"on_config", l_on_config},
                                    {"after", l_after},

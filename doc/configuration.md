@@ -26,9 +26,16 @@ font = DejaVu Sans,sans
 # The size in points at the scale 1, from 4 to 96
 font_size = 12
 # The colors of everything the shell draws, the title bars of the windows
-# included: dark (the default) or light. The panel, the dock, the launcher and
-# the lock screen can differ, see [panel], [dock], [launcher] and [lock] style
+# included: dark (the default), light, or auto, which is light from light_from
+# until light_to and dark the rest of the day. The panel, the dock, the launcher
+# and the lock screen can differ, see [panel], [dock], [launcher] and [lock]
+# style
 style = dark
+# With style = auto: the time of day that the light style begins and the dark
+# one begins (24 hours, "7:30" or "07:30"); light_to may be earlier than
+# light_from (the light style goes over midnight), but not the same
+light_from = 07:00
+light_to = 19:00
 # The style of the font, a name that the family has ("Bold", "Italic"); empty
 # is the default style. The title bars are always bold.
 font_style = Bold
@@ -498,7 +505,7 @@ window, it does not link the decoders. When the configuration has no
 that `make install` puts in `share/backgrounds/tiny-shell`: the hazel by day
 (`tiny-shell-hazel-day-1920x1080.jpg`) for the light style and the hazel by night
 (`tiny-shell-hazel-night-1920x1080.jpg`) for the dark one. It changes with the
-style (also with the plugin Theme and the actions `theme-dark`,
+style (also with `style = auto` at dawn and dusk, the plugin Theme and the actions `theme-dark`,
 `theme-light` and `theme-toggle`: the shell starts the program again with `-s`); a wallpaper that is set in the file
 does not. The modes:
 

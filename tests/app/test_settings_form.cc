@@ -1343,7 +1343,7 @@ TEST(SettingsFormSectionTest, every_field_is_in_one_section)
             ++count;
         }
     }
-    EXPECT_EQ(count, 38u);
+    EXPECT_EQ(count, 40u);
 }
 
 TEST(SettingsFormSectionTest, the_sections_go_from_the_look_to_the_system)
@@ -2133,6 +2133,47 @@ TEST(SettingsFormStyleTest, the_arrows_go_through_the_choices)
     EXPECT_EQ(form.text(Field::PanelStyle), "dark");
     form.key(Key::Right);
     EXPECT_EQ(form.text(Field::PanelStyle), "");
+}
+
+TEST(SettingsFormStyleTest, the_style_can_follow_the_time_of_the_day)
+{
+    SettingsForm::Values v = V("Gamma", "xterm -e", "1");
+    v.theme = "auto";
+    v.light_from = "06:30";
+    v.light_to = "20:00";
+    SettingsForm form = make(v);
+
+    EXPECT_TRUE(form.problem().empty());
+    EXPECT_EQ(form.choice_label(Field::Theme), "Automatic");
+    EXPECT_EQ(form.values().light_from, "06:30");
+    EXPECT_EQ(form.values().light_to, "20:00");
+    focus_on(form, Field::LightFrom);
+    form.key(Key::Right);
+    EXPECT_EQ(form.text(Field::LightFrom), "07:00");
+    EXPECT_TRUE(SettingsForm::is_choice(Field::LightTo));
+}
+
+TEST(SettingsFormStyleTest, the_times_of_the_day_are_there_by_default)
+{
+    const SettingsForm form = make();
+
+    EXPECT_EQ(form.text(Field::LightFrom), "07:00");
+    EXPECT_EQ(form.text(Field::LightTo), "19:00");
+    SettingsForm::Values v = V("Gamma", "xterm -e", "1");
+    v.light_to = "7pm";
+    EXPECT_FALSE(make(v).problem(Field::LightTo).empty());
+}
+
+TEST(SettingsFormStyleTest,
+     the_same_time_for_the_light_and_the_dark_is_a_problem)
+{
+    SettingsForm::Values v = V("Gamma", "xterm -e", "1");
+    v.light_from = "08:00";
+    v.light_to = "08:00";
+    EXPECT_FALSE(make(v).problem(Field::LightTo).empty());
+    EXPECT_FALSE(make(v).problem().empty());
+    v.light_to = "20:00";
+    EXPECT_TRUE(make(v).problem().empty());
 }
 
 TEST(SettingsFormStyleTest, a_wrong_style_is_a_problem)

@@ -123,6 +123,15 @@ const std::string& xft_value(const SettingsForm::Values& v,
     return v.rgba;
 }
 
+//! The value of the form for `[theme] style`
+std::string style_value(const tiny::wm::Config& config)
+{
+    if (config.style_auto) {
+        return "auto";
+    }
+    return config.style == tiny::Variant::Light ? "light" : "";
+}
+
 //! The value of a form for the look of the panel or the dock ("" is auto)
 std::string look_value(tiny::Look look)
 {
@@ -181,7 +190,9 @@ class SettingsApp : public tiny::XftWindow {
                          : std::to_string(config.lock_delay_minutes),
                  display_off_value(config.display_off_minutes),
                  config.display_dpms ? "yes" : "no",
-                 config.style == tiny::Variant::Light ? "light" : "",
+                 style_value(config),
+                 tiny::wm::day_time_text(config.light_from),
+                 tiny::wm::day_time_text(config.light_to),
                  look_value(config.panel_style),
                  look_value(config.dock_style),
                  config.dock_bar == tiny::wm::DockBar::Full
@@ -537,6 +548,12 @@ class SettingsApp : public tiny::XftWindow {
             if (v.theme != initial.theme) {
                 changed.push_back(
                         {"theme", "style", v.theme.empty() ? "dark" : v.theme});
+            }
+            if (v.light_from != initial.light_from) {
+                changed.push_back({"theme", "light_from", v.light_from});
+            }
+            if (v.light_to != initial.light_to) {
+                changed.push_back({"theme", "light_to", v.light_to});
             }
             if (v.panel_style != initial.panel_style) {
                 changed.push_back(
@@ -1298,6 +1315,8 @@ class SettingsApp : public tiny::XftWindow {
                     {SettingsForm::Field::DisplayOff, "Display off"},
                     {SettingsForm::Field::DisplayDpms, "DPMS"},
                     {SettingsForm::Field::Theme, "Style"},
+                    {SettingsForm::Field::LightFrom, "Light from"},
+                    {SettingsForm::Field::LightTo, "Dark from"},
                     {SettingsForm::Field::PanelStyle, "Panel"},
                     {SettingsForm::Field::DockStyle, "Dock"},
                     {SettingsForm::Field::DockBar, "Dock bar"},

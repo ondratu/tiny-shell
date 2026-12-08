@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <initializer_list>
 #include <iterator>
@@ -209,8 +210,81 @@ bool valid_look_choice(const std::string& text)
 
 XftChoices style_choices()
 {
-    static constexpr XftChoice styles[] = {{"", "Dark"}, {"light", "Light"}};
+    static constexpr XftChoice styles[] = {
+            {"", "Dark"}, {"light", "Light"}, {"auto", "Automatic"}};
     return {std::begin(styles), std::end(styles)};
+}
+
+bool parse_day_time(const std::string& text, int& minutes)
+{
+    const std::string_view value = trim(text);
+    const size_t colon = value.find(':');
+    if (colon == std::string_view::npos || colon == 0 || colon > 2 ||
+        value.size() - colon != 3) {
+        return false;
+    }
+    int parts[2] = {0, 0};
+    const std::string_view texts[2] = {value.substr(0, colon),
+                                       value.substr(colon + 1)};
+    for (int i = 0; i < 2; ++i) {
+        for (const char c : texts[i]) {
+            if (c < '0' || c > '9') {
+                return false;
+            }
+            parts[i] = parts[i] * 10 + (c - '0');
+        }
+    }
+    if (parts[0] > 23 || parts[1] > 59) {
+        return false;
+    }
+    minutes = parts[0] * 60 + parts[1];
+    return true;
+}
+
+std::string day_time_text(int minutes)
+{
+    char text[8];
+    snprintf(text, sizeof text, "%02d:%02d", minutes / 60 % 24, minutes % 60);
+    return text;
+}
+
+XftChoices day_time_choices()
+{
+    static const struct Times {
+        std::string values[48];
+        XftChoice choices[48];
+        Times()
+        {
+            for (int i = 0; i < 48; ++i) {
+                values[i] = day_time_text(i * 30);
+                choices[i] = {values[i].c_str(), values[i].c_str()};
+            }
+        }
+    } times;
+    return {std::begin(times.choices), std::end(times.choices)};
+}
+
+bool valid_day_time_choice(const std::string& text)
+{
+    int minutes = 0;
+    return parse_day_time(text, minutes);
+}
+
+Variant style_at(const Config& config, int minutes)
+{
+    const bool light =
+            config.light_from <= config.light_to
+                    ? minutes >= config.light_from && minutes < config.light_to
+                    : minutes >= config.light_from || minutes < config.light_to;
+    return light ? Variant::Light : Variant::Dark;
+}
+
+int local_minutes()
+{
+    const time_t now = time(nullptr);
+    struct tm local{};
+    localtime_r(&now, &local);
+    return local.tm_hour * 60 + local.tm_min;
 }
 
 bool valid_style_choice(const std::string& text)
@@ -486,8 +560,22 @@ void apply(const Ini& ini, const std::string& name, Config& config,
         }
     }
     if (const auto value = ini.get("theme", "style")) {
-        if (!variant_from_name(*value, config.style)) {
-            problem("[theme] style must be dark or light");
+        if (lower(std::string(trim(*value))) == "auto") {
+            config.style_auto = true;
+        } else if (variant_from_name(*value, config.style)) {
+            config.style_auto = false;
+        } else {
+            problem("[theme] style must be dark, light or auto");
+        }
+    }
+    const std::pair<const char*, int*> light_times[] = {
+            {"light_from", &config.light_from}, {"light_to", &config.light_to}};
+    for (const auto& [key, target] : light_times) {
+        if (const auto value = ini.get("theme", key)) {
+            if (!parse_day_time(*value, *target)) {
+                problem(std::string("[theme] ") + key +
+                        " must be a time like 07:30");
+            }
         }
     }
     const std::pair<const char*, Look*> looks[] = {
@@ -824,6 +912,19 @@ Config parse_config(const std::vector<ConfigSource>& sources,
             }
         }
         apply(ini, source.name, config, problems);
+    }
+    if (config.light_from == config.light_to) {
+        // the same time would make a day of no length (or of 24 hours)
+        if (problems) {
+            problems->emplace_back(
+                    "[theme] light_from and light_to must differ, the "
+                    "defaults are used");
+        }
+        config.light_from = Config().light_from;
+        config.light_to = Config().light_to;
+    }
+    if (config.style_auto) {
+        config.style = style_at(config, local_minutes());
     }
     return config;
 }
