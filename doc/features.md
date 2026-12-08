@@ -165,8 +165,8 @@ comparison with other window managers is in the [comparison](comparison.md).
     with the balance, the microphone, the programs that play and the choice of
     the device;
   - the theme: a moon or a sun that shows the style in use (a half circle for
-    the style by the time of day); a click switches between the dark and the
-    light colors, and with a setting also to the time of day;
+    the style by the time of day); a click goes through the dark colors, the
+    light colors and the time of day;
   - the weather: the symbol and the temperature, a click opens the details and
     the forecast;
   - the system monitor: the load of the processor, the memory, the swap and the

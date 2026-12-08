@@ -17,18 +17,14 @@ function model.icon(mode)
     return icons[mode] or icons.dark
 end
 
--- the mode that a click changes to. With `auto` on the click goes through the
--- dark, the light and the automatic one; without it, between the first two.
-function model.other(mode, auto)
-    if auto then
-        if mode == "dark" then
-            return "light"
-        elseif mode == "light" then
-            return "auto"
-        end
-        return "dark"
+-- the mode that a click changes to: dark, light, by the time of day, and again
+function model.other(mode)
+    if mode == "dark" then
+        return "light"
+    elseif mode == "light" then
+        return "auto"
     end
-    return mode == "light" and "dark" or "light"
+    return "dark"
 end
 
 return model
