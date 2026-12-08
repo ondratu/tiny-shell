@@ -282,7 +282,7 @@ Variant style_at(const Config& config, int minutes)
 int local_minutes()
 {
     const time_t now = time(nullptr);
-    struct tm local{};
+    struct tm local = {};
     localtime_r(&now, &local);
     return local.tm_hour * 60 + local.tm_min;
 }
