@@ -943,6 +943,51 @@ TEST_F(HostTest, a_window_has_a_limit_of_the_sections_and_rows)
     EXPECT_TRUE(logged("false too many sections"));
 }
 
+TEST_F(HostTest, a_plugin_changes_the_theme)
+{
+    tree.add("theme", "tiny.log('before', tiny.theme())\n"
+                      "tiny.set_theme('light')\n"
+                      "tiny.log('after', tiny.theme())\n"
+                      "tiny.set_theme('dark')\n"
+                      "tiny.log('back', tiny.theme())\n");
+    std::vector<std::string> asked;
+    services.set_theme = [&](const std::string& style) {
+        asked.push_back(style);
+        theme = style;
+    };
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_TRUE(logged("plugin theme: before dark"));
+    EXPECT_TRUE(logged("plugin theme: after light"));
+    EXPECT_TRUE(logged("plugin theme: back dark"));
+    EXPECT_EQ(asked, (std::vector<std::string>{"light", "dark"}));
+}
+
+TEST_F(HostTest, a_theme_that_does_not_exist_is_an_error_of_the_plugin)
+{
+    tree.add("a", "tiny.set_theme('blue')");
+    tree.add("b", "tiny.set_theme()");
+    tree.add("c", "tiny.set_theme('Light')");
+    int asked = 0;
+    services.set_theme = [&](const std::string&) { ++asked; };
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_NE(host.error_of("a").find("\"dark\" or \"light\""),
+              std::string::npos);
+    EXPECT_FALSE(host.error_of("b").empty());
+    EXPECT_FALSE(host.error_of("c").empty());
+    EXPECT_EQ(asked, 0);
+}
+
+TEST_F(HostTest, changing_the_theme_does_nothing_where_the_shell_cannot)
+{
+    tree.add("theme", "tiny.set_theme('light')\n"
+                      "tiny.log('went on', tiny.theme())\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_TRUE(logged("plugin theme: went on dark"));
+}
+
 TEST_F(HostTest, a_plugin_shows_the_on_screen_display)
 {
     tree.add("osd", "tiny.osd{icon = 'a', icon_under = 'b', level = 0.25, "

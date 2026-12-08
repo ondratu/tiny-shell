@@ -352,6 +352,22 @@ int l_theme(lua_State* L)
     return 1;
 }
 
+//! `tiny.set_theme("dark" | "light")`: the colors of the shell change at once;
+//! `tiny.theme()` gives the new one when this returns
+int l_set_theme(lua_State* L)
+{
+    const std::string style = luaL_checkstring(L, 1);
+    if (style != "dark" && style != "light") {
+        return luaL_error(L, "the theme is \"dark\" or \"light\", not \"%s\"",
+                          style.c_str());
+    }
+    const auto& set_theme = self(L).host->services.set_theme;
+    if (set_theme) {
+        set_theme(style);
+    }
+    return 0;
+}
+
 //! Whether the shell has the symbolic icon: a plugin that wants an icon that
 //! a theme may not have asks first and uses another one
 int l_has_icon(lua_State* L)
@@ -1426,6 +1442,7 @@ const luaL_Reg tiny_functions[] = {{"log", l_log},
                                    {"setting", l_setting},
                                    {"config", l_config},
                                    {"theme", l_theme},
+                                   {"set_theme", l_set_theme},
                                    {"has_icon", l_has_icon},
                                    {"on_config", l_on_config},
                                    {"after", l_after},
