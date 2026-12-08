@@ -511,7 +511,7 @@ int main(int argc, char** argv)
         struct ReleaseResources {
             ::Display* display;
             ~ReleaseResources() { tiny::wm::release_resources(display); }
-        } release_resources{display};
+        } const release_resources{display};
         apply_cursors(display, config, argv[0]);
 
         // The theme needs the display (the fonts are opened here)
