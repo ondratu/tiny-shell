@@ -15,7 +15,7 @@ end
 button = tiny.panel.button{
     icon = model.icon(tiny.theme_mode()),
     on_click = function()
-        tiny.set_theme(model.other(tiny.theme_mode(), tiny.setting("auto") == "yes"))
+        tiny.set_theme(model.other(tiny.theme_mode()))
         show()
     end,
 }

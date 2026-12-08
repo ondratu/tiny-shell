@@ -222,12 +222,10 @@ light ones and a half circle for the colors that follow the time of day
 the launcher, the title bars of the windows, the wallpaper (when it follows the
 style) and the programs that follow the settings of the shell (GTK and the like)
 all change. The plugin is off until you switch it on in `tiny-settings`
-(Plugins).
+(Plugins); it has no settings.
 
-Its one setting, A click goes through, says what a click changes to: Dark and
-light (the default) goes between the two, so a click in the mode by the time of
-day goes to the light colors; Dark, light and by the time of day goes through
-all three, so the click can give the time of day back. Choosing the dark or
+A click goes through the dark colors, the light colors and the colors by the
+time of day, and again. Choosing the dark or
 the light colors stops the following of the clock, until a click gets back to
 the third mode, a reload that changes the style in the file, or a restart.
 

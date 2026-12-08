@@ -63,13 +63,10 @@ eq(model.icon("dark"), "weather-clear-night", "dark")
 eq(model.icon("light"), "weather-clear", "light")
 eq(model.icon("other"), "weather-clear-night", "a style that is not known")
 eq(model.icon("auto"), "theme-auto", "auto")
-eq(model.other("dark", true), "light", "dark with auto")
-eq(model.other("light", true), "auto", "light with auto")
-eq(model.other("auto", true), "dark", "auto with auto")
-eq(model.other("auto"), "light", "auto without it")
 eq(model.other("dark"), "light", "a click in the dark style")
-eq(model.other("light"), "dark", "a click in the light style")
-eq(model.other("other"), "light", "a click in a style that is not known")
+eq(model.other("light"), "auto", "a click in the light style")
+eq(model.other("auto"), "dark", "a click in the automatic mode")
+eq(model.other("other"), "dark", "a click in a mode that is not known")
 tiny.log("DONE")
 )LUA");
     PluginHost host(services);
@@ -112,15 +109,15 @@ TEST_F(ThemePluginTest,
     click(after.back());
     click(after.back());
     click(after.back());
-    EXPECT_EQ(asked, (std::vector<std::string>{"light", "dark", "light"}));
-    EXPECT_EQ(theme, "light");
+    EXPECT_EQ(asked, (std::vector<std::string>{"light", "auto", "dark"}));
+    EXPECT_EQ(theme, "dark");
     EXPECT_EQ(host.error_of("theme"), "");
 }
 
-TEST_F(ThemePluginTest, the_click_goes_through_the_automatic_mode_when_asked_to)
+TEST_F(ThemePluginTest,
+       the_click_goes_through_dark_light_and_the_automatic_mode)
 {
     install();
-    config.plugins["theme"].values["auto"] = "yes";
     std::vector<std::string> asked;
     services.theme_mode = [&] { return theme; };
     services.set_theme = [&](const std::string& style) {
@@ -142,8 +139,8 @@ TEST_F(ThemePluginTest, the_click_goes_through_the_automatic_mode_when_asked_to)
 
 TEST_F(ThemePluginTest, a_style_changed_elsewhere_is_followed)
 {
-    // the plugin shows the style of the shell, so a click after the style
-    // changed in tiny-settings changes it back, not to the same one again
+    // the plugin shows the mode of the shell, so a click after the style
+    // changed in tiny-settings goes on from that one, not from the old one
     install();
     std::vector<std::string> asked;
     services.set_theme = [&](const std::string& style) {
@@ -157,7 +154,7 @@ TEST_F(ThemePluginTest, a_style_changed_elsewhere_is_followed)
     config.raw[{"theme", "style"}] = "light";
     host.apply(tree.find(), config); // told with on_config, not started again
     click(after.back());
-    EXPECT_EQ(asked, std::vector<std::string>{"dark"});
+    EXPECT_EQ(asked, std::vector<std::string>{"auto"});
     EXPECT_EQ(host.error_of("theme"), "");
 }
 
