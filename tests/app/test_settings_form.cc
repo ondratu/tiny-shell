@@ -164,9 +164,9 @@ TEST(SettingsFormTest, typing_goes_to_the_focused_field)
     focus_on(form, Field::Terminal);
     EXPECT_TRUE(form.type(" -x"));
     EXPECT_EQ(form.text(Field::Terminal), "xterm -e -x");
-    focus_on(form, Field::Scale);
+    focus_on(form, Field::Size);
     EXPECT_TRUE(form.type("5"));
-    EXPECT_EQ(form.text(Field::Scale), "15");
+    EXPECT_EQ(form.text(Field::Size), "125");
 }
 
 TEST(SettingsFormTest, control_characters_are_not_typed)
@@ -1144,7 +1144,7 @@ TEST(SettingsFormTest, the_rendering_of_text_has_choices_under_the_fields)
     EXPECT_TRUE(SettingsForm::is_choice(Field::Antialias));
     EXPECT_TRUE(SettingsForm::is_choice(Field::Hinting));
     EXPECT_TRUE(SettingsForm::is_choice(Field::Rgba));
-    EXPECT_FALSE(SettingsForm::is_choice(Field::Scale));
+    EXPECT_TRUE(SettingsForm::is_choice(Field::Scale));
     const auto v = form.values();
     EXPECT_EQ(v.antialias, "yes");
     EXPECT_EQ(v.hinting, "slight");
@@ -1637,6 +1637,49 @@ TEST(SettingsFormCursorTest, the_size_is_chosen_from_the_sizes)
     EXPECT_TRUE(form.key(Key::Left));
     EXPECT_EQ(form.text(Field::CursorSize), "");
     EXPECT_EQ(form.choice_label(Field::CursorSize), "System default");
+}
+
+TEST(SettingsFormScaleTest, the_scale_is_chosen_from_the_percents)
+{
+    SettingsForm form = make();
+    focus_on(form, Field::Scale);
+
+    EXPECT_EQ(form.text(Field::Scale), "1");
+    EXPECT_EQ(form.choice_label(Field::Scale), "100 %");
+    EXPECT_TRUE(form.key(Key::Right));
+    EXPECT_EQ(form.text(Field::Scale), "1.25");
+    EXPECT_EQ(form.choice_label(Field::Scale), "125 %");
+    EXPECT_TRUE(form.key(Key::Right));
+    EXPECT_EQ(form.text(Field::Scale), "1.5");
+    EXPECT_TRUE(form.key(Key::Right));
+    EXPECT_EQ(form.text(Field::Scale), "2");
+    EXPECT_TRUE(form.key(Key::Right));
+    EXPECT_EQ(form.choice_label(Field::Scale), "250 %");
+    EXPECT_TRUE(form.problem(Field::Scale).empty());
+    EXPECT_EQ(form.values().scale, "2.5");
+}
+
+TEST(SettingsFormScaleTest, a_scale_of_the_file_stays_choosable_in_percent)
+{
+    SettingsForm form = make(V("Gamma", "xterm -e", "1.75"));
+    focus_on(form, Field::Scale);
+
+    EXPECT_EQ(form.choice_label(Field::Scale), "175 %");
+    EXPECT_TRUE(form.problem(Field::Scale).empty());
+    EXPECT_TRUE(form.key(Key::Left)); // it is after the listed ones
+    EXPECT_EQ(form.text(Field::Scale), "2.5");
+}
+
+TEST(SettingsFormScaleTest, another_spelling_of_a_listed_scale_is_not_doubled)
+{
+    SettingsForm form = make(V("Gamma", "xterm -e", "2.00"));
+    focus_on(form, Field::Scale);
+
+    EXPECT_EQ(form.choice_label(Field::Scale), "200 %");
+    EXPECT_TRUE(form.key(Key::Right));
+    EXPECT_EQ(form.text(Field::Scale), "2.5");
+    EXPECT_TRUE(form.key(Key::Left));
+    EXPECT_EQ(form.text(Field::Scale), "2"); // the listed spelling
 }
 
 TEST(SettingsFormCursorTest, a_wrong_theme_or_size_cannot_be_saved)
@@ -2917,13 +2960,13 @@ TEST(SettingsFormPluginsTest, the_section_is_not_closed_like_a_page)
 TEST(SettingsFormPluginsTest, save_goes_to_a_wrong_field_of_another_section)
 {
     SettingsForm form = make_plugins();
-    focus_on(form, Field::Scale);
+    focus_on(form, Field::Terminal);
     while (form.key(Key::Back)) {}
     form.open_plugins();
     EXPECT_TRUE(click(form, form.save_rect()));
     EXPECT_EQ(form.result(), Result::Editing);
     EXPECT_EQ(form.view(), View::Form);
-    EXPECT_EQ(form.focus(), Field::Scale);
+    EXPECT_EQ(form.focus(), Field::Terminal);
 }
 
 TEST(SettingsFormPluginsTest, a_change_takes_the_message_of_a_failed_write_away)
@@ -3648,10 +3691,10 @@ TEST(SettingsFormPluginsTest, the_problem_of_another_section_is_told)
     form.open_plugins();
     EXPECT_EQ(form.plugins_problem(), "");
 
-    focus_on(form, Field::Scale);
+    focus_on(form, Field::Terminal);
     while (form.key(Key::Back)) {}
     form.open_plugins();
-    EXPECT_EQ(form.plugins_problem(), form.problem(Field::Scale));
+    EXPECT_EQ(form.plugins_problem(), form.problem(Field::Terminal));
 }
 
 TEST(SettingsFormPluginsTest, a_build_without_plugins_says_so_under_the_list)

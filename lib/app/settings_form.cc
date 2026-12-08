@@ -459,6 +459,9 @@ const char* SettingsForm::hint(Field field)
         case Field::ClockFormat:
             return "A strftime format, e.g. %A %e %B %R; empty hides the "
                    "clock.";
+        case Field::Scale:
+            return "The size of the shell and of the programs that follow "
+                   "its DPI; it applies after the next login.";
         case Field::CursorTheme:
             return "The pointer of the shell and the programs, from "
                    "~/.icons and icons/.";
@@ -573,14 +576,14 @@ bool SettingsForm::section_has_notes(Section section)
 
 bool SettingsForm::is_choice(Field field)
 {
-    return field == Field::Antialias || field == Field::Hinting ||
-           field == Field::Rgba || field == Field::WallpaperMode ||
-           field == Field::Dock || field == Field::Theme ||
-           field == Field::LightFrom || field == Field::LightTo ||
-           field == Field::PanelStyle || field == Field::DockStyle ||
-           field == Field::DockBar || field == Field::LockStyle ||
-           field == Field::LauncherStyle || field == Field::PrimaryMonitor ||
-           field == Field::SecondaryMonitor ||
+    return field == Field::Scale || field == Field::Antialias ||
+           field == Field::Hinting || field == Field::Rgba ||
+           field == Field::WallpaperMode || field == Field::Dock ||
+           field == Field::Theme || field == Field::LightFrom ||
+           field == Field::LightTo || field == Field::PanelStyle ||
+           field == Field::DockStyle || field == Field::DockBar ||
+           field == Field::LockStyle || field == Field::LauncherStyle ||
+           field == Field::PrimaryMonitor || field == Field::SecondaryMonitor ||
            field == Field::MonitorPlacement || field == Field::LockDelay ||
            field == Field::DisplayOff || field == Field::DisplayDpms ||
            field == Field::SessionAutostart || field == Field::SessionConfirm ||
@@ -698,6 +701,26 @@ SettingsForm::options_of(Field field) const
         for (const std::string& name : cursor_themes_) {
             options.emplace_back(name, name);
         }
+    }
+    if (field == Field::Scale) {
+        for (const wm::XftChoice& c : wm::scale_choices()) {
+            options.emplace_back(c.value, c.label);
+        }
+        // a scale of the file that the list does not have stays choosable;
+        // "1.0" is the 100 % of the list
+        const std::string& now = text(field);
+        if (const auto scale = wm::parse_scale(now)) {
+            const auto same = std::find_if(
+                    options.begin(), options.end(), [&](const auto& o) {
+                        return wm::parse_scale(o.first) == scale;
+                    });
+            if (same != options.end()) {
+                same->first = now;
+            } else {
+                options.emplace_back(now, wm::scale_label(now));
+            }
+        }
+        return options;
     }
     if (field == Field::CursorTheme || field == Field::CursorSize) {
         if (field == Field::CursorSize) {

@@ -21,6 +21,22 @@ using tiny::wm::Config;
 using tiny::wm::parse_config;
 using Strings = std::vector<std::string>;
 
+TEST(ConfigTest, the_scales_are_offered_in_percent)
+{
+    const auto choices = tiny::wm::scale_choices();
+    ASSERT_EQ(choices.end() - choices.begin(), 5);
+    EXPECT_STREQ(choices.begin()[0].value, "1");
+    EXPECT_STREQ(choices.begin()[0].label, "100 %");
+    EXPECT_STREQ(choices.begin()[4].value, "2.5");
+    EXPECT_STREQ(choices.begin()[4].label, "250 %");
+    for (const auto& choice : choices) {
+        EXPECT_TRUE(tiny::wm::parse_scale(choice.value)) << choice.value;
+    }
+    EXPECT_EQ(tiny::wm::scale_label("1.75"), "175 %");
+    EXPECT_EQ(tiny::wm::scale_label(" 3 "), "300 %");
+    EXPECT_EQ(tiny::wm::scale_label("big"), "big");
+}
+
 TEST(ConfigTest, the_style_of_the_theme_is_dark_or_light)
 {
     EXPECT_EQ(parse_config({}).style, tiny::Variant::Dark);

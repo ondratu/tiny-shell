@@ -430,6 +430,14 @@ bool valid_wallpaper_file(const std::string& text);
  */
 std::optional<double> parse_scale(const std::string& text);
 
+//! The scales that a form offers, with the names in percent ("1.25" is
+//! "125 %"); the file may have any other scale
+XftChoices scale_choices();
+
+//! The scale from a text in percent: "1.75" is "175 %", the text itself when
+//! it is not a scale
+std::string scale_label(const std::string& text);
+
 //! The limits of the size of the font, in points
 constexpr double min_font_size = 4;
 constexpr double max_font_size = 96;
