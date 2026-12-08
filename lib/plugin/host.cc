@@ -359,7 +359,7 @@ int l_set_theme(lua_State* L)
     // a plain pointer: luaL_error may longjmp, which would skip a destructor
     const char* style = luaL_checkstring(L, 1);
     if (std::strcmp(style, "dark") != 0 && std::strcmp(style, "light") != 0) {
-        return luaL_error(L, "the theme is \"dark\" or \"light\", not \"%s\"",
+        return luaL_error(L, R"(the theme is "dark" or "light", not "%s")",
                           style);
     }
     const auto& set_theme = self(L).host->services.set_theme;
