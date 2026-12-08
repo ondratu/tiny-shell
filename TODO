@@ -48,9 +48,8 @@ keys are ignored by the reader, so keys can be added without a new format.
   grabs them again when the layout changes) becomes a table of bindings, a
   `[keys]` section (`Alt+Tab = next-window`) parsed with `XStringToKeysym`. Lua
   uses the same registry.
-- Themes: the run dialog and the unresponsive dialog with a style of their own
-  (they follow the theme only), and a switch by sunrise and sunset from the
-  location of the user (the switch by given times is `[theme] style = auto`).
+- Themes: a switch by sunrise and sunset from the location of the user (the
+  switch by given times is `[theme] style = auto`).
   (The switch by a click is the plugin `theme`; a key for the action
   `theme-toggle` comes with the key bindings above.)
 - Reload without a restart (`reload_config` in `src/main.cc`). What is left:
