@@ -8,7 +8,7 @@ local model = {}
 local icons = {
     dark = "weather-clear-night",
     light = "weather-clear",
-    auto = "theme-auto",
+    auto = "night-light",
 }
 
 -- the icon of a mode ("dark", "light" or "auto"); the dark one for a name that
