@@ -556,6 +556,10 @@ int main(int argc, char** argv)
             return tiny::theme.get_variant() == tiny::Variant::Light ? "light"
                                                                      : "dark";
         };
+        services.set_theme = [&manager](const std::string& style) {
+            manager.set_variant(style == "light" ? tiny::Variant::Light
+                                                 : tiny::Variant::Dark);
+        };
         services.version = tiny::wm::version_number();
         services.show_osd = [&manager](const tiny::wm::OsdContent& content,
                                        std::chrono::milliseconds time) {

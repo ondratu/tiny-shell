@@ -86,6 +86,7 @@ Lua state, so globals are not shared between plugins.
 | `tiny.setting(key)` | the value of a setting, typed as in the table above, or `nil` for a key that is not in `plugin.ini` |
 | `tiny.config(section, key)` | what the configuration files of the shell say (`tiny.config("theme", "style")`), as text, or `nil` when the key is not set. Read only. |
 | `tiny.theme()` | `"dark"` or `"light"`, the theme in use |
+| `tiny.set_theme(style)` | changes the colors of the shell to `"dark"` or `"light"` at once (the panel, the dock, the title bars, the wallpaper that follows the style and the programs that follow the settings of the shell); `tiny.theme()` gives the new one when it returns. Any other value is an error. It lasts until the shell is restarted, `[theme] style` is what stays. |
 | `tiny.has_icon(name)` | `true` when the shell has the symbolic icon (see Icons below), so a plugin can use another one when a theme lacks it |
 | `tiny.on_config(fn)` | `fn()` is called when the shell read its configuration again and something changed: a setting of this plugin, or any other key. `nil` removes it. See below. |
 | `tiny.log(...)` | writes a line to the standard error of the shell, with the name of the plugin. `print` does the same. |
@@ -500,6 +501,17 @@ place of `nmcli`, `ip` and `iw`, so no network is touched and no card is needed.
 The files with the output of `ifconfig` of FreeBSD, OpenBSD and NetBSD are the
 output of real machines; the ones with a Wi-Fi are written by hand after the
 documented output.
+
+## A small plugin that changes the shell: the theme
+
+The plugin `theme` (`data/tiny-shell/plugins/theme`) is the smallest plugin that
+does something: a button with an icon that shows `tiny.theme()` (the moon for
+`"dark"`, the sun for `"light"`) and a click that calls `tiny.set_theme` with the
+other style. It reads `tiny.theme()` after the call instead of keeping its own
+copy, so the icon is right when the shell did not change (a build without the
+service) and `tiny.on_config` keeps it right when the style is changed in
+`tiny-settings`. `model.lua` holds the two small decisions (the icon of a style,
+the style that a click changes to), so a test looks at them without a panel.
 
 ## A plugin that changes things: the volume
 
