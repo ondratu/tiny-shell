@@ -1,19 +1,34 @@
--- What does not depend on the shell: which icon says which style, and what a
--- click changes to. The moon is the dark style and the sun is the light one,
--- so the icon shows the style in use, not what the click would do.
+-- What does not depend on the shell: which icon says which mode, and what a
+-- click changes to. The moon is the dark style, the sun is the light one and
+-- the half circle is the style that follows the time of day, so the icon shows
+-- the mode in use, not what the click would do.
 
 local model = {}
 
-local icons = {dark = "weather-clear-night", light = "weather-clear"}
+local icons = {
+    dark = "weather-clear-night",
+    light = "weather-clear",
+    auto = "theme-auto",
+}
 
--- the icon of a style; the dark one for a name that is not known
-function model.icon(style)
-    return icons[style] or icons.dark
+-- the icon of a mode ("dark", "light" or "auto"); the dark one for a name that
+-- is not known
+function model.icon(mode)
+    return icons[mode] or icons.dark
 end
 
--- the style that a click changes to
-function model.other(style)
-    return style == "light" and "dark" or "light"
+-- the mode that a click changes to. With `auto` on the click goes through the
+-- dark, the light and the automatic one; without it, between the first two.
+function model.other(mode, auto)
+    if auto then
+        if mode == "dark" then
+            return "light"
+        elseif mode == "light" then
+            return "auto"
+        end
+        return "dark"
+    end
+    return mode == "light" and "dark" or "light"
 end
 
 return model

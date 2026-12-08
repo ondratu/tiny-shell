@@ -963,6 +963,34 @@ TEST_F(HostTest, a_plugin_changes_the_theme)
     EXPECT_EQ(asked, (std::vector<std::string>{"light", "dark"}));
 }
 
+TEST_F(HostTest, a_plugin_asks_for_the_style_by_the_time_of_day)
+{
+    tree.add("theme", "tiny.log('mode', tiny.theme_mode())\n"
+                      "tiny.set_theme('auto')\n"
+                      "tiny.log('then', tiny.theme_mode())\n");
+    std::vector<std::string> asked;
+    std::string mode = "dark";
+    services.theme_mode = [&] { return mode; };
+    services.set_theme = [&](const std::string& style) {
+        asked.push_back(style);
+        mode = style;
+    };
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_TRUE(logged("plugin theme: mode dark"));
+    EXPECT_TRUE(logged("plugin theme: then auto"));
+    EXPECT_EQ(asked, std::vector<std::string>{"auto"});
+}
+
+TEST_F(HostTest, the_mode_of_the_theme_is_the_style_where_the_shell_has_no_mode)
+{
+    tree.add("theme", "tiny.log('mode', tiny.theme_mode())\n");
+    theme = "light";
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_TRUE(logged("plugin theme: mode light"));
+}
+
 TEST_F(HostTest, a_theme_that_does_not_exist_is_an_error_of_the_plugin)
 {
     tree.add("a", "tiny.set_theme('blue')");
@@ -972,7 +1000,7 @@ TEST_F(HostTest, a_theme_that_does_not_exist_is_an_error_of_the_plugin)
     services.set_theme = [&](const std::string&) { ++asked; };
     PluginHost host(services);
     host.apply(tree.find(), config);
-    EXPECT_NE(host.error_of("a").find("\"dark\" or \"light\""),
+    EXPECT_NE(host.error_of("a").find("\"dark\", \"light\" or \"auto\""),
               std::string::npos);
     EXPECT_FALSE(host.error_of("b").empty());
     EXPECT_FALSE(host.error_of("c").empty());

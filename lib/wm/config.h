@@ -26,7 +26,9 @@ namespace tiny::wm {
  * font = DejaVu Sans,sans
  * font_size = 12
  * font_style = Bold
- * style = dark
+ * style = auto
+ * light_from = 07:00
+ * light_to = 19:00
  * xsettings = yes
  * cursor_theme = Adwaita
  * cursor_size = 32
@@ -127,6 +129,8 @@ struct Config {
     //! (5, 10, 15, 30 or 60); 0 is `never` (the power saving is switched off),
     //! -1 leaves the X server as it is, the default
     int display_off_minutes = -1;
+    int light_from = 7 * 60; //!< [theme] light_from, minutes after 0:00
+    int light_to = 19 * 60;  //!< [theme] light_to, minutes after 0:00
     //! [display] dpms: whether the shell sets the time of DPMS in the X server
     //! (the screen is covered by software whatever it says)
     bool display_dpms = true;
@@ -143,13 +147,16 @@ struct Config {
     std::vector<std::string> terminal = {"xterm", "-e"}; //!< [commands]
     std::string terminal_line = "xterm -e"; //!< the text of `terminal`
     std::string font =
-            "DejaVu Sans,sans";    //!< [theme] font, families of fontconfig
-    double font_size = 12;         //!< [theme] font_size, points at scale 1
-    std::string font_style;        //!< [theme] font_style, "" is the default
-    std::string xft_antialias;     //!< [xft] antialias, "" is not set
-    std::string xft_hinting;       //!< [xft] hinting, "" is not set
-    std::string xft_rgba;          //!< [xft] rgba, "" is not set
-    Variant style = Variant::Dark; //!< [theme] style, dark or light
+            "DejaVu Sans,sans"; //!< [theme] font, families of fontconfig
+    double font_size = 12;      //!< [theme] font_size, points at scale 1
+    std::string font_style;     //!< [theme] font_style, "" is the default
+    std::string xft_antialias;  //!< [xft] antialias, "" is not set
+    std::string xft_hinting;    //!< [xft] hinting, "" is not set
+    std::string xft_rgba;       //!< [xft] rgba, "" is not set
+    //! [theme] style: dark or light, and for `auto` the one that fits the time
+    //! the file was read at (see `style_at()`)
+    Variant style = Variant::Dark;
+    bool style_auto = false; //!< [theme] style = auto
     //! [panel] style: auto (follows the theme), light or dark
     Look panel_style = Look::Auto;
     //! [dock] style: auto (follows the theme), light or dark
@@ -271,6 +278,31 @@ XftChoices style_choices();
 
 //! Whether the text is one of the values of `style_choices()`
 bool valid_style_choice(const std::string& text);
+
+//! A time of the day, "7:30" or "07:30", in minutes after 0:00
+bool parse_day_time(const std::string& text, int& minutes);
+
+//! The minutes as "07:30"
+std::string day_time_text(int minutes);
+
+/**
+ * @short The times of the day that a form offers for `[theme] light_from` and
+ * `light_to`: every half hour, "00:00" to "23:30".
+ */
+XftChoices day_time_choices();
+
+//! Whether the text is a time of the day (not only one of the offered)
+bool valid_day_time_choice(const std::string& text);
+
+/**
+ * @short The style that `style = auto` gives at a time of the day: light from
+ * `light_from` until `light_to` (after midnight too when `light_to` is the
+ * earlier), dark the rest of the day.
+ */
+Variant style_at(const Config& config, int minutes);
+
+//! The minutes after 0:00 of the local time now
+int local_minutes();
 
 /**
  * @short The values that `[dock] mode` can have: "" (autohide, the default),

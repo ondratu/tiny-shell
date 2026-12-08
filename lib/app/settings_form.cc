@@ -88,6 +88,8 @@ constexpr SettingsForm::Field fields[] = {
         SettingsForm::Field::DisplayOff,
         SettingsForm::Field::DisplayDpms,
         SettingsForm::Field::Theme,
+        SettingsForm::Field::LightFrom,
+        SettingsForm::Field::LightTo,
         SettingsForm::Field::PanelStyle,
         SettingsForm::Field::DockStyle,
         SettingsForm::Field::DockBar,
@@ -149,6 +151,8 @@ SettingsForm::SettingsForm(const Values& initial,
             TextField(initial.display_off),
             TextField(initial.display_dpms),
             TextField(initial.theme),
+            TextField(initial.light_from),
+            TextField(initial.light_to),
             TextField(initial.panel_style),
             TextField(initial.dock_style),
             TextField(initial.dock_bar),
@@ -274,6 +278,8 @@ SettingsForm::Values SettingsForm::values() const
                  text(Field::DisplayOff),
                  text(Field::DisplayDpms),
                  text(Field::Theme),
+                 text(Field::LightFrom),
+                 text(Field::LightTo),
                  text(Field::PanelStyle),
                  text(Field::DockStyle),
                  text(Field::DockBar),
@@ -356,10 +362,10 @@ SettingsForm::section_fields(Section section)
                                              Field::Style,   Field::Antialias,
                                              Field::Hinting, Field::Rgba};
     static const std::vector<Field> appearance = {
-            Field::Theme,     Field::PanelStyle,    Field::DockStyle,
-            Field::DockBar,   Field::LauncherStyle, Field::Scale,
-            Field::Wallpaper, Field::WallpaperMode, Field::CursorTheme,
-            Field::CursorSize};
+            Field::Theme,         Field::LightFrom,   Field::LightTo,
+            Field::PanelStyle,    Field::DockStyle,   Field::DockBar,
+            Field::LauncherStyle, Field::Scale,       Field::Wallpaper,
+            Field::WallpaperMode, Field::CursorTheme, Field::CursorSize};
     static const std::vector<Field> panel = {Field::Dock, Field::ClockFormat,
                                              Field::SystemTray,
                                              Field::HotCorner};
@@ -462,7 +468,11 @@ const char* SettingsForm::hint(Field field)
             return "Auto-hide: hidden under a window, the bottom edge shows "
                    "it.";
         case Field::Theme:
-            return "Dark or light, also for the programs.";
+            return "Automatic follows the two times below.";
+        case Field::LightFrom:
+            return "With Automatic, the light style begins at this time.";
+        case Field::LightTo:
+            return "With Automatic, the dark style begins at this time.";
         case Field::PanelStyle:
         case Field::DockStyle:
         case Field::LockStyle:
@@ -566,6 +576,7 @@ bool SettingsForm::is_choice(Field field)
     return field == Field::Antialias || field == Field::Hinting ||
            field == Field::Rgba || field == Field::WallpaperMode ||
            field == Field::Dock || field == Field::Theme ||
+           field == Field::LightFrom || field == Field::LightTo ||
            field == Field::PanelStyle || field == Field::DockStyle ||
            field == Field::DockBar || field == Field::LockStyle ||
            field == Field::LauncherStyle || field == Field::PrimaryMonitor ||
@@ -725,6 +736,9 @@ wm::XftChoices SettingsForm::choices_of(Field field)
     if (field == Field::Theme) {
         return wm::style_choices();
     }
+    if (field == Field::LightFrom || field == Field::LightTo) {
+        return wm::day_time_choices();
+    }
     if (field == Field::PanelStyle || field == Field::DockStyle ||
         field == Field::LockStyle || field == Field::LauncherStyle) {
         return wm::look_choices();
@@ -832,6 +846,20 @@ std::string SettingsForm::problem(Field field) const
             return wm::valid_style_choice(value)
                            ? ""
                            : "Choose one of the values that are offered.";
+        case Field::LightFrom:
+        case Field::LightTo: {
+            if (!wm::valid_day_time_choice(value)) {
+                return "Use a time like 07:30.";
+            }
+            int from = 0;
+            int to = 0;
+            if (wm::parse_day_time(text(Field::LightFrom), from) &&
+                wm::parse_day_time(text(Field::LightTo), to) && from == to) {
+                return "The light and the dark style cannot begin at the "
+                       "same time.";
+            }
+            return "";
+        }
         case Field::PanelStyle:
         case Field::DockStyle:
         case Field::LockStyle:
@@ -936,6 +964,8 @@ SettingsForm::Values SettingsForm::clean_values() const
                  clean(v.display_off),
                  clean(v.display_dpms),
                  clean(v.theme),
+                 clean(v.light_from),
+                 clean(v.light_to),
                  clean(v.panel_style),
                  clean(v.dock_style),
                  clean(v.dock_bar),
@@ -2060,6 +2090,8 @@ bool SettingsForm::act(size_t target, int x, int y)
         case DisplayOffField:
         case DisplayDpmsField:
         case ThemeField:
+        case LightFromField:
+        case LightToField:
         case PanelStyleField:
         case DockStyleField:
         case DockBarField:

@@ -33,7 +33,7 @@ TEST(ConfigTest, the_style_of_the_theme_is_dark_or_light)
 
     EXPECT_EQ(c.style, tiny::Variant::Dark);
     ASSERT_EQ(problems.size(), 1u);
-    EXPECT_NE(problems[0].find("[theme] style must be dark or light"),
+    EXPECT_NE(problems[0].find("[theme] style must be dark, light or auto"),
               std::string::npos);
 }
 
@@ -1378,6 +1378,82 @@ TEST(ConfigTest, a_wrong_style_of_the_panel_or_the_dock_is_a_problem)
               std::string::npos);
 }
 
+TEST(ConfigTest, the_style_can_follow_the_time_of_day)
+{
+    std::vector<std::string> problems;
+    Config c = parse_config({{"a", "[theme]\nstyle = auto\nlight_from = 6:30\n"
+                                   "light_to = 20:00\n"}},
+                            &problems);
+    EXPECT_TRUE(problems.empty());
+    EXPECT_TRUE(c.style_auto);
+    EXPECT_EQ(c.light_from, 6 * 60 + 30);
+    EXPECT_EQ(c.light_to, 20 * 60);
+    // the style is the one of the time the file was read at
+    EXPECT_EQ(c.style, tiny::wm::style_at(c, tiny::wm::local_minutes()));
+
+    c = parse_config({{"a", "[theme]\nstyle = auto\n"},
+                      {"b", "[theme]\nstyle = light\n"}});
+    EXPECT_FALSE(c.style_auto); // the later file wins
+    EXPECT_EQ(c.style, tiny::Variant::Light);
+
+    c = parse_config({{"a", "[theme]\nstyle = Auto\n"}});
+    EXPECT_TRUE(c.style_auto);
+    c = parse_config({{"a", ""}});
+    EXPECT_FALSE(c.style_auto);
+    EXPECT_EQ(c.light_from, 7 * 60);
+    EXPECT_EQ(c.light_to, 19 * 60);
+}
+
+TEST(ConfigTest, a_bad_time_of_the_day_is_a_problem_and_the_default_stays)
+{
+    std::vector<std::string> problems;
+    const Config c = parse_config(
+            {{"a", "[theme]\nlight_from = 25:00\nlight_to = noon\n"}},
+            &problems);
+    ASSERT_EQ(problems.size(), 2u);
+    EXPECT_NE(problems[0].find("[theme] light_from must be a time like 07:30"),
+              std::string::npos);
+    EXPECT_NE(problems[1].find("[theme] light_to must be a time like 07:30"),
+              std::string::npos);
+    EXPECT_EQ(c.light_from, 7 * 60);
+    EXPECT_EQ(c.light_to, 19 * 60);
+}
+
+TEST(ConfigTest, the_same_time_for_both_ends_of_the_day_is_a_problem)
+{
+    std::vector<std::string> problems;
+    const Config c = parse_config(
+            {{"a", "[theme]\nlight_from = 8:00\nlight_to = 08:00\n"}},
+            &problems);
+    ASSERT_EQ(problems.size(), 1u);
+    EXPECT_NE(problems[0].find("must differ"), std::string::npos);
+    EXPECT_EQ(c.light_from, 7 * 60);
+    EXPECT_EQ(c.light_to, 19 * 60);
+}
+
+TEST(ConfigTest, a_time_of_the_day_is_parsed_and_written)
+{
+    int minutes = -1;
+    EXPECT_TRUE(tiny::wm::parse_day_time("7:05", minutes));
+    EXPECT_EQ(minutes, 7 * 60 + 5);
+    EXPECT_TRUE(tiny::wm::parse_day_time(" 23:59 ", minutes));
+    EXPECT_EQ(minutes, 23 * 60 + 59);
+    EXPECT_TRUE(tiny::wm::parse_day_time("00:00", minutes));
+    EXPECT_EQ(minutes, 0);
+    for (const char* bad : {"", "7", "24:00", "7:60", "7:5", "007:00", ":30",
+                            "a:bc", "7.30", "7:30pm", "-1:00"}) {
+        EXPECT_FALSE(tiny::wm::parse_day_time(bad, minutes)) << bad;
+    }
+    EXPECT_EQ(tiny::wm::day_time_text(7 * 60 + 5), "07:05");
+    EXPECT_EQ(tiny::wm::day_time_text(0), "00:00");
+    const auto choices = tiny::wm::day_time_choices();
+    EXPECT_EQ(choices.size(), 48u);
+    EXPECT_STREQ(choices.begin()->value, "00:00");
+    EXPECT_STREQ((choices.end() - 1)->value, "23:30");
+    EXPECT_TRUE(tiny::wm::valid_day_time_choice("07:15"));
+    EXPECT_FALSE(tiny::wm::valid_day_time_choice("7pm"));
+}
+
 TEST(ConfigTest, the_choices_of_the_styles_have_the_values_of_the_file)
 {
     using tiny::wm::look_choices;
@@ -1387,9 +1463,10 @@ TEST(ConfigTest, the_choices_of_the_styles_have_the_values_of_the_file)
     EXPECT_TRUE(tiny::wm::valid_look_choice("light"));
     EXPECT_TRUE(tiny::wm::valid_look_choice("dark"));
     EXPECT_FALSE(tiny::wm::valid_look_choice("auto"));
-    EXPECT_EQ(style_choices().size(), 2u);
+    EXPECT_EQ(style_choices().size(), 3u);
     EXPECT_TRUE(tiny::wm::valid_style_choice(""));
     EXPECT_TRUE(tiny::wm::valid_style_choice("light"));
+    EXPECT_TRUE(tiny::wm::valid_style_choice("auto"));
     EXPECT_FALSE(tiny::wm::valid_style_choice("dark"));
 }
 

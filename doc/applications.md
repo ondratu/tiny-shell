@@ -51,7 +51,8 @@ and **Cancel** (or Escape) to take it back; the list of the fonts has
 
 #### Appearance
 
-The style of the theme (Dark or Light) and the style of the panel, of the dock
+The style of the theme (Dark, Light or Automatic, which follows the time of day by the two
+times that the light style begins and the dark one begins) and the style of the panel, of the dock
 and of the launcher (Follow the theme, Light or Dark, so each can keep its look
 in the other theme); the bar of the dock (full, half height with the icons
 sticking out above it, or none); the scale; the wallpaper and how it covers the

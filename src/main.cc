@@ -17,6 +17,7 @@
 #include "plugin/host.h"
 #include "spawn.h"
 #include "theme.h"
+#include "wm/day_night.h"
 #include "wm/shell_theme.h"
 #ifdef TINY_HAVE_DBUS
 #include "dbus/connect.h"
@@ -179,6 +180,12 @@ void apply_keyboard(const tiny::wm::Config& config, const char* program)
     }
 }
 
+//! The style in use, "dark" or "light"
+const char* theme_name()
+{
+    return tiny::theme.get_variant() == tiny::Variant::Light ? "light" : "dark";
+}
+
 //! The plugins that are installed, in the directories of the system and of the
 //! user
 std::vector<tiny::plugin::PluginInfo> installed_plugins()
@@ -190,8 +197,8 @@ std::vector<tiny::plugin::PluginInfo> installed_plugins()
 //! Give the manager the settings that can change while it runs. `old` is the
 //! settings that it has now, null for a manager that has none yet.
 void apply_config(tiny::wm::Manager& manager, tiny::plugin::PluginHost& plugins,
-                  const tiny::wm::Config& config, const tiny::wm::Config* old,
-                  const char* program)
+                  tiny::wm::DayNight& day_night, const tiny::wm::Config& config,
+                  const tiny::wm::Config* old, const char* program)
 {
     const bool style_changed = old != nullptr && old->style != config.style;
     // The programs are told the look, the style and the fonts together: this
@@ -208,6 +215,17 @@ void apply_config(tiny::wm::Manager& manager, tiny::plugin::PluginHost& plugins,
                           : std::nullopt);
     if (style_changed) {
         manager.set_variant(config.style);
+    }
+    // the time of day goes after the style: a style that fits it is in use
+    day_night.set_times(config.light_from, config.light_to);
+    if (old == nullptr || old->style_auto != config.style_auto ||
+        old->light_from != config.light_from ||
+        old->light_to != config.light_to) {
+        if (config.style_auto) {
+            day_night.follow();
+        } else {
+            day_night.stop();
+        }
     }
     if (old != nullptr && (old->panel_style != config.panel_style ||
                            old->dock_style != config.dock_style ||
@@ -377,7 +395,8 @@ void start_autostart(::Display* display, ::Window root,
 
 //! SIGHUP and `--reload`: read the files again and apply what changed
 void reload_config(tiny::wm::Manager& manager,
-                   tiny::plugin::PluginHost& plugins, tiny::wm::Config& current,
+                   tiny::plugin::PluginHost& plugins,
+                   tiny::wm::DayNight& day_night, tiny::wm::Config& current,
                    const char* program)
 {
     const std::vector<std::string> files =
@@ -425,7 +444,7 @@ void reload_config(tiny::wm::Manager& manager,
         apply_cursors(tiny::get_display(), config, program, true);
         manager.refresh_cursors();
     }
-    apply_config(manager, plugins, config, &current, program);
+    apply_config(manager, plugins, day_night, config, &current, program);
     // what only a restart applies stays as it was, so it is reported again
     const double scale = current.scale;
     const std::string font = current.font;
@@ -546,17 +565,28 @@ int main(int argc, char** argv)
         manager.set_about_command(tiny::sibling_program(argv[0], "tiny-about"));
         manager.set_settings_command(
                 tiny::sibling_program(argv[0], "tiny-settings"));
+        tiny::wm::DayNight day_night(
+                manager.get_timers(),
+                [&manager](tiny::Variant variant) {
+                    manager.set_variant(variant);
+                },
+                [] { return tiny::theme.get_variant(); });
         // after the manager: the plugins leave the panel before it goes
         tiny::plugin::HostServices services;
         services.panel = &manager.get_panel();
         services.timers = &manager.get_timers();
         services.watches = &manager.get_fd_watch();
         services.icons = &manager.get_icons();
-        services.theme = [] {
-            return tiny::theme.get_variant() == tiny::Variant::Light ? "light"
-                                                                     : "dark";
+        services.theme = [] { return theme_name(); };
+        services.theme_mode = [&day_night] {
+            return day_night.following() ? "auto" : theme_name();
         };
-        services.set_theme = [&manager](const std::string& style) {
+        services.set_theme = [&day_night, &manager](const std::string& style) {
+            if (style == "auto") {
+                day_night.follow();
+                return;
+            }
+            day_night.stop(); // chosen by hand
             const tiny::Variant variant = style == "light"
                                                   ? tiny::Variant::Light
                                                   : tiny::Variant::Dark;
@@ -575,10 +605,11 @@ int main(int argc, char** argv)
 #ifdef TINY_HAVE_DBUS
         connect_buses(manager, root, argv[0]);
 #endif
-        apply_config(manager, plugins, config, nullptr, argv[0]);
-        manager.set_reload([&manager, &plugins, &config, program = argv[0]] {
-            reload_config(manager, plugins, config, program);
-        });
+        apply_config(manager, plugins, day_night, config, nullptr, argv[0]);
+        manager.set_reload(
+                [&manager, &plugins, &day_night, &config, program = argv[0]] {
+                    reload_config(manager, plugins, day_night, config, program);
+                });
         selection.announce();
         // the panel and its tray are there, so the programs that put an icon
         // into the tray find it
