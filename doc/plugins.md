@@ -5,7 +5,7 @@ the weather, a monitor of the processor. A plugin is a few lines of [Lua](https:
 that tiny-shell runs for you; it can show a text or a button in the panel, ask a
 program of the system for what it needs, and have settings of its own.
 
-Five plugins come with tiny-shell:
+Six plugins come with tiny-shell:
 
 | Plugin | What it does | Switched on |
 | ------ | ------------ | ----------- |
@@ -13,6 +13,7 @@ Five plugins come with tiny-shell:
 | **Network** | The connection of the computer: a cable, or the Wi-Fi with the strength of its signal. A click lists every adapter with its addresses and speed and the Wi-Fi networks in range, and lets you connect, disconnect and turn an adapter off. Below is what each system can do. | yes |
 | **System monitor** | The load of the computer: the processor, the memory, the swap and the network, each as a button with an icon and a number that you can switch off alone. A click opens the details. Linux, FreeBSD, OpenBSD and NetBSD. See below. | no |
 | **Volume** | The speaker with the level of the volume. The wheel over it changes the volume and shows it on the screen; a click opens a mixer with the output and its balance, the microphone, the programs that play and the choice of the devices. Without sound the icon stays, dimmed. Linux, FreeBSD, OpenBSD and NetBSD. See below. | yes |
+| **Theme** | A button with a moon (the dark colors) or a sun (the light ones). A click changes to the other style at once. See below. | no |
 | **Weather** | The symbol of the weather and the temperature, from [open-meteo.com](https://open-meteo.com/) (free, no account; needs `curl`). A click opens a window like the one of GNOME: the town, the weather now, the feeling, the humidity, the wind, the pressure and the forecast for the next five days. Nothing changes by itself. | no, it needs a town first |
 
 How to write your own is in [Writing plugins](developers/plugins.md).
@@ -209,6 +210,22 @@ The settings are **Show the volume in percent** (no by default), **Step of the
 wheel** (5 %) and **Seconds between the checks** (3): how soon a change made by a
 key or another program is seen in the panel. The plugin does not take the keys
 of the volume of a keyboard.
+
+## The theme
+
+![The theme button in the panel, the light style](static/screenshots/plugin-theme-light.png)
+![The theme button in the panel, the dark style](static/screenshots/plugin-theme-dark.png)
+
+The button shows the style in use, a moon for the dark colors and a sun for the
+light ones, and a click changes to the other style at once: the panel, the dock,
+the launcher, the title bars of the windows, the wallpaper (when it follows the
+style) and the programs that follow the settings of the shell (GTK and the like)
+all change. The plugin is off until you switch it on in `tiny-settings`
+(Plugins); it has no settings.
+
+The change lasts until the shell is restarted: what stays is `[theme] style` in
+`tiny-shell.ini`, which `tiny-settings` writes. When the style is changed there,
+or the file is read again with another style, the button follows it.
 
 ## The weather
 

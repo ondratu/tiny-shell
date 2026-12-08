@@ -25,7 +25,8 @@ as it can give.
   that goes off when you are away, but stays on while a browser or a video
   player plays a film.
 - **Plugins** in Lua for the panel; a battery, a network with Wi-Fi, the volume
-  with a mixer, the weather and a system monitor come with it.
+  with a mixer, the weather, a system monitor and a button for the dark and the
+  light theme come with it.
 
 The complete list is in [Features](doc/features.md), more pictures are in the
 [screenshots](doc/screenshots.md).
@@ -43,7 +44,7 @@ The documentation is in [doc/](doc/) and is published as a web site at
 | [Using the shell](doc/usage.md) | the panel, the dock, the launcher, the window menu, the keys |
 | [Configuration](doc/configuration.md) | the ini file, XSETTINGS, the tray and the status icons, sleep and logind, the power saving of the display, monitors, the command line |
 | [Applications](doc/applications.md) | `tiny-settings`, `tiny-fonts`, `tiny-about`, `tiny-wallpaper` |
-| [Plugins](doc/plugins.md) | Lua plugins of the panel (the battery, the network, the volume, the system monitor, the weather), where they are, how to switch them on and set them |
+| [Plugins](doc/plugins.md) | Lua plugins of the panel (the battery, the network, the volume, the system monitor, the theme, the weather), where they are, how to switch them on and set them |
 | [The session](doc/session.md) | starting a session, the autostart programs and their switches, logout that lets programs save their work |
 | [Screen lock](doc/lock.md) | `tiny-lock`: the password of the system, locking when idle, PAM, fingerprints, systems without PAM |
 | [Features](doc/features.md) | everything that is implemented |
