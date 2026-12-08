@@ -507,6 +507,11 @@ int main(int argc, char** argv)
         // first font is opened, so the shell and the programs started from it
         // use it; what is not set is left as the system has it
         publish_xft(display, config, argv[0]);
+        // the database of resources is freed before the connection closes
+        struct ReleaseResources {
+            ::Display* display;
+            ~ReleaseResources() { tiny::wm::release_resources(display); }
+        } release_resources{display};
         apply_cursors(display, config, argv[0]);
 
         // The theme needs the display (the fonts are opened here)

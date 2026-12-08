@@ -11,6 +11,13 @@
 
 namespace tiny::wm {
 
+namespace {
+
+//! The database of resources that `publish_resources` gave to the connection
+XrmDatabase published_database = nullptr;
+
+} // namespace
+
 std::string merge_resources(const std::string& current,
                             const std::vector<ResourceChange>& changes)
 {
@@ -134,11 +141,24 @@ bool publish_resources(::Display* display,
     // that copy, so give the program its own connection the new text too
     XrmInitialize();
     XrmDatabase old = XrmGetDatabase(display);
-    XrmSetDatabase(display, XrmGetStringDatabase(merged.c_str()));
+    published_database = XrmGetStringDatabase(merged.c_str());
+    XrmSetDatabase(display, published_database);
     if (old != nullptr) {
         XrmDestroyDatabase(old); // XrmSetDatabase does not free it
     }
     return true;
+}
+
+void release_resources(::Display* display)
+{
+    // only the database that publish_resources made: Xlib frees the one that
+    // it read itself, but not a database that was set to the connection
+    if (published_database != nullptr &&
+        XrmGetDatabase(display) == published_database) {
+        XrmSetDatabase(display, nullptr);
+        XrmDestroyDatabase(published_database);
+    }
+    published_database = nullptr;
 }
 
 } // namespace tiny::wm
