@@ -59,7 +59,7 @@ Item 2 is in todo.txt. The others wait until they are needed.
 
 ### Settings and themes
 - `org.freedesktop.portal.Settings`: applications read `color-scheme`
-  (dark/light). The theme toggle then reaches GTK4 and Electron, which plain X11
+  (dark/light). The theme switch then reaches GTK4 and Electron, which plain X11
   cannot do. Backends of the other portals (screenshot, file chooser) are not the
   business of a window manager.
 
