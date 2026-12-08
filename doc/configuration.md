@@ -17,7 +17,9 @@ line or a value that is wrong is reported on stderr and the default is used.
 ```ini
 # A comment is a whole line that starts with # or ; (not the end of a line)
 [theme]
-# A number above 0, up to 16
+# A number above 0, up to 16; tiny-settings offers 100 %, 125 %, 150 %, 200 %
+# and 250 % (1, 1.25, 1.5, 2 and 2.5). The X resource Xft.dpi is set to 96 dpi
+# times it, for the programs that read the DPI
 scale = 1.5
 # The font of the shell: a family (see tiny-fonts for the names) or a list of
 # them, separated by commas; the next ones are used for the characters that the
@@ -50,7 +52,8 @@ cursor_size = 32
 
 [xft]
 # How the programs draw text, put into the X resources Xft.* when tiny-shell
-# starts. Empty (or no key) means "not set": the system decides.
+# starts (Xft.dpi comes from [theme] scale). Empty (or no key) means "not set":
+# the system decides.
 # yes or no
 antialias = yes
 # none, slight, medium or full

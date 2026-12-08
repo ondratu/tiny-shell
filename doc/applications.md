@@ -55,7 +55,7 @@ The style of the theme (Dark, Light or Automatic, which follows the time of day 
 times that the light style begins and the dark one begins) and the style of the panel, of the dock
 and of the launcher (Follow the theme, Light or Dark, so each can keep its look
 in the other theme); the bar of the dock (full, half height with the icons
-sticking out above it, or none); the scale; the wallpaper and how it covers the
+sticking out above it, or none); the scale (100 %, 125 %, 150 %, 200 % or 250 %); the wallpaper and how it covers the
 screen; and the theme and the size of the mouse pointer.
 
 The wallpaper is the path of a PNG or JPEG file, typed or pasted (there is no
@@ -192,11 +192,13 @@ list that `fc-list : family` prints, read from fontconfig. Every family is a
 cell with "Aa" in the family (in the colors of the style) and its name under it. Type at the
 top to search the families (Escape clears the search). Scroll with the wheel or
 the keys, click a family (or press Return) to see its specimen: the small
-letters, the capitals, the digits and the signs, then one sentence in 8, 12, 16,
-20, 24, 32, 64 and 128 pixels. The button Info (or I) at the top right shows
+letters, the capitals, the digits and the signs, then one sentence in 6, 9, 12,
+15, 18, 24, 48 and 96 points (8 to 128 pixels at 96 dpi). The button Info (or I) at the top right shows
 what is known about the family: the styles, the format, the languages, the files
 of its faces and, from the font file itself, the full name, the version, the
 designer, the license and the copyright. The header has the breadcrumbs "‹ Fonts
 ‹ Family": a click on Fonts goes to the list, a click on the family back to the
 specimen. Escape and backspace go one step back, Ctrl+Q and Ctrl+W quit. The
-sizes follow `[theme] scale`.
+window follows `[theme] scale`, and the points of the specimen follow the DPI of
+the display (`Xft.dpi`, which tiny-shell sets to 96 times the scale; 96 times
+the scale when it is not set).
