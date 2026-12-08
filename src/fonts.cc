@@ -32,6 +32,7 @@
 #include "style.h"
 #include "app/app_colors.h"
 #include "wm/config.h"
+#include "wm/xresources.h"
 #include "x_util.h"
 #include "xdg/font_info.h"
 #include "xdg/font_list.h"
@@ -50,12 +51,22 @@ constexpr size_t font_cache_limit = 128;
 constexpr int start_columns = 4;
 constexpr int start_rows = 3;
 
+//! The sizes of the window by the scale of the shell, and the sizes of the
+//! specimen in points by the DPI of the display (`Xft.dpi`, which the shell
+//! sets to 96 times the scale)
+FontBrowser::Metrics metrics_of(::Display* display, double scale)
+{
+    FontBrowser::Metrics rv = FontBrowser::Metrics::scaled(scale);
+    rv.dpi = tiny::wm::xft_dpi(display, rv.dpi);
+    return rv;
+}
+
 class FontsApp : public tiny::XftWindow {
   public:
     FontsApp(tiny::Display& display_arg, std::vector<std::string> families,
              double scale, tiny::Variant variant):
         XftWindow(display_arg),
-        metrics(FontBrowser::Metrics::scaled(scale)),
+        metrics(metrics_of(display_arg, scale)),
         browser(std::move(families), metrics),
         colors(tiny::app::app_colors(variant)),
         black(alloc_rgb(colors.text)),

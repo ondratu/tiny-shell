@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 
 #include "style.h"
 
@@ -9,8 +10,8 @@ namespace tiny::app {
 
 namespace {
 
-//! The sizes of the sentences of the specimen at the scale 1
-constexpr int sentence_sizes[] = {8, 12, 16, 20, 24, 32, 64, 128};
+//! The sizes of the sentences of the specimen in points
+constexpr int sentence_points[] = {6, 9, 12, 15, 18, 24, 48, 96};
 
 //! Not a cell and not a button
 constexpr size_t nothing = static_cast<size_t>(-1);
@@ -43,7 +44,7 @@ FontBrowser::Metrics FontBrowser::Metrics::scaled(double factor)
     m.info_width = tiny::scaled(m.info_width, factor);
     m.charset_size = tiny::scaled(m.charset_size, factor);
     m.line_gap = tiny::scaled(m.line_gap, factor);
-    m.small_size = tiny::scaled(m.small_size, factor);
+    m.dpi = 96 * factor;
     return m;
 }
 
@@ -54,11 +55,11 @@ std::vector<FontBrowser::Line> FontBrowser::specimen(const Metrics& metrics)
             {"ABCDEFGHIJKLMNOPQRSTUVWXYZ", metrics.charset_size},
             {"0123456789 !?@#$%^&*()[]{}<>;:'\",./\\|-_=+~`",
              metrics.charset_size}};
-    // the sizes of the sentences go with the smallest one
-    for (const int size : sentence_sizes) {
-        lines.push_back({"Lorem ipsum dolor sit amet, consectetur adipiscing "
-                         "elit.",
-                         size * metrics.small_size / sentence_sizes[0]});
+    for (const int points : sentence_points) {
+        lines.push_back(
+                {"Lorem ipsum dolor sit amet, consectetur adipiscing "
+                 "elit.",
+                 static_cast<int>(std::lround(points * metrics.dpi / 72))});
     }
     return lines;
 }

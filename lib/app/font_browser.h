@@ -47,7 +47,8 @@ class FontBrowser {
         Info //!< the key I
     };
 
-    //! The sizes of the parts, at the scale 1
+    //! The sizes of the parts, in pixels at the scale 1; `dpi` is 96 times the
+    //! scale (or the `Xft.dpi` of the display)
     struct Metrics {
         int cell_width = 220;
         int cell_height = 190;
@@ -62,7 +63,7 @@ class FontBrowser {
         int info_width = 90;        //!< the width of the button Info
         int charset_size = 28;      //!< the lines of the letters and the digits
         int line_gap = 8;           //!< between the lines of the specimen
-        int small_size = 8;         //!< the smallest line of text
+        double dpi = 96; //!< turns the points of the specimen to pixels
 
         //! Every size multiplied by the factor and rounded
         static Metrics scaled(double factor);
@@ -76,8 +77,8 @@ class FontBrowser {
 
     /**
      * The lines of the specimen: the small letters, the capitals, the digits
-     * and the signs, then one sentence at 8, 12, 16, 20, 24, 32, 64 and 128
-     * pixels (at the scale 1).
+     * and the signs, then one sentence at 6, 9, 12, 15, 18, 24, 48 and 96
+     * points: 8, 12, 16, 20, 24, 32, 64 and 128 pixels at 96 dpi.
      */
     static std::vector<Line> specimen(const Metrics& metrics);
 
