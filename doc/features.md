@@ -122,8 +122,9 @@ comparison with other window managers is in the [comparison](comparison.md).
   installed by `make install` (see [Installation](install.md#installation)).
 - **Look:** two built-in themes, dark (the default) and light, chosen by
   `[theme] style` or in `tiny-settings`, and switchable while the shell runs
-  (the actions `theme-dark`, `theme-light` and `theme-toggle`; no key or menu
-  item is bound to them yet, see the key bindings in the plan). The theme
+  (the actions `theme-dark`, `theme-light` and `theme-toggle`, and the plugin
+  Theme with a button in the panel; no key is bound to the actions yet, see the
+  key bindings in the plan). The theme
   changes everything the shell draws, the title bars of the windows too, and
   the small programs (settings, fonts, about, the lock screen) start in it. The
   panel, the dock, the launcher and the lock screen each have a style of their
@@ -162,6 +163,8 @@ comparison with other window managers is in the [comparison](comparison.md).
   - the volume: the wheel over the speaker changes it, a click opens a mixer
     with the balance, the microphone, the programs that play and the choice of
     the device;
+  - the theme: a moon or a sun that shows the style in use; a click switches
+    between the dark and the light colors;
   - the weather: the symbol and the temperature, a click opens the details and
     the forecast;
   - the system monitor: the load of the processor, the memory, the swap and the

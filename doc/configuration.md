@@ -498,7 +498,7 @@ window, it does not link the decoders. When the configuration has no
 that `make install` puts in `share/backgrounds/tiny-shell`: the hazel by day
 (`tiny-shell-hazel-day-1920x1080.jpg`) for the light style and the hazel by night
 (`tiny-shell-hazel-night-1920x1080.jpg`) for the dark one. It changes with the
-style (also with the actions `theme-dark`, `theme-light` and `theme-toggle`: the
+style (also with the plugin Theme and the actions `theme-dark`, `theme-light` and `theme-toggle`: the
 shell starts the program again with `-s`); a wallpaper that is set in the file
 does not. The modes:
 
@@ -628,6 +628,9 @@ swap = no
 network_as = percent
 link = 100
 interval = 5
+
+[plugin.theme]
+enabled = yes
 
 [plugin.weather]
 enabled = yes

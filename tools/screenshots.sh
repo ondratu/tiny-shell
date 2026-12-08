@@ -372,6 +372,27 @@ enabled = no
 '
 plugin_shots volume 400x590+1040+0 1425
 
+# The theme plugin has no window: the button in the panel shows the style (the
+# moon in the dark one, the sun in the light one)
+EXTRA='
+[plugin.network]
+enabled = no
+
+[plugin.battery]
+enabled = no
+
+[plugin.volume]
+enabled = no
+
+[plugin.theme]
+enabled = yes
+'
+for style in light dark; do
+    session $style
+    crop "plugin-theme-$style" 200x30+1240+0
+    finish
+done
+
 # the on-screen display that the wheel over the volume shows
 for style in light dark; do
     session $style
