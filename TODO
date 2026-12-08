@@ -49,9 +49,10 @@ keys are ignored by the reader, so keys can be added without a new format.
   `[keys]` section (`Alt+Tab = next-window`) parsed with `XStringToKeysym`. Lua
   uses the same registry.
 - Themes: the run dialog and the unresponsive dialog with a style of their own
-  (they follow the theme only), and a switch by time of day. (The switch by a
-  click is the plugin `theme`; a key for the action `theme-toggle` comes with
-  the key bindings above.)
+  (they follow the theme only), and a switch by sunrise and sunset from the
+  location of the user (the switch by given times is `[theme] style = auto`).
+  (The switch by a click is the plugin `theme`; a key for the action
+  `theme-toggle` comes with the key bindings above.)
 - Reload without a restart (`reload_config` in `src/main.cc`). What is left:
   the scale and the font of the shell itself still need a restart (the sizes of
   the panel, the dock and the frames are computed once), and a key or a menu
@@ -326,7 +327,7 @@ Things to discuss before they go to a section above.
   differently; probably take a ready pair (Adwaita / Adwaita-dark for GTK,
   `QT_QPA_PLATFORMTHEME=gtk3` or Kvantum for Qt) and own only the colors of
   the shell. Also open: the storage format (ini; `.XDefaults` has no dark
-  flag and does not change at run time), a switch by time of day, and the
+  flag and does not change at run time), a switch by the sun, and the
   settings channels in "Appearance for applications" (Could).
 - `applications.menu` (Desktop Menu Specification): leaning to "no", the
   category grouping is enough.

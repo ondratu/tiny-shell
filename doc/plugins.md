@@ -13,7 +13,7 @@ Six plugins come with tiny-shell:
 | **Network** | The connection of the computer: a cable, or the Wi-Fi with the strength of its signal. A click lists every adapter with its addresses and speed and the Wi-Fi networks in range, and lets you connect, disconnect and turn an adapter off. Below is what each system can do. | yes |
 | **System monitor** | The load of the computer: the processor, the memory, the swap and the network, each as a button with an icon and a number that you can switch off alone. A click opens the details. Linux, FreeBSD, OpenBSD and NetBSD. See below. | no |
 | **Volume** | The speaker with the level of the volume. The wheel over it changes the volume and shows it on the screen; a click opens a mixer with the output and its balance, the microphone, the programs that play and the choice of the devices. Without sound the icon stays, dimmed. Linux, FreeBSD, OpenBSD and NetBSD. See below. | yes |
-| **Theme** | A button with a moon (the dark colors) or a sun (the light ones). A click changes to the other style at once. See below. | no |
+| **Theme** | A button with a moon (the dark colors), a sun (the light ones) or a half circle (the colors by the time of day). A click changes to the next one at once. See below. | no |
 | **Weather** | The symbol of the weather and the temperature, from [open-meteo.com](https://open-meteo.com/) (free, no account; needs `curl`). A click opens a window like the one of GNOME: the town, the weather now, the feeling, the humidity, the wind, the pressure and the forecast for the next five days. Nothing changes by itself. | no, it needs a town first |
 
 How to write your own is in [Writing plugins](developers/plugins.md).
@@ -216,12 +216,20 @@ of the volume of a keyboard.
 ![The theme button in the panel, the light style](static/screenshots/plugin-theme-light.png)
 ![The theme button in the panel, the dark style](static/screenshots/plugin-theme-dark.png)
 
-The button shows the style in use, a moon for the dark colors and a sun for the
-light ones, and a click changes to the other style at once: the panel, the dock,
+The button shows the mode in use, a moon for the dark colors, a sun for the
+light ones and a half circle for the colors that follow the time of day
+(`[theme] style = auto`), and a click changes to the next one at once: the panel, the dock,
 the launcher, the title bars of the windows, the wallpaper (when it follows the
 style) and the programs that follow the settings of the shell (GTK and the like)
 all change. The plugin is off until you switch it on in `tiny-settings`
-(Plugins); it has no settings.
+(Plugins).
+
+Its one setting, A click goes through, says what a click changes to: Dark and
+light (the default) goes between the two, so a click in the mode by the time of
+day goes to the light colors; Dark, light and by the time of day goes through
+all three, so the click can give the time of day back. Choosing the dark or
+the light colors stops the following of the clock, until a click gets back to
+the third mode, a reload that changes the style in the file, or a restart.
 
 The change lasts until the shell is restarted: what stays is `[theme] style` in
 `tiny-shell.ini`, which `tiny-settings` writes. When the style in the file

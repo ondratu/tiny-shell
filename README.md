@@ -20,7 +20,7 @@ as it can give.
   (also the status icons of modern applications), a dock with favorites, a full
   screen launcher with search and a run dialog.
 - **Around it:** a settings program, a font viewer, wallpapers, several monitors
-  and a dark and a light theme.
+  and a dark and a light theme (also by the time of day).
 - **Power and privacy:** a screen lock, suspend and hibernate, and a display
   that goes off when you are away, but stays on while a browser or a video
   player plays a film.
