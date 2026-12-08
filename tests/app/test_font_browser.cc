@@ -430,7 +430,7 @@ TEST(FontBrowserTest, the_metrics_are_scaled_and_rounded)
     EXPECT_EQ(m.preview, 180);
     EXPECT_EQ(m.preview_baseline, 203); // 202.5
     EXPECT_EQ(m.header, 60);
-    EXPECT_EQ(m.small_size, 12);
+    EXPECT_EQ(m.dpi, 144);
 }
 
 TEST(FontBrowserTest, the_specimen_has_the_letters_and_the_sizes)
@@ -461,6 +461,22 @@ TEST(FontBrowserTest, the_sizes_of_the_specimen_follow_the_scale)
     EXPECT_EQ(lines[0].size, 56);
     EXPECT_EQ(lines[3].size, 16);
     EXPECT_EQ(lines[10].size, 256);
+}
+
+TEST(FontBrowserTest, the_sentences_are_in_points_by_the_dpi)
+{
+    FontBrowser::Metrics m;
+    m.dpi = 120; // 1.25 times 96
+
+    const auto lines = FontBrowser::specimen(m);
+
+    // 6, 9, 12, 15, 18, 24, 48 and 96 points; 10 and 15 pixels are 6 and 9
+    // points at 120 dpi
+    const int sizes[] = {10, 15, 20, 25, 30, 40, 80, 160};
+    for (size_t i = 0; i < 8; ++i) {
+        EXPECT_EQ(lines[3 + i].size, sizes[i]) << i;
+    }
+    EXPECT_EQ(lines[0].size, 28); // the letters are not in points
 }
 
 TEST(FontBrowserTest, the_selected_cell_is_in_view_after_a_resize_in_the_detail)
