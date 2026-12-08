@@ -1,12 +1,14 @@
 #include <gtest/gtest.h>
 
 #include <X11/Xatom.h>
+#include <X11/Xft/Xft.h>
 #include <X11/Xresource.h>
 
 #include <string>
 #include <vector>
 
 #include "display.h"
+#include "style.h"
 #include "wm/xresources.h"
 
 using tiny::wm::merge_resources;
@@ -163,4 +165,58 @@ TEST(XResourcesTest, the_configuration_gives_the_resources_that_it_sets)
 
     config.xft_hinting = "full";
     EXPECT_EQ(tiny::wm::xft_resources(config).size(), 4u);
+}
+
+TEST(XResourcesTest, the_dpi_follows_the_scale)
+{
+    using tiny::wm::dpi_resources;
+    EXPECT_EQ(dpi_resources(1), (Changes{{"Xft.dpi", "96"}}));
+    EXPECT_EQ(dpi_resources(1.25), (Changes{{"Xft.dpi", "120"}}));
+    EXPECT_EQ(dpi_resources(1.5), (Changes{{"Xft.dpi", "144"}}));
+    EXPECT_EQ(dpi_resources(2), (Changes{{"Xft.dpi", "192"}}));
+    EXPECT_EQ(dpi_resources(2.5), (Changes{{"Xft.dpi", "240"}}));
+    EXPECT_EQ(dpi_resources(1.1), (Changes{{"Xft.dpi", "106"}}));
+}
+
+TEST_F(XResourcesDisplayTest, the_dpi_is_read_from_the_resources_of_the_display)
+{
+    const std::string before = resource_manager();
+    ::Display* display = tiny::get_display();
+    set_resource_manager("");
+    ASSERT_TRUE(tiny::wm::publish_resources(display, {}));
+    EXPECT_EQ(tiny::wm::xft_dpi(display, 96), 96);
+    EXPECT_EQ(tiny::wm::xft_dpi(display, 120), 120);
+
+    ASSERT_TRUE(tiny::wm::publish_resources(display, {{"Xft.dpi", "144"}}));
+    EXPECT_EQ(tiny::wm::xft_dpi(display, 96), 144);
+
+    // what is not a sensible number is not used
+    for (const char* bad : {"abc", "0", "-5", "5000", "120dpi"}) {
+        ASSERT_TRUE(tiny::wm::publish_resources(display, {{"Xft.dpi", bad}}));
+        EXPECT_EQ(tiny::wm::xft_dpi(display, 96), 96) << bad;
+    }
+
+    set_resource_manager(before);
+}
+
+TEST_F(XResourcesDisplayTest, the_fonts_of_the_shell_do_not_follow_xft_dpi)
+{
+    const std::string before = resource_manager();
+    ::Display* display = tiny::get_display();
+    ASSERT_TRUE(tiny::wm::publish_resources(display, {{"Xft.dpi", "192"}}));
+
+    // 12 points are 16 pixels at 96 dpi, and the shell scales the points
+    auto pixels = [&](const std::string& name) {
+        XftFont* font = XftFontOpenName(display, 0, name.c_str());
+        double rv = 0;
+        if (font != nullptr) {
+            FcPatternGetDouble(font->pattern, FC_PIXEL_SIZE, 0, &rv);
+            XftFontClose(display, font);
+        }
+        return rv;
+    };
+    EXPECT_DOUBLE_EQ(pixels(tiny::xft_name("sans", 12)), 16);
+    EXPECT_DOUBLE_EQ(pixels("sans-12"), 32); // what the programs get
+
+    set_resource_manager(before);
 }

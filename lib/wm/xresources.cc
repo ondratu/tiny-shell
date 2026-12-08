@@ -4,6 +4,8 @@
 #include <X11/Xresource.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 
 #include "ini.h"
 
@@ -78,6 +80,23 @@ std::vector<ResourceChange> xft_resources(const Config& config)
         }
     }
     return rv;
+}
+
+std::vector<ResourceChange> dpi_resources(double scale)
+{
+    return {{"Xft.dpi", std::to_string(std::lround(96 * scale))}};
+}
+
+double xft_dpi(::Display* display, double fallback)
+{
+    const char* text = XGetDefault(display, "Xft", "dpi");
+    if (text == nullptr) {
+        return fallback;
+    }
+    char* end = nullptr;
+    const double dpi = strtod(text, &end);
+    return end != text && *end == '\0' && dpi >= 1 && dpi <= 1000 ? dpi
+                                                                  : fallback;
 }
 
 bool publish_resources(::Display* display,

@@ -43,6 +43,22 @@ std::vector<ResourceChange> xft_resources(XftOption option,
 std::vector<ResourceChange> xft_resources(const Config& config);
 
 /**
+ * @short The resource `Xft.dpi` for the scale of the shell.
+ *
+ * 96 dpi times the scale, as XSETTINGS tells it, also at the scale 1: the
+ * value of an earlier session (a bigger scale) must not stay.
+ */
+std::vector<ResourceChange> dpi_resources(double scale);
+
+/**
+ * @short The DPI that the programs of the display use for text.
+ *
+ * `Xft.dpi` of the resources of the connection (what Xft reads), `fallback`
+ * when it is not there or is not a sensible number (1 to 1000).
+ */
+double xft_dpi(::Display* display, double fallback);
+
+/**
  * @short Put the changes into `RESOURCE_MANAGER` of the root window.
  *
  * What `xrdb -merge` does, without `xrdb`: the other resources stay. Xft

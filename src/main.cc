@@ -129,14 +129,16 @@ bool root_is_free(::Display* display, ::Window root)
     return !wm_detected;
 }
 
-//! Put the rendering of text of [xft] to the X resources, for the programs
-//! that are started after it
+//! Put the rendering of text of [xft] and the DPI of the scale to the X
+//! resources, for the programs that are started after it
 void publish_xft(::Display* display, const tiny::wm::Config& config,
                  const char* program)
 {
-    const auto resources = tiny::wm::xft_resources(config);
-    if (!resources.empty() &&
-        !tiny::wm::publish_resources(display, resources)) {
+    auto resources = tiny::wm::xft_resources(config);
+    for (auto& change : tiny::wm::dpi_resources(config.scale)) {
+        resources.push_back(std::move(change));
+    }
+    if (!tiny::wm::publish_resources(display, resources)) {
         fprintf(stderr, "%s: can't change RESOURCE_MANAGER\n", program);
     }
 }
