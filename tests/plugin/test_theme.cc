@@ -62,7 +62,7 @@ end
 eq(model.icon("dark"), "weather-clear-night", "dark")
 eq(model.icon("light"), "weather-clear", "light")
 eq(model.icon("other"), "weather-clear-night", "a style that is not known")
-eq(model.icon("auto"), "theme-auto", "auto")
+eq(model.icon("auto"), "night-light", "auto")
 eq(model.other("dark"), "light", "a click in the dark style")
 eq(model.other("light"), "auto", "a click in the light style")
 eq(model.other("auto"), "dark", "a click in the automatic mode")
@@ -81,7 +81,7 @@ tiny.log("DONE")
 TEST_F(ThemePluginTest, the_icons_of_the_model_are_in_the_set_of_the_shell)
 {
     for (const char* name :
-         {"weather-clear-night", "weather-clear", "theme-auto"}) {
+         {"weather-clear-night", "weather-clear", "night-light"}) {
         for (const char* color : {"white", "black"}) {
             EXPECT_TRUE(fs::exists(fs::path("data/tiny-shell/icons") / color /
                                    (std::string(name) + "-symbolic.svg")))
