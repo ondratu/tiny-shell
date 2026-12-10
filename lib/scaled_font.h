@@ -43,4 +43,18 @@ class ScaledFont {
     unsigned serial = 0;
 };
 
+/**
+ * @short The size of the caption, the small text of the shell, as a multiple
+ * of the chosen font size.
+ *
+ * The caption of GNOME (9 points of 11): the texts of the panel plugins.
+ */
+inline constexpr double caption_scale = 0.818;
+
+/// The caption font made from the font of a style (see `caption_scale`).
+class CaptionFont : public ScaledFont {
+  public:
+    CaptionFont(): ScaledFont(caption_scale) {}
+};
+
 } // namespace tiny

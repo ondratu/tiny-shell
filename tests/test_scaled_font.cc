@@ -52,3 +52,15 @@ TEST(ScaledFontTest, no_base_font_is_no_font)
 
     EXPECT_EQ(scaled.get(tiny::get_display(), nullptr), nullptr);
 }
+
+TEST(ScaledFontTest, the_caption_is_the_small_text_of_gnome)
+{
+    const WidgetFont font;
+    const XftFont* base = tiny::theme.widget.get_font();
+    tiny::CaptionFont caption;
+
+    EXPECT_DOUBLE_EQ(caption.get_factor(), 0.818); // 9 points of 11
+    EXPECT_NEAR(pixel_size(caption.get(tiny::get_display(),
+                                       tiny::theme.widget.get_font())),
+                pixel_size(base) * 0.818, 0.01);
+}

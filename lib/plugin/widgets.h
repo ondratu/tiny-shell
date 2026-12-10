@@ -65,18 +65,6 @@ void paint_item(::Display* display, ::Window window, const Style& style,
                 bool center);
 
 /**
- * @short The font of the text of a plugin in the panel: the font of the panel
- * made a little smaller, so the numbers do not shout over the clock.
- */
-class PanelFont : public ScaledFont {
-  public:
-    PanelFont(): ScaledFont(factor) {}
-
-    //! How much smaller than the font of the panel
-    static constexpr double factor = 0.85;
-};
-
-/**
  * @short The text of a plugin in the panel, with an icon in front of it.
  *
  * The width is fixed when the label is made: the wider of the text and of
@@ -97,7 +85,7 @@ class PluginLabel : public tiny::Label {
 
   private:
     ItemIcon item;
-    PanelFont font;
+    CaptionFont font; //!< the text is a caption
 };
 
 //! The same that a click on it is told to the plugin
@@ -124,7 +112,7 @@ class PluginButton : public tiny::LabelButton {
 
   private:
     ItemIcon item;
-    PanelFont font;
+    CaptionFont font; //!< the text is a caption
 };
 
 //! The step of the wheel that a button of the pointer is: 1 up, -1 down, 0 for
