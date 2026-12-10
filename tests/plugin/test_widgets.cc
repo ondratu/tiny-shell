@@ -152,6 +152,27 @@ TEST(PluginWidgets, a_label_with_an_icon_is_wider_than_one_without)
     EXPECT_GT(with.get_width(), plain.get_width());
 }
 
+TEST(PluginWidgets, the_text_is_a_caption_of_the_font_of_the_style)
+{
+    const WidgetFont font;
+    const ShellFonts shell_fonts;
+    ::Display* display = tiny::get_display();
+    const std::string text = "88:88";
+    tiny::CaptionFont caption;
+    const auto width_in = [&](const tiny::Widget& widget, bool small) {
+        XftFont* full = widget.get_style().get_font();
+        return panel_text_width(display, widget.get_padding(),
+                                small ? caption.get(display, full) : full, text,
+                                text);
+    };
+
+    const PluginLabel label(text, text);
+    EXPECT_EQ(label.get_width(), width_in(label, true));
+    EXPECT_LT(label.get_width(), width_in(label, false));
+    const PluginButton button(text, text);
+    EXPECT_EQ(button.get_width(), width_in(button, true));
+}
+
 TEST(Mixed, takes_a_part_of_the_second_color)
 {
     EXPECT_EQ(mixed(0x000000, 0xFFFFFF, 0), 0x000000U);
