@@ -537,11 +537,11 @@ void apply(const Ini& ini, const std::string& name, Config& config,
         }
     };
 
-    if (const auto value = ini.get("theme", "scale")) {
+    if (const auto value = ini.get("display", "scale")) {
         if (const auto scale = parse_scale(*value)) {
             config.scale = *scale;
         } else {
-            problem("[theme] scale must be a number above 0 and up to 16");
+            problem("[display] scale must be a number above 0 and up to 16");
         }
     }
     if (const auto value = ini.get("theme", "font")) {

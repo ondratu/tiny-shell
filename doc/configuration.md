@@ -17,10 +17,6 @@ line or a value that is wrong is reported on stderr and the default is used.
 ```ini
 # A comment is a whole line that starts with # or ; (not the end of a line)
 [theme]
-# A number above 0, up to 16; tiny-settings offers 100 %, 125 %, 150 %, 200 %
-# and 250 % (1, 1.25, 1.5, 2 and 2.5). The X resource Xft.dpi is set to 96 dpi
-# times it, for the programs that read the DPI
-scale = 1.5
 # The font of the shell: a family (see tiny-fonts for the names) or a list of
 # them, separated by commas; the next ones are used for the characters that the
 # first one does not have, and when it is not installed
@@ -52,7 +48,7 @@ cursor_size = 32
 
 [xft]
 # How the programs draw text, put into the X resources Xft.* when tiny-shell
-# starts (Xft.dpi comes from [theme] scale). Empty (or no key) means "not set":
+# starts (Xft.dpi comes from [display] scale). Empty (or no key) means "not set":
 # the system decides.
 # yes or no
 antialias = yes
@@ -100,6 +96,11 @@ auth = auto
 pam_service = tiny-lock
 
 [display]
+# The scale of everything on the screen: a number above 0, up to 16;
+# tiny-settings offers 100 %, 125 %, 150 %, 200 % and 250 % (1, 1.25, 1.5, 2
+# and 2.5). The X resource Xft.dpi is set to 96 dpi times it, for the programs
+# that read the DPI. It is used after a restart of the shell
+scale = 1.5
 # Minutes without input to switch the display off: 5, 10, 15, 30, 60 or never;
 # without the key the X server keeps what it has (see xset)
 off_after = 15
@@ -405,7 +406,7 @@ changes. The settings come from the configuration file:
 - `Gtk/FontName`: the first family of `[theme] font`, `font_style` and
   `font_size`, like "DejaVu Sans Bold 12"
 - `Xft/DPI`, `Gdk/UnscaledDPI` and `Gdk/WindowScalingFactor`: 96 dpi times
-  `[theme] scale`; the whole part of the scale is the factor of the windows
+  `[display] scale`; the whole part of the scale is the factor of the windows
 - `Gtk/CursorThemeName` and `Gtk/CursorThemeSize`: `[theme] cursor_theme` and
   `cursor_size`, when they are set
 - `Xft/Antialias`, `Xft/Hinting`, `Xft/HintStyle` and `Xft/RGBA` from `[xft]`

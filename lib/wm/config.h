@@ -108,7 +108,7 @@ struct PluginConfig {
 bool valid_plugin_id(const std::string& text);
 
 struct Config {
-    double scale = 1; //!< [theme] scale, (0, 16]
+    double scale = 1; //!< [display] scale, (0, 16]
     std::string reboot_command =
             default_power_commands(build_system()).reboot; //!< [commands]
     std::string poweroff_command =

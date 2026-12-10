@@ -511,7 +511,7 @@ class SettingsApp : public tiny::XftWindow {
                 changed.push_back({"theme", "font", v.font});
             }
             if (v.scale != initial.scale) {
-                changed.push_back({"theme", "scale", v.scale});
+                changed.push_back({"display", "scale", v.scale});
             }
             if (v.size != initial.size) {
                 changed.push_back({"theme", "font_size", v.size});

@@ -79,7 +79,7 @@ std::optional<Variant> running_variant(::Display* display, int screen);
  * - `Gtk/FontName`: the first family of `[theme] font`, the style and the
  *   size, like Pango writes it ("DejaVu Sans Bold 12").
  * - `Xft/DPI`, `Gdk/UnscaledDPI` and `Gdk/WindowScalingFactor`: from
- *   `[theme] scale`, the way a GNOME settings daemon writes them (96 dpi at the
+ *   `[display] scale`, the way a GNOME settings daemon writes them (96 dpi at the
  *   scale 1; the whole part of the scale is the factor of the windows, the
  *   rest is the DPI).
  * - `Gtk/CursorThemeName` and `Gtk/CursorThemeSize`: `[theme] cursor_theme`
