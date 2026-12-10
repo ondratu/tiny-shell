@@ -47,8 +47,9 @@ struct DesktopEntry {
 
     /**
      * Whether the desktops `desktops` (the colon separated list of
-     * `$XDG_CURRENT_DESKTOP`) show it: `OnlyShowIn` names one of them, or is
-     * not there, and `NotShowIn` names none.
+     * `$XDG_CURRENT_DESKTOP`) show it. They are taken in their order: the
+     * first one in `OnlyShowIn` shows it, the first one in `NotShowIn` hides
+     * it; when none is named, it is shown unless there is `OnlyShowIn`.
      */
     bool shown_in(std::string_view desktops) const;
 

@@ -507,6 +507,17 @@ TEST(DesktopEntryTest, not_show_in_needs_none_of_the_desktops_of_the_session)
     EXPECT_FALSE(e.shown_in("GNOME:KDE"));
 }
 
+TEST(DesktopEntryTest, the_first_desktop_of_the_session_that_is_named_decides)
+{
+    const auto e = parse_desktop_entry(
+            "[Desktop Entry]\nOnlyShowIn=tiny-shell;\nNotShowIn=GNOME;\n");
+
+    EXPECT_TRUE(e.shown_in("tiny-shell:GNOME"));
+    EXPECT_FALSE(e.shown_in("GNOME:tiny-shell"));
+    EXPECT_FALSE(e.shown_in("::GNOME")); // empty names are skipped
+    EXPECT_TRUE(e.shown_in("KDE:tiny-shell"));
+}
+
 TEST(DesktopEntryTest, the_condition_of_the_autostart_is_read)
 {
     EXPECT_EQ(parse_desktop_entry("[Desktop Entry]\nAutostartCondition=GNOME "
