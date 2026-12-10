@@ -11,6 +11,7 @@
 #include "input_method.h"
 #include "label.h"
 #include "plugin/fader.h"
+#include "scaled_font.h"
 #include "text_field.h"
 #include "wm/symbolic_icons.h"
 
@@ -66,30 +67,13 @@ void paint_item(::Display* display, ::Window window, const Style& style,
 /**
  * @short The font of the text of a plugin in the panel: the font of the panel
  * made a little smaller, so the numbers do not shout over the clock.
- *
- * It is made from the font of the style when it is wanted, and again when the
- * style has another font (a new theme).
  */
-class PanelFont {
+class PanelFont : public ScaledFont {
   public:
-    PanelFont() = default;
-    PanelFont(const PanelFont&) = delete;
-    PanelFont& operator=(const PanelFont&) = delete;
-    ~PanelFont();
-
-    //! The smaller font; `base` itself when it can't be made
-    XftFont* get(::Display* display, XftFont* from);
+    PanelFont(): ScaledFont(factor) {}
 
     //! How much smaller than the font of the panel
     static constexpr double factor = 0.85;
-
-  private:
-    void close();
-
-    XftFont* base = nullptr;
-    XftFont* small = nullptr;
-    ::Display* opened_on = nullptr;
-    unsigned serial = 0;
 };
 
 /**
