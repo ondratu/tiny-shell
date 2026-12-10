@@ -248,6 +248,13 @@ next steps:
   resizing with the arrows (the keyboard directions of `_NET_WM_MOVERESIZE`:
   `SIZE_KEYBOARD` and `MOVE_KEYBOARD`), the menu of a minimized window from its icon in the
   dock.
+- A multi-line text for the toolkit (a label that wraps, or a text area). The
+  hint over the buttons of `tiny-settings` is one row high, so a long hint is
+  cut off: the scale says "it applies after the next login", and the longer
+  explanation (the shell scales its own sizes, the programs follow `Xft.dpi`
+  and XSETTINGS, a running program keeps its size) does not fit. The new
+  element wraps by words at the width it gets and reports its height; the form
+  then gives the hint (or a note under a row) as many lines as it needs.
 - More in `tiny-settings` (new sections, the model of `lib/app/settings_form.*`):
   the repeat of keys and the mouse (the speed of the pointer, the buttons for
   the left hand: `XkbSetControls`, `XChangePointerControl`; they go to the
