@@ -106,6 +106,7 @@ constexpr SettingsForm::Field fields[] = {
         SettingsForm::Field::CursorTheme,
         SettingsForm::Field::CursorSize,
         SettingsForm::Field::SystemTray,
+        SettingsForm::Field::ApplicationsMenu,
         SettingsForm::Field::LockBeforeSleep,
         SettingsForm::Field::Xsettings,
         SettingsForm::Field::HotCorner,
@@ -169,6 +170,7 @@ SettingsForm::SettingsForm(const Values& initial,
             TextField(initial.cursor_theme),
             TextField(initial.cursor_size),
             TextField(initial.system_tray),
+            TextField(initial.applications_menu),
             TextField(initial.lock_before_sleep),
             TextField(initial.xsettings),
             TextField(initial.hot_corner),
@@ -292,6 +294,7 @@ SettingsForm::Values SettingsForm::values() const
                  text(Field::CursorTheme),
                  text(Field::CursorSize),
                  text(Field::SystemTray),
+                 text(Field::ApplicationsMenu),
                  text(Field::LockBeforeSleep),
                  text(Field::Xsettings),
                  text(Field::HotCorner)};
@@ -366,9 +369,9 @@ SettingsForm::section_fields(Section section)
             Field::PanelStyle,    Field::DockStyle, Field::DockBar,
             Field::LauncherStyle, Field::Wallpaper, Field::WallpaperMode,
             Field::CursorTheme,   Field::CursorSize};
-    static const std::vector<Field> panel = {Field::Dock, Field::ClockFormat,
-                                             Field::SystemTray,
-                                             Field::HotCorner};
+    static const std::vector<Field> panel = {
+            Field::Dock, Field::ClockFormat, Field::ApplicationsMenu,
+            Field::SystemTray, Field::HotCorner};
     static const std::vector<Field> displays = {
             Field::Scale, Field::PrimaryMonitor, Field::SecondaryMonitor,
             Field::MonitorPlacement};
@@ -495,6 +498,8 @@ const char* SettingsForm::hint(Field field)
             return "The program and its arguments, e.g. xterm -e.";
         case Field::SystemTray:
             return "The icons of programs; No when another tray runs.";
+        case Field::ApplicationsMenu:
+            return "The applications in groups, next to the main menu.";
         case Field::Xsettings:
             return "GTK and Qt programs get the theme and the font.";
         case Field::HotCorner:
@@ -590,6 +595,7 @@ bool SettingsForm::is_choice(Field field)
            field == Field::KeyboardSwitch ||
            field == Field::KeyboardIndicator || field == Field::CursorTheme ||
            field == Field::CursorSize || field == Field::SystemTray ||
+           field == Field::ApplicationsMenu ||
            field == Field::LockBeforeSleep || field == Field::Xsettings ||
            field == Field::HotCorner;
 }
@@ -777,8 +783,8 @@ wm::XftChoices SettingsForm::choices_of(Field field)
     }
     if (field == Field::DisplayDpms || field == Field::SessionAutostart ||
         field == Field::SessionConfirm || field == Field::KeyboardIndicator ||
-        field == Field::SystemTray || field == Field::LockBeforeSleep ||
-        field == Field::Xsettings) {
+        field == Field::SystemTray || field == Field::ApplicationsMenu ||
+        field == Field::LockBeforeSleep || field == Field::Xsettings) {
         return wm::dpms_choices(); // yes or no
     }
     return field == Field::WallpaperMode ? wm::wallpaper_choices()
@@ -913,6 +919,7 @@ std::string SettingsForm::problem(Field field) const
         case Field::SessionConfirm:
         case Field::KeyboardIndicator:
         case Field::SystemTray:
+        case Field::ApplicationsMenu:
         case Field::LockBeforeSleep:
         case Field::Xsettings:
             return wm::valid_dpms_choice(value)
@@ -1001,6 +1008,7 @@ SettingsForm::Values SettingsForm::clean_values() const
                  clean(v.cursor_theme),
                  clean(v.cursor_size),
                  clean(v.system_tray),
+                 clean(v.applications_menu),
                  clean(v.lock_before_sleep),
                  clean(v.xsettings),
                  clean(v.hot_corner)};
@@ -2127,6 +2135,7 @@ bool SettingsForm::act(size_t target, int x, int y)
         case CursorThemeField:
         case CursorSizeField:
         case SystemTrayField:
+        case ApplicationsMenuField:
         case LockBeforeSleepField:
         case XsettingsField:
         case HotCornerField: {
@@ -2298,6 +2307,7 @@ std::string SettingsForm::default_choice(Field field)
         case Field::DisplayDpms:
         case Field::SessionAutostart:
         case Field::SystemTray:
+        case Field::ApplicationsMenu:
         case Field::LockBeforeSleep:
         case Field::Xsettings:
             return "yes";
