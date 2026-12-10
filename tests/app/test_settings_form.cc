@@ -1469,7 +1469,7 @@ TEST(SettingsFormSectionTest, saving_with_a_problem_shows_the_field_with_it)
     EXPECT_TRUE(form.key(Key::Return));
 
     EXPECT_EQ(form.result(), Result::Editing);
-    EXPECT_EQ(form.section(), SettingsForm::Section::Appearance);
+    EXPECT_EQ(form.section(), SettingsForm::Section::Displays);
     EXPECT_EQ(form.focus(), Field::Scale);
 }
 
@@ -1848,7 +1848,7 @@ TEST(SettingsFormScreensTest, a_click_on_the_section_shows_its_fields)
             click(form, form.section_rect(SettingsForm::Section::Displays)));
 
     EXPECT_EQ(form.section(), SettingsForm::Section::Displays);
-    EXPECT_EQ(form.focus(), Field::PrimaryMonitor);
+    EXPECT_EQ(form.focus(), Field::Scale); // the scale is the first one
     EXPECT_TRUE(click(form, form.field_rect(Field::MonitorPlacement)));
     EXPECT_EQ(form.text(Field::MonitorPlacement), "right");
 }
@@ -2293,15 +2293,20 @@ TEST(SettingsFormStyleTest, a_wrong_hot_corner_is_a_problem)
     EXPECT_TRUE(make(v).problem().empty());
 }
 
-TEST(SettingsFormStyleTest, the_picture_is_between_the_scale_and_the_wallpaper)
+TEST(SettingsFormStyleTest,
+     the_picture_is_between_the_launcher_and_the_wallpaper)
 {
     const SettingsForm form = make();
     const Rect thumb = form.thumbnail_rect();
 
-    EXPECT_GT(thumb.y, form.field_rect(Field::Scale).y);
+    EXPECT_GT(thumb.y, form.field_rect(Field::LauncherStyle).y);
     EXPECT_LT(thumb.y + thumb.height, form.field_rect(Field::Wallpaper).y);
-    EXPECT_LT(form.field_rect(Field::DockStyle).y,
-              form.field_rect(Field::Scale).y);
+}
+
+TEST(SettingsFormScaleTest, the_scale_is_in_the_displays_with_the_monitors)
+{
+    EXPECT_EQ(SettingsForm::section_of(Field::Scale),
+              SettingsForm::Section::Displays);
 }
 
 namespace {

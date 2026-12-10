@@ -362,16 +362,16 @@ SettingsForm::section_fields(Section section)
                                              Field::Style,   Field::Antialias,
                                              Field::Hinting, Field::Rgba};
     static const std::vector<Field> appearance = {
-            Field::Theme,         Field::LightFrom,   Field::LightTo,
-            Field::PanelStyle,    Field::DockStyle,   Field::DockBar,
-            Field::LauncherStyle, Field::Scale,       Field::Wallpaper,
-            Field::WallpaperMode, Field::CursorTheme, Field::CursorSize};
+            Field::Theme,         Field::LightFrom, Field::LightTo,
+            Field::PanelStyle,    Field::DockStyle, Field::DockBar,
+            Field::LauncherStyle, Field::Wallpaper, Field::WallpaperMode,
+            Field::CursorTheme,   Field::CursorSize};
     static const std::vector<Field> panel = {Field::Dock, Field::ClockFormat,
                                              Field::SystemTray,
                                              Field::HotCorner};
-    static const std::vector<Field> displays = {Field::PrimaryMonitor,
-                                                Field::SecondaryMonitor,
-                                                Field::MonitorPlacement};
+    static const std::vector<Field> displays = {
+            Field::Scale, Field::PrimaryMonitor, Field::SecondaryMonitor,
+            Field::MonitorPlacement};
     // TODO: the battery (what happens on low charge, power saver) goes here
     // when the shell can read it; Power is the place for it
     static const std::vector<Field> power = {
@@ -1107,8 +1107,8 @@ Rect SettingsForm::choose_rect() const
 
 Rect SettingsForm::thumbnail_rect() const
 {
-    // the rows between the scale and the wallpaper
-    const Rect first = field_rect(Field::Scale);
+    // the rows between the style of the launcher and the wallpaper
+    const Rect first = field_rect(Field::LauncherStyle);
     const Rect after = field_rect(Field::Wallpaper);
     const int y = first.y + first.height + metrics_.row_gap;
     return {first.x, y, first.width,

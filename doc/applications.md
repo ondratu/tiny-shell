@@ -55,7 +55,7 @@ The style of the theme (Dark, Light or Automatic, which follows the time of day 
 times that the light style begins and the dark one begins) and the style of the panel, of the dock
 and of the launcher (Follow the theme, Light or Dark, so each can keep its look
 in the other theme); the bar of the dock (full, half height with the icons
-sticking out above it, or none); the scale (100 %, 125 %, 150 %, 200 % or 250 %); the wallpaper and how it covers the
+sticking out above it, or none); the wallpaper and how it covers the
 screen; and the theme and the size of the mouse pointer.
 
 The wallpaper is the path of a PNG or JPEG file, typed or pasted (there is no
@@ -96,7 +96,9 @@ the pointer in the corner of the screen does: Nothing or Show desktop, see
 
 #### Displays
 
-The primary and the secondary monitor (the monitors that the system has, like
+The scale of everything on the screen (100 %, 125 %, 150 %, 200 % or 250 %;
+`[display] scale`, used after the next login), the primary and the secondary
+monitor (the monitors that the system has, like
 `1: DP-1 1920x1080`, or Auto) and where the secondary one is: Keep, Right, Left,
 Above or Below the primary one. While the section is shown, each monitor shows
 its number over all windows.
@@ -199,6 +201,6 @@ of its faces and, from the font file itself, the full name, the version, the
 designer, the license and the copyright. The header has the breadcrumbs "‹ Fonts
 ‹ Family": a click on Fonts goes to the list, a click on the family back to the
 specimen. Escape and backspace go one step back, Ctrl+Q and Ctrl+W quit. The
-window follows `[theme] scale`, and the points of the specimen follow the DPI of
+window follows `[display] scale`, and the points of the specimen follow the DPI of
 the display (`Xft.dpi`, which tiny-shell sets to 96 times the scale; 96 times
 the scale when it is not set).
