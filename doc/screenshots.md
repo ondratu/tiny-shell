@@ -25,6 +25,13 @@ The panel and the dock have a style of their own (`[panel] style` and
 
 ![The main menu](static/screenshots/menu.png)
 
+## The menu of the applications
+
+The button Applications next to the logo: the groups at the left, the
+applications of the group under the pointer at the right.
+
+![The menu of the applications](static/screenshots/applications.png)
+
 ## The window switcher
 
 Alt+Tab shows an icon and the name of every running application.

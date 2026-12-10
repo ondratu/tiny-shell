@@ -223,6 +223,15 @@ shoot desktop-day
 xdotool mousemove 18 14 click 1
 sleep 1
 shoot menu
+# the menu of the applications: the button after the logo (the first click
+# closes the main menu), a group under the pointer
+xdotool mousemove 80 14 click 1
+sleep 1
+xdotool click 1
+sleep 1
+xdotool mousemove 60 135
+sleep 1
+shoot applications
 xdotool key Escape
 finish
 
