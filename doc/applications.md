@@ -88,8 +88,10 @@ settings (XSETTINGS, GSettings).
 
 #### Panel & Dock
 
-The mode of the dock (Auto-hide, On, Off), the format of the clock and **Tray
-icons**, Yes or No: the icons of programs in the panel, see
+The mode of the dock (Auto-hide, On, Off), the format of the clock,
+**Applications**, Yes or No: the button with the
+[menu of the applications](usage.md#the-menu-of-the-applications) next to the
+main menu, and **Tray icons**, Yes or No: the icons of programs in the panel, see
 [The system tray](configuration.md#the-system-tray). **Top left corner** is what
 the pointer in the corner of the screen does: Nothing or Show desktop, see
 [Show desktop](usage.md#show-desktop).

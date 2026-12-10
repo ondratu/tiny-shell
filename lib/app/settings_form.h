@@ -98,6 +98,7 @@ class SettingsForm {
         CursorTheme,       //!< a choice: an installed theme of the pointer
         CursorSize,        //!< a choice: the size of the pointer in pixels
         SystemTray,        //!< a choice: yes or no, the icons of programs show
+        ApplicationsMenu,  //!< a choice: yes or no, the menu in the panel
         LockBeforeSleep,   //!< a choice: yes or no, a closed lid locks
         Xsettings,         //!< a choice: yes or no, GTK and Qt get the theme
         HotCorner, //!< a choice: what the top left corner of the screen does
@@ -184,9 +185,10 @@ class SettingsForm {
         //! system)
         std::string cursor_theme{};
         std::string cursor_size{};
-        //! `[panel] system_tray`, `[lock] before_sleep` and `[theme]
-        //! xsettings` (yes, no)
+        //! `[panel] system_tray` and `applications_menu`, `[lock]
+        //! before_sleep` and `[theme] xsettings` (yes, no)
         std::string system_tray = "yes";
+        std::string applications_menu = "yes";
         std::string lock_before_sleep = "yes";
         std::string xsettings = "yes";
         //! `[desktop] hot_corner`: "" is nothing, then "show-desktop"
@@ -679,6 +681,7 @@ class SettingsForm {
         CursorThemeField,
         CursorSizeField,
         SystemTrayField,
+        ApplicationsMenuField,
         LockBeforeSleepField,
         XsettingsField,
         HotCornerField,
@@ -766,7 +769,7 @@ class SettingsForm {
     bool key_in_view(Key pressed); //!< a row, the gap and the note
     int controls_top() const;
 
-    std::array<TextField, 41> fields_;
+    std::array<TextField, 42> fields_;
     //! value and label of the monitors, Auto first
     std::vector<std::string> cursor_themes_;
     std::vector<std::pair<std::string, std::string>> monitor_options_ = {

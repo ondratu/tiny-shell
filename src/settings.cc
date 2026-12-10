@@ -208,6 +208,7 @@ class SettingsApp : public tiny::XftWindow {
                  config.cursor_size > 0 ? std::to_string(config.cursor_size)
                                         : "",
                  config.system_tray ? "yes" : "no",
+                 config.applications_menu ? "yes" : "no",
                  config.lock_before_sleep ? "yes" : "no",
                  config.xsettings ? "yes" : "no",
                  config.hot_corner},
@@ -653,6 +654,10 @@ class SettingsApp : public tiny::XftWindow {
             if (v.system_tray != initial.system_tray) {
                 changed.push_back({"panel", "system_tray", v.system_tray});
             }
+            if (v.applications_menu != initial.applications_menu) {
+                changed.push_back(
+                        {"panel", "applications_menu", v.applications_menu});
+            }
             if (v.lock_before_sleep != initial.lock_before_sleep) {
                 changed.push_back(
                         {"lock", "before_sleep", v.lock_before_sleep});
@@ -669,6 +674,7 @@ class SettingsApp : public tiny::XftWindow {
             // the shell can follow these while it runs
             const bool switches_changed =
                     !commands.empty() || v.system_tray != initial.system_tray ||
+                    v.applications_menu != initial.applications_menu ||
                     v.lock_before_sleep != initial.lock_before_sleep ||
                     v.xsettings != initial.xsettings ||
                     v.hot_corner != initial.hot_corner;
@@ -1333,6 +1339,7 @@ class SettingsApp : public tiny::XftWindow {
                     {SettingsForm::Field::CursorTheme, "Pointer"},
                     {SettingsForm::Field::CursorSize, "Pointer size"},
                     {SettingsForm::Field::SystemTray, "Tray icons"},
+                    {SettingsForm::Field::ApplicationsMenu, "Applications"},
                     {SettingsForm::Field::LockBeforeSleep, "Sleep lock"},
                     {SettingsForm::Field::Xsettings, "App theme"},
                     {SettingsForm::Field::HotCorner, "Top left corner"},

@@ -1343,7 +1343,7 @@ TEST(SettingsFormSectionTest, every_field_is_in_one_section)
             ++count;
         }
     }
-    EXPECT_EQ(count, 40u);
+    EXPECT_EQ(count, 41u);
 }
 
 TEST(SettingsFormSectionTest, the_sections_go_from_the_look_to_the_system)
@@ -3329,7 +3329,8 @@ TEST(SettingsFormSwitchTest, every_switch_is_in_its_section)
     using Section = SettingsForm::Section;
     EXPECT_EQ(SettingsForm::section_fields(Section::PanelDock),
               (std::vector<Field>{Field::Dock, Field::ClockFormat,
-                                  Field::SystemTray, Field::HotCorner}));
+                                  Field::ApplicationsMenu, Field::SystemTray,
+                                  Field::HotCorner}));
     EXPECT_EQ(SettingsForm::section_of(Field::LockBeforeSleep),
               Section::Security);
     EXPECT_EQ(SettingsForm::section_of(Field::Xsettings),
@@ -3338,8 +3339,8 @@ TEST(SettingsFormSwitchTest, every_switch_is_in_its_section)
 
 TEST(SettingsFormSwitchTest, a_switch_is_yes_by_default_and_goes_to_no)
 {
-    for (const Field f :
-         {Field::SystemTray, Field::LockBeforeSleep, Field::Xsettings}) {
+    for (const Field f : {Field::SystemTray, Field::ApplicationsMenu,
+                          Field::LockBeforeSleep, Field::Xsettings}) {
         SettingsForm form = make();
         EXPECT_TRUE(SettingsForm::is_choice(f));
         EXPECT_EQ(form.choice_label(f), "Yes");
@@ -3356,21 +3357,25 @@ TEST(SettingsFormSwitchTest, the_switches_are_in_the_values_of_the_form)
 {
     SettingsForm::Values v = V("Gamma", "xterm -e", "1");
     v.system_tray = "no";
+    v.applications_menu = "no";
     v.lock_before_sleep = "no";
     v.xsettings = "no";
     const SettingsForm form = make(v);
 
     EXPECT_EQ(form.values().system_tray, "no");
+    EXPECT_EQ(form.values().applications_menu, "no");
+    EXPECT_EQ(form.clean_values().applications_menu, "no");
     EXPECT_EQ(form.clean_values().lock_before_sleep, "no");
     EXPECT_EQ(form.clean_values().xsettings, "no");
 }
 
 TEST(SettingsFormSwitchTest, a_switch_that_is_not_yes_or_no_is_a_problem)
 {
-    for (const Field f :
-         {Field::SystemTray, Field::LockBeforeSleep, Field::Xsettings}) {
+    for (const Field f : {Field::SystemTray, Field::ApplicationsMenu,
+                          Field::LockBeforeSleep, Field::Xsettings}) {
         SettingsForm::Values v = V("Gamma", "xterm -e", "1");
-        v.system_tray = v.lock_before_sleep = v.xsettings = "maybe";
+        v.system_tray = v.applications_menu = v.lock_before_sleep =
+                v.xsettings = "maybe";
         EXPECT_FALSE(make(v).problem(f).empty());
     }
 }
@@ -3378,6 +3383,7 @@ TEST(SettingsFormSwitchTest, a_switch_that_is_not_yes_or_no_is_a_problem)
 TEST(SettingsFormSwitchTest, the_switches_say_what_they_do)
 {
     EXPECT_STRNE(SettingsForm::hint(Field::SystemTray), "");
+    EXPECT_STRNE(SettingsForm::hint(Field::ApplicationsMenu), "");
     EXPECT_STRNE(SettingsForm::hint(Field::Xsettings), "");
     EXPECT_STRNE(SettingsForm::note(Field::LockBeforeSleep), "");
 }
@@ -3546,10 +3552,10 @@ TEST(SettingsFormCommandsTest, close_commands_does_nothing_elsewhere)
 TEST(SettingsFormSwitchTest, delete_and_backspace_bring_a_switch_to_its_default)
 {
     const std::pair<Field, const char*> switches[] = {
-            {Field::DisplayDpms, "yes"},     {Field::SessionAutostart, "yes"},
-            {Field::SystemTray, "yes"},      {Field::LockBeforeSleep, "yes"},
-            {Field::Xsettings, "yes"},       {Field::SessionConfirm, "no"},
-            {Field::KeyboardIndicator, "no"}};
+            {Field::DisplayDpms, "yes"},      {Field::SessionAutostart, "yes"},
+            {Field::SystemTray, "yes"},       {Field::LockBeforeSleep, "yes"},
+            {Field::Xsettings, "yes"},        {Field::SessionConfirm, "no"},
+            {Field::KeyboardIndicator, "no"}, {Field::ApplicationsMenu, "yes"}};
     for (const auto& [f, value] : switches) {
         for (const Key pressed : {Key::Delete, Key::Back}) {
             SettingsForm form = make();
