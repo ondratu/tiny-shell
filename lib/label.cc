@@ -1,10 +1,9 @@
 #include "label.h"
 
-#include <fontconfig/fontconfig.h>
-
 #include <cmath>
 
 #include "display.h"
+#include "scaled_font.h"
 
 namespace tiny {
 
@@ -43,24 +42,8 @@ void Label::set_font_scale(double factor)
 {
     close_font();
     if (factor != 1) {
-        // the matched pattern of the font of the style, with another size
-        const XftFont* base = get_style().get_font();
-        FcPattern* pattern = FcPatternDuplicate(base->pattern);
-        double pixels = 0;
-        if (pattern != nullptr &&
-            FcPatternGetDouble(pattern, FC_PIXEL_SIZE, 0, &pixels) ==
-                    FcResultMatch) {
-            FcPatternDel(pattern, FC_PIXEL_SIZE);
-            FcPatternDel(pattern, FC_SIZE);
-            FcPatternAddDouble(pattern, FC_PIXEL_SIZE, pixels * factor);
-            own_font =
-                    XftFontOpenPattern(display, pattern); // takes the pattern
-            own_font_serial = Display::live_serial();
-            pattern = nullptr;
-        }
-        if (pattern != nullptr) {
-            FcPatternDestroy(pattern);
-        }
+        own_font = open_scaled_font(display, get_style().get_font(), factor);
+        own_font_serial = Display::live_serial();
     }
     if (is_maped) {
         on_expose(XEvent(), nullptr);

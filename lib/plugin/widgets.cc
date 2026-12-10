@@ -98,54 +98,7 @@ void paint_field(::Display* display, XftDraw* draw, const Ink& ink,
     }
 }
 
-XftFont* scaled_font(::Display* display, const XftFont* base, double factor)
-{
-    FcPattern* pattern = FcPatternDuplicate(base->pattern);
-    double pixels = 0;
-    if (pattern == nullptr || FcPatternGetDouble(pattern, FC_PIXEL_SIZE, 0,
-                                                 &pixels) != FcResultMatch) {
-        if (pattern != nullptr) {
-            FcPatternDestroy(pattern);
-        }
-        return nullptr;
-    }
-    FcPatternDel(pattern, FC_PIXEL_SIZE);
-    FcPatternDel(pattern, FC_SIZE);
-    FcPatternAddDouble(pattern, FC_PIXEL_SIZE, pixels * factor);
-    return XftFontOpenPattern(display, pattern); // takes the pattern
-}
-
 } // namespace
-
-PanelFont::~PanelFont()
-{
-    close();
-}
-
-void PanelFont::close()
-{
-    // the font of a display that is closed is closed with it
-    if (small != nullptr && Display::live_serial() == serial) {
-        XftFontClose(opened_on, small);
-    }
-    small = nullptr;
-}
-
-XftFont* PanelFont::get(::Display* display, XftFont* from)
-{
-    if (from == nullptr) {
-        return nullptr;
-    }
-    if (from != base || display != opened_on ||
-        Display::live_serial() != serial) {
-        close();
-        base = from;
-        opened_on = display;
-        serial = Display::live_serial();
-        small = scaled_font(display, from, factor);
-    }
-    return small != nullptr ? small : from;
-}
 
 int panel_text_width(::Display* display, int padding, XftFont* font,
                      const std::string& text, const std::string& sample)
@@ -752,7 +705,7 @@ void PluginPopup::open(const PopupContent& content, ::Window anchor,
     opened_under = anchor;
     XftFont* font = get_style().get_font();
     close_font(); // the font of the style may have changed since the last time
-    big_font = scaled_font(display, font, 2.2);
+    big_font = open_scaled_font(display, font, 2.2);
     big_font_serial = Display::live_serial();
     XftFont* big = big_font != nullptr ? big_font : font;
 

@@ -1,0 +1,54 @@
+#include "helpers.h"
+
+#include <fontconfig/fontconfig.h>
+
+#include "scaled_font.h"
+
+namespace {
+
+double pixel_size(const XftFont* font)
+{
+    double pixels = 0;
+    FcPatternGetDouble(font->pattern, FC_PIXEL_SIZE, 0, &pixels);
+    return pixels;
+}
+
+} // namespace
+
+TEST(ScaledFontTest, a_scaled_font_has_the_size_times_the_factor)
+{
+    const WidgetFont font;
+    const XftFont* base = tiny::theme.widget.get_font();
+    XftFont* small = tiny::open_scaled_font(tiny::get_display(), base, 0.5);
+    ASSERT_NE(small, nullptr);
+
+    EXPECT_NEAR(pixel_size(small), pixel_size(base) * 0.5, 0.01);
+    EXPECT_LT(small->height, base->height);
+    XftFontClose(tiny::get_display(), small);
+}
+
+TEST(ScaledFontTest, the_font_is_opened_once_and_again_for_another_base)
+{
+    const WidgetFont font;
+    XftFont* base = tiny::theme.widget.get_font();
+    tiny::ScaledFont scaled(0.5);
+
+    const XftFont* first = scaled.get(tiny::get_display(), base);
+    ASSERT_NE(first, nullptr);
+    EXPECT_NE(first, base);
+    EXPECT_EQ(scaled.get(tiny::get_display(), base), first); // kept
+
+    // another base font (a new theme) makes a new one from it
+    XftFont* other = tiny::open_scaled_font(tiny::get_display(), base, 2);
+    ASSERT_NE(other, nullptr);
+    const XftFont* second = scaled.get(tiny::get_display(), other);
+    EXPECT_NEAR(pixel_size(second), pixel_size(base), 0.01);
+    XftFontClose(tiny::get_display(), other);
+}
+
+TEST(ScaledFontTest, no_base_font_is_no_font)
+{
+    tiny::ScaledFont scaled(0.5);
+
+    EXPECT_EQ(scaled.get(tiny::get_display(), nullptr), nullptr);
+}
