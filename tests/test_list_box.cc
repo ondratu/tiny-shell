@@ -34,6 +34,7 @@ class ListBoxTest : public ::testing::Test {
     void SetUp() override
     {
         list.on_activate.connect(activated.slot());
+        list.on_select.connect(selected.slot());
         list.realize(root_window(), 0, 0);
         list.map();
         list.set_items(12, numbered());
@@ -64,6 +65,7 @@ class ListBoxTest : public ::testing::Test {
     WidgetFont font;
     tiny::ListBox list{list_width, rows* row_height, row_height, 16};
     Recorder activated;
+    Recorder selected;
 };
 
 TEST_F(ListBoxTest, uses_the_list_style_without_a_border)
@@ -178,6 +180,21 @@ TEST_F(ListBoxTest, selected_row_has_the_selected_background)
     EXPECT_EQ(pixel(list_width - 20, row_height + 5), background(true));
 }
 
+TEST_F(ListBoxTest, a_hidden_selection_is_drawn_like_the_other_rows)
+{
+    list.select(1);
+
+    list.set_selection_shown(false);
+    list.set_selection_shown(false); // twice is once
+
+    EXPECT_FALSE(list.get_selection_shown());
+    EXPECT_EQ(pixel(list_width - 20, row_height + 5), background(false));
+    EXPECT_EQ(list.get_selected(), 1u); // the row stays selected
+
+    list.set_selection_shown(true);
+    EXPECT_EQ(pixel(list_width - 20, row_height + 5), background(true));
+}
+
 TEST_F(ListBoxTest, rows_draw_their_text)
 {
     send(list, Expose);
@@ -260,6 +277,41 @@ TEST_F(ListBoxTest, pointer_motion_selects_the_row_under_it)
 
     EXPECT_EQ(list.get_selected(), 4u);
     EXPECT_EQ(activated.calls, 0);
+}
+
+TEST_F(ListBoxTest, a_new_selection_is_told)
+{
+    list.select(3);
+    EXPECT_EQ(selected.calls, 1);
+    EXPECT_EQ(selected.last_owner, &list);
+
+    list.select(3); // the same row
+    list.select_prev();
+    EXPECT_EQ(selected.calls, 2);
+
+    XEvent e = make_event(MotionNotify);
+    e.xmotion.y = row_height * 4 + 1;
+    send(list.get_window(), e);
+    send(list.get_window(), e); // the row is selected already
+    EXPECT_EQ(selected.calls, 3);
+}
+
+TEST_F(ListBoxTest, new_items_are_not_a_new_selection)
+{
+    list.select(3);
+    list.set_items(4, numbered());
+
+    EXPECT_EQ(list.get_selected(), 0u);
+    EXPECT_EQ(selected.calls, 1);
+}
+
+TEST_F(ListBoxTest, the_wheel_that_moves_the_selection_tells_it)
+{
+    send(list.get_window(), button(ButtonPress, Button5, 5));
+    EXPECT_EQ(selected.calls, 1); // row 0 left the view
+
+    send(list.get_window(), button(ButtonPress, Button4, 5));
+    EXPECT_EQ(selected.calls, 1); // row 3 is still in view
 }
 
 TEST_F(ListBoxTest, motion_below_the_rows_keeps_the_selection)

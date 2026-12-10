@@ -65,6 +65,7 @@ void ListBox::select(size_t row)
     if (count == 0) {
         return;
     }
+    const size_t before = selected;
     selected = std::min(row, count - 1);
     if (selected < first) {
         first = selected;
@@ -72,6 +73,9 @@ void ListBox::select(size_t row)
         first = selected + 1 - visible_rows();
     }
     redraw();
+    if (selected != before) {
+        on_select(this, XEvent());
+    }
 }
 
 void ListBox::select_page(bool down)
@@ -81,6 +85,14 @@ void ListBox::select_page(bool down)
         select(selected + rows);
     } else {
         select(selected > rows ? selected - rows : 0);
+    }
+}
+
+void ListBox::set_selection_shown(bool shown)
+{
+    if (shown != selection_shown) {
+        selection_shown = shown;
+        redraw();
     }
 }
 
@@ -98,12 +110,16 @@ void ListBox::scroll_to(size_t new_first)
     const size_t rows = visible_rows();
     first = std::min(new_first, count > rows ? count - rows : 0);
     // the selected row stays in view, so Return never starts a hidden one
+    const size_t before = selected;
     if (selected < first) {
         selected = first;
     } else if (selected >= first + rows) {
         selected = first + rows - 1;
     }
     redraw();
+    if (selected != before) {
+        on_select(this, XEvent());
+    }
 }
 
 Rect ListBox::scroll_thumb() const
@@ -169,7 +185,7 @@ void ListBox::on_expose(const XEvent&, void*)
     const size_t last = std::min(count, first + visible_rows());
     for (size_t row = first; item_of && row < last; ++row) {
         const int y = static_cast<int>(row - first) * row_height;
-        const bool is_chosen = row == selected;
+        const bool is_chosen = selection_shown && row == selected;
         const Item item = item_of(row);
 
         if (is_chosen) {
