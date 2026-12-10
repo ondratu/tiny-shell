@@ -306,6 +306,21 @@ Manager::Manager(::Display* display_arg, ::Window root_arg):
             actions.run(action);
         });
     };
+    ApplicationsMenu& apps_menu = wm_panel.menu_applications;
+    apps_menu.list_applications =
+            [this]() -> const std::vector<xdg::Application>& {
+        return wm_launcher.applications();
+    };
+    apps_menu.list_favorites = [this] { return favorites; };
+    apps_menu.named_icon = [this](const std::string& name) {
+        const Launcher::Icon& icon =
+                wm_launcher.named_icon(name, shell_theme.menu_icon);
+        return ApplicationsMenu::Icon{icon.picture, icon.width, icon.height};
+    };
+    apps_menu.on_launch = [this](const std::string& id) {
+        wm_launcher.hide();
+        wm_launcher.launch(id);
+    };
     MainMenu& menu = wm_panel.menu_main;
     menu.on_open = [this] {
         if (logind) {
@@ -416,6 +431,7 @@ void Manager::restyle_widgets()
 {
     wm_panel.restyle();
     wm_panel.menu_main.restyle();
+    wm_panel.menu_applications.restyle();
     wm_dock.restyle();
     wm_dock.get_menu().restyle();
     wm_dock.get_windows_menu().restyle();
@@ -2574,6 +2590,11 @@ void Manager::set_keyboard_indicator(bool enable)
     wm_keyboard->set_events();
 }
 
+void Manager::set_applications_menu(bool enable)
+{
+    wm_panel.set_applications_menu(enable);
+}
+
 void Manager::set_system_tray(bool enable)
 {
     tray_wanted = enable;
@@ -2823,6 +2844,7 @@ void Manager::lock_screen()
 void Manager::release_input()
 {
     wm_panel.menu_main.unmap();
+    wm_panel.menu_applications.unmap();
     if (status_area) {
         status_area->close_menu();
     }

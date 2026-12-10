@@ -69,6 +69,7 @@ namespace tiny::wm {
  *
  * [panel]
  * clock_format = %A %e %B %R
+ * applications_menu = yes
  * system_tray = yes
  *
  * [monitors]
@@ -199,6 +200,9 @@ struct Config {
     bool keyboard_indicator = false;
     //! [panel] system_tray: the icons of programs in the panel (yes or no)
     bool system_tray = true;
+    //! [panel] applications_menu: the button Applications with the menu of
+    //! the applications in groups next to the main menu (yes or no)
+    bool applications_menu = true;
     //! [monitors] primary: the monitor of the panel and the dock, a number
     //! (as the monitors are numbered), a name of an output or "auto"
     std::string monitor_primary = "auto";

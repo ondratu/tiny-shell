@@ -83,6 +83,7 @@ Launcher::~Launcher()
     free_icons();
     free_icons(display, window_icons);
     free_icons(display, sized_icons);
+    free_icons(display, named_icons);
 }
 
 void Launcher::realize(::Window root, int, int)
@@ -408,6 +409,24 @@ const xdg::Application* Launcher::find_application(const std::string& id)
             apps.begin(), apps.end(),
             [&id](const xdg::Application& app) { return app.id == id; });
     return it == apps.end() ? nullptr : &*it;
+}
+
+const std::vector<xdg::Application>& Launcher::applications()
+{
+    load();
+    return index.applications();
+}
+
+const Launcher::Icon& Launcher::named_icon(const std::string& icon_name,
+                                           int size)
+{
+    load(); // the icon theme
+    const std::string key = icon_name + '@' + std::to_string(size);
+    auto it = named_icons.find(key);
+    if (it == named_icons.end()) {
+        it = named_icons.emplace(key, load_icon(icon_name, size)).first;
+    }
+    return it->second;
 }
 
 const Launcher::Icon& Launcher::application_icon(const xdg::Application& app)

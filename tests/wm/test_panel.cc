@@ -175,6 +175,113 @@ TEST(PanelTest, main_menu_button_click_opens_the_main_menu)
     EXPECT_EQ(attributes_of(panel.menu_main).map_state, IsViewable);
 }
 
+// ---- the menu of the applications ----
+
+TEST(PanelApplicationsTest, there_is_no_button_until_it_is_asked_for)
+{
+    tiny::wm::Panel panel;
+
+    panel.realize(root_window(), 0, 0);
+
+    EXPECT_FALSE(panel.has_applications_menu());
+    EXPECT_EQ(children_of(panel.get_window()).size(), 1u);
+    EXPECT_TRUE(panel.menu_applications.get_realized());
+    EXPECT_EQ(panel.menu_applications.get_parent_window(), root_window());
+}
+
+TEST(PanelApplicationsTest, the_button_is_next_to_the_main_menu)
+{
+    const ShellFonts shell_fonts;
+    tiny::wm::Panel panel;
+    panel.realize(root_window(), 0, 0);
+    panel.map_all();
+
+    panel.set_applications_menu(true);
+
+    EXPECT_TRUE(panel.has_applications_menu());
+    const tiny::MenuButton& button = panel.get_applications_button();
+    const XWindowAttributes attrs = attributes_of(button);
+    EXPECT_EQ(attrs.x, tiny::wm::shell_theme.panel_app_width);
+    EXPECT_EQ(attrs.border_width, 0);
+    EXPECT_EQ(attrs.map_state, IsViewable);
+    // as wide as the text and the margins
+    EXPECT_EQ(attrs.width,
+              button.text_width() + 2 * tiny::wm::shell_theme.menu_padding);
+    EXPECT_EQ(button.get_text(), "Applications");
+}
+
+TEST(PanelApplicationsTest, the_button_can_be_taken_away_and_given_back)
+{
+    const ShellFonts shell_fonts;
+    tiny::wm::Panel panel;
+    panel.realize(root_window(), 0, 0);
+    panel.map_all();
+    panel.set_applications_menu(true);
+    panel.set_applications_menu(true); // twice is once
+
+    panel.set_applications_menu(false);
+    panel.set_applications_menu(false);
+
+    EXPECT_FALSE(panel.has_applications_menu());
+    EXPECT_EQ(attributes_of(panel.get_applications_button()).map_state,
+              IsUnmapped);
+    tiny::Label label(60, 20);
+    panel.add_applet(&label, tiny::wm::Panel::Side::Left);
+    EXPECT_EQ(attributes_of(label).x, tiny::wm::shell_theme.panel_app_width);
+
+    panel.set_applications_menu(true);
+
+    EXPECT_EQ(attributes_of(panel.get_applications_button()).x,
+              tiny::wm::shell_theme.panel_app_width + 60);
+    EXPECT_EQ(attributes_of(panel.get_applications_button()).map_state,
+              IsViewable);
+}
+
+TEST(PanelApplicationsTest, a_click_on_the_button_opens_the_menu_under_it)
+{
+    const WidgetFont font;
+    const ShellFonts shell_fonts;
+    tiny::wm::Panel panel;
+    panel.realize(root_window(), 0, 0);
+    panel.map_all();
+    panel.set_applications_menu(true);
+    const tiny::MenuButton& button = panel.get_applications_button();
+
+    XEvent e = make_event(ButtonRelease);
+    e.xbutton.x_root = tiny::wm::shell_theme.panel_app_width + 5;
+    e.xbutton.x = 5;
+    send(button.get_window(), make_event(EnterNotify));
+    send(button.get_window(), e);
+
+    EXPECT_EQ(attributes_of(panel.menu_applications).map_state, IsViewable);
+    EXPECT_EQ(attributes_of(panel.menu_applications).x,
+              tiny::wm::shell_theme.panel_app_width);
+}
+
+TEST(PanelApplicationsTest, the_menu_is_closed_with_the_button)
+{
+    const WidgetFont font;
+    const ShellFonts shell_fonts;
+    tiny::wm::Panel panel;
+    panel.realize(root_window(), 0, 0);
+    panel.map_all();
+    panel.set_applications_menu(true);
+    panel.menu_applications.popup(0, 0);
+
+    panel.set_applications_menu(false);
+
+    EXPECT_EQ(attributes_of(panel.menu_applications).map_state, IsUnmapped);
+}
+
+TEST(PanelApplicationsTest, a_panel_that_is_not_realized_refuses_it)
+{
+    tiny::wm::Panel panel;
+
+    panel.set_applications_menu(true);
+
+    EXPECT_FALSE(panel.has_applications_menu());
+}
+
 // ---- applets ----
 
 TEST(PanelAppletTest, an_applet_at_the_right_is_at_the_right_edge)

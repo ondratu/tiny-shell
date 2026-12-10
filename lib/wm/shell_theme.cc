@@ -51,6 +51,7 @@ void ShellTheme::scale_own(double factor)
     switcher_cell_width = scaled(96, factor);
     switcher_window_cell_width = scaled(160, factor);
     switcher_window_icon = scaled(128, factor);
+    menu_icon = scaled(22, factor);
 
     button.scale(factor);
     header.scale(factor);
@@ -59,6 +60,7 @@ void ShellTheme::scale_own(double factor)
     dock_widgets.scale(factor);
     launcher_widgets.scale(factor);
     dock_list.scale(factor);
+    panel_list.scale(factor);
 }
 
 void ShellTheme::set_font(const std::string& family)
@@ -70,6 +72,7 @@ void ShellTheme::set_font(const std::string& family)
     dock_widgets.set_font_family(family);
     launcher_widgets.set_font_family(family);
     dock_list.set_font_family(family);
+    panel_list.set_font_family(family);
 }
 
 void ShellTheme::set_font_size(double size)
@@ -81,6 +84,7 @@ void ShellTheme::set_font_size(double size)
     dock_widgets.set_font_size(size);
     launcher_widgets.set_font_size(size);
     dock_list.set_font_size(size);
+    panel_list.set_font_size(size);
 }
 
 void ShellTheme::set_font_style(const std::string& style)
@@ -91,6 +95,7 @@ void ShellTheme::set_font_style(const std::string& style)
     dock_widgets.set_font_style(xft_style(style));
     launcher_widgets.set_font_style(xft_style(style));
     dock_list.set_font_style(xft_style(style));
+    panel_list.set_font_style(xft_style(style));
 }
 
 void ShellTheme::set_variant(Variant new_variant)
@@ -118,6 +123,7 @@ void ShellTheme::apply_looks()
     const Variant panel_colors = panel_variant();
     panel_widgets.colorize(panel_colors);
     panel_separator.colorize(panel_colors);
+    panel_list.colorize(panel_colors);
     const Variant dock_colors = dock_variant();
     dock.colorize(dock_colors);
     dock_widgets.colorize(dock_colors);
@@ -138,6 +144,7 @@ void ShellTheme::release()
     dock_widgets.release();
     launcher_widgets.release();
     dock_list.release();
+    panel_list.release();
 }
 
 void ShellTheme::init()
@@ -149,6 +156,7 @@ void ShellTheme::init()
     dock_widgets.init();
     launcher_widgets.init();
     dock_list.init();
+    panel_list.init();
 }
 
 } // namespace tiny::wm

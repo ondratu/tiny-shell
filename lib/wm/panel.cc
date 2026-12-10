@@ -177,7 +177,8 @@ void LogoButton::on_expose(const XEvent& e, void* data)
 
 Panel::Panel():
     tiny::Box(tiny::Box::Type::Horizontal, 0, shell_theme.panel),
-    logo(shell_theme.panel_app_width, shell_theme.panel, "Main Menu")
+    logo(shell_theme.panel_app_width, shell_theme.panel, "Main Menu"),
+    applications(shell_theme.panel_app_width, shell_theme.panel, "Applications")
 {
     name = "wm_panel";
     set_style_override(&shell_theme.panel_widgets);
@@ -207,6 +208,42 @@ void Panel::realize(::Window root, int x, int y)
 
     logo.set_popover(&menu_main);
     logo.set_popover_left(true); // the menu starts at the edge of the screen
+
+    menu_applications.realize(root);
+    // as wide as its text and the margins of an item of a menu
+    applications.set_style_override(&shell_theme.panel_widgets);
+    if (shell_theme.panel_widgets.get_font() != nullptr) {
+        applications.resize(applications.text_width() +
+                                    2 * shell_theme.menu_padding,
+                            height);
+    }
+    applications.set_popover(&menu_applications);
+    applications.set_popover_left(true);
+}
+
+void Panel::set_applications_menu(bool shown)
+{
+    if (!is_realized) {
+        return error("tiny::wm::Panel must be realized");
+    }
+    if (shown == applications_shown) {
+        return;
+    }
+    applications_shown = shown;
+    if (!shown) {
+        menu_applications.unmap();
+        applications.unmap();
+        remove(&applications);
+        return;
+    }
+    const bool first = !applications.get_realized();
+    push_start(&applications); // after the logo (and the left applets)
+    if (first) {
+        XSetWindowBorderWidth(display, applications.get_window(), 0);
+    }
+    if (is_maped) {
+        applications.map_all();
+    }
 }
 
 void Panel::place(const tiny::Rect& monitor)
@@ -218,6 +255,7 @@ void Panel::place(const tiny::Rect& monitor)
     // the server tells the size later, and another call can come before
     width = monitor.width;
     XMoveWindow(display, window, monitor.x, monitor.y);
+    menu_applications.set_screen(monitor);
 }
 
 void Panel::add_applet(tiny::Widget* applet, Side side)

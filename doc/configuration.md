@@ -138,6 +138,10 @@ clock_format = %A %e %B %R
 # [theme] style), light or dark whatever the theme is
 style = auto
 
+# The button Applications next to the main menu: a menu of the installed
+# applications in groups by their categories. yes (the default) or no
+applications_menu = yes
+
 # The icons of programs (the system tray) in the panel, left of the clock:
 # yes (the default) or no. Set no when another tray (stalonetray, trayer) runs.
 system_tray = yes
@@ -597,7 +601,7 @@ shows what the shell sees).
 
 ## Where the launcher looks for applications
 
-The launcher reads the `.desktop` files from the `applications` directory of
+The launcher (and the [menu of the applications](usage.md#the-menu-of-the-applications)) reads the `.desktop` files from the `applications` directory of
 each of these, the first one wins when an application is in more of them:
 
 1. `$XDG_DATA_HOME` (`~/.local/share` when it is not set)

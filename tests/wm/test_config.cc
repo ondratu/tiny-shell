@@ -734,6 +734,27 @@ TEST(ConfigTest, a_wrong_value_of_the_system_tray_is_refused)
               std::string::npos);
 }
 
+TEST(ConfigTest, the_menu_of_the_applications_is_on_unless_it_is_turned_off)
+{
+    EXPECT_TRUE(parse_config({}).applications_menu);
+    EXPECT_TRUE(parse_config({{"a", "[panel]\napplications_menu = yes\n"}})
+                        .applications_menu);
+    EXPECT_FALSE(parse_config({{"a", "[panel]\napplications_menu = no\n"}})
+                         .applications_menu);
+}
+
+TEST(ConfigTest, a_wrong_value_of_the_menu_of_the_applications_is_refused)
+{
+    std::vector<std::string> problems;
+    const Config c = parse_config(
+            {{"a", "[panel]\napplications_menu = maybe\n"}}, &problems);
+
+    EXPECT_TRUE(c.applications_menu);
+    ASSERT_EQ(problems.size(), 1u);
+    EXPECT_NE(problems[0].find("a: [panel] applications_menu must be"),
+              std::string::npos);
+}
+
 TEST(ConfigTest, the_session_starts_the_autostart_unless_it_is_turned_off)
 {
     EXPECT_TRUE(parse_config({}).session_autostart);

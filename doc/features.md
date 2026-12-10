@@ -38,7 +38,9 @@ comparison with other window managers is in the [comparison](comparison.md).
     Theme specification (PNG, SVG, XPM).
 - **Shell:** top panel with the logo, which opens the main menu (About,
   Settings, Applications, Terminal, Force Quit, Suspend, Hibernate (locking the
-  screen first), Restart, Shutdown, Lock Screen, Logout), the
+  screen first), Restart, Shutdown, Lock Screen, Logout), the button
+  Applications with the installed applications in groups by their categories
+  (Favorites first), the
   date and time at its right end (the names and the order follow `LANG`), the
   system tray (the icons of programs, left of the clock: XEMBED, and with D-Bus
   the [status icons](configuration.md#status-icons-of-applications) of modern

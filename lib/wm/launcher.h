@@ -116,6 +116,13 @@ class Launcher : public tiny::Popover {
     /// The installed application with a desktop file id, null when none.
     const xdg::Application* find_application(const std::string& id);
 
+    /// The installed applications, sorted by name (read on the first call).
+    const std::vector<xdg::Application>& applications();
+
+    /// An icon of the icon theme by its name (the `Icon` of an application),
+    /// see `application_icon(app, size)`.
+    const Icon& named_icon(const std::string& icon_name, int size);
+
     /// The icon of an application in the size of the dock, see
     /// `application_icon`.
     const Icon& application_icon(const xdg::Application& app);
@@ -186,6 +193,7 @@ class Launcher : public tiny::Popover {
     std::map<std::string, Icon> icons;        //!< by the id of the application
     std::map<std::string, Icon> window_icons; //!< the same for the windows
     std::map<std::string, Icon> sized_icons;  //!< by the id and the size
+    std::map<std::string, Icon> named_icons;  //!< by the name and the size
     std::vector<size_t> found;                //!< indexes into the applications
     std::vector<std::string> recent;          //!< ids, the latest first
 };

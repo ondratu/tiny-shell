@@ -16,8 +16,9 @@ as it can give.
 
 - **Windows:** frames with title bars, move, resize, maximize, minimize, shade,
   a window menu and an Alt+Tab switcher, following ICCCM and EWMH.
-- **Shell:** a panel with the main menu, the clock and the icons of programs
-  (also the status icons of modern applications), a dock with favorites, a full
+- **Shell:** a panel with the main menu, a menu of the applications in groups,
+  the clock and the icons of programs (also the status icons of modern
+  applications), a dock with favorites, a full
   screen launcher with search and a run dialog.
 - **Around it:** a settings program, a font viewer, wallpapers, several monitors
   and a dark and a light theme (also by the time of day).

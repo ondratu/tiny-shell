@@ -466,6 +466,33 @@ TEST_F(LauncherTest, the_icon_of_an_application_is_loaded_in_the_size_asked_for)
     EXPECT_EQ(launcher.application_icon(*none, 128).picture, None);
 }
 
+TEST_F(LauncherTest, the_applications_are_read_on_the_first_question)
+{
+    const auto& apps = launcher.applications();
+
+    ASSERT_EQ(apps.size(), 2u); // not the hidden one
+    EXPECT_EQ(apps[0].entry.name, "Alpha");
+    EXPECT_EQ(apps[1].entry.name, "Beta");
+    EXPECT_EQ(&launcher.applications(), &apps); // not read again
+}
+
+TEST_F(LauncherTest, an_icon_of_the_theme_is_loaded_by_its_name)
+{
+    fs::create_directories(root / "pixmaps");
+    std::ofstream(root / "pixmaps" / "applications-games.xpm")
+            << "/* XPM */\nstatic char * games_xpm[] = {\n"
+               "\"2 2 1 1\",\n\"a c #00FF00\",\n\"aa\",\n\"aa\"};\n";
+    const EnvVar dirs("XDG_DATA_DIRS", root.string());
+
+    const auto& icon = launcher.named_icon("applications-games", 22);
+
+    EXPECT_NE(icon.picture, None);
+    EXPECT_EQ(icon.width, 22);
+    EXPECT_EQ(&launcher.named_icon("applications-games", 22), &icon);
+    EXPECT_NE(&launcher.named_icon("applications-games", 44), &icon);
+    EXPECT_EQ(launcher.named_icon("no-such-icon", 22).picture, None);
+}
+
 TEST_F(LauncherTest,
        an_application_is_found_by_its_id_or_by_the_class_of_a_window)
 {

@@ -4,7 +4,8 @@ What the panel, the dock, the launcher and the windows do, and the keys that go 
 
 ## The panel
 
-The top panel has the logo at the left, which opens the main menu, the system
+The top panel has the logo at the left, which opens the main menu, the button
+Applications next to it (see [below](#the-menu-of-the-applications)), the system
 tray and the date and time at the right end (see [The clock](configuration.md#the-clock)
 and [The system tray](configuration.md#the-system-tray)). The tray has the icons
 of the old protocol (XEMBED) and the
@@ -93,6 +94,30 @@ The logo at the left of the panel opens a menu with these items, in groups
 
 A click on an item closes the menu. A program that cannot be started is reported
 on stderr.
+
+## The menu of the applications
+
+The button Applications next to the logo opens the installed applications in
+groups: the groups at the left, the applications of the selected group, with
+their icons and names, at the right. The groups are Favorites (the favorites of
+the dock) first, then the main categories of the desktop files (Accessories,
+Development, Education, Games, Graphics, Internet, Office, Science, Settings,
+Sound & Video, System Tools) and Other for an application without any of them.
+An application is in the group of the first main category it lists; an empty
+group is not shown.
+
+- The pointer over a group shows its applications, a click on an application
+  starts it and closes the menu. Both lists scroll by the wheel.
+- Up and Down move in a list, Right, Left and Tab go between the groups and the
+  applications, Home, End, Page Up and Page Down jump, Return starts the
+  application (in the groups it goes to the applications) and Escape closes
+  the menu.
+
+The menu is as wide as the longest names (the applications take at most a third
+of the screen) and at most two thirds of the screen high. The applications are
+read when the shell needs them for the first time; a new one shows after the
+next start of the shell. `[panel] applications_menu = no` (Applications in the
+section Panel & Dock of `tiny-settings`) takes the button away.
 
 ## The dock and the favorite applications
 
