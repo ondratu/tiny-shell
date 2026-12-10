@@ -61,7 +61,8 @@ A file is skipped when it has `Hidden=true`, or when:
 - it has `X-GNOME-Autostart-enabled=false`,
 - `OnlyShowIn` does not name the desktop `tiny-shell` or `NotShowIn` does (the
   session script sets the desktop in `XDG_CURRENT_DESKTOP`; a display manager
-  sets it from its session file),
+  sets it from its session file; of a list of desktops the first one that the
+  file names decides),
 - it has an `AutostartCondition`, which tiny-shell cannot check,
 - the program named by `TryExec` is not installed.
 

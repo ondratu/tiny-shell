@@ -143,23 +143,27 @@ bool DesktopEntry::visible() const
 
 bool DesktopEntry::shown_in(std::string_view desktops) const
 {
-    const auto listed = [&](const std::vector<std::string>& names) {
-        size_t begin = 0;
-        while (begin <= desktops.size()) {
-            const size_t end =
-                    std::min(desktops.find(':', begin), desktops.size());
-            const std::string_view desktop =
-                    desktops.substr(begin, end - begin);
-            if (!desktop.empty() &&
-                std::find(names.begin(), names.end(), desktop) != names.end()) {
+    // the desktops of the session in their order, the first one that an entry
+    // names decides
+    const auto names = [](const std::vector<std::string>& list,
+                          std::string_view desktop) {
+        return std::find(list.begin(), list.end(), desktop) != list.end();
+    };
+    size_t begin = 0;
+    while (begin <= desktops.size()) {
+        const size_t end = std::min(desktops.find(':', begin), desktops.size());
+        const std::string_view desktop = desktops.substr(begin, end - begin);
+        if (!desktop.empty()) {
+            if (names(only_show_in, desktop)) {
                 return true;
             }
-            begin = end + 1;
+            if (names(not_show_in, desktop)) {
+                return false;
+            }
         }
-        return false;
-    };
-    return (only_show_in.empty() || listed(only_show_in)) &&
-           !listed(not_show_in);
+        begin = end + 1;
+    }
+    return only_show_in.empty();
 }
 
 DesktopEntry parse_desktop_entry(std::string_view text, std::string_view locale)
