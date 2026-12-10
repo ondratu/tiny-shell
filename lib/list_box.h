@@ -18,8 +18,8 @@ namespace tiny {
  * made just for the visible rows. The selection is moved by the owner (the
  * list does not take the keyboard focus, a text field above it does) or by
  * the pointer, and the wheel scrolls the rows (the selection stays in view);
- * on_activate is sent on a click, the owner reads the row with
- * `get_selected()`.
+ * on_select is sent when the selected row changes (not by `set_items()`),
+ * on_activate on a click; the owner reads the row with `get_selected()`.
  */
 class ListBox : public Widget {
   public:
@@ -61,6 +61,12 @@ class ListBox : public Widget {
 
     void select_page(bool down);
 
+    /// Draw the selected row as selected (the default) or as the others, for
+    /// a list that has no keyboard and no pointer now.
+    void set_selection_shown(bool shown);
+
+    bool get_selection_shown() const { return selection_shown; }
+
     /// The row at the y coordinate of the widget, or the count when none.
     size_t row_at(int y) const;
 
@@ -69,6 +75,8 @@ class ListBox : public Widget {
     Rect scroll_thumb() const;
 
     Signal on_activate;
+
+    Signal on_select;
 
   protected:
     void on_expose(const XEvent& e, void* data);
@@ -87,6 +95,7 @@ class ListBox : public Widget {
     int row_height;
     int icon_size;
     size_t pressed_row;
+    bool selection_shown = true;
 };
 
 } // namespace tiny
