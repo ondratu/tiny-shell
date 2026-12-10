@@ -79,10 +79,17 @@ void Container::add(Widget* widget, int x, int y, int gravity)
     if (!is_realized) {
         return error("tiny::Container must be realized");
     }
+    if (in_other_window(widget)) {
+        return error("tiny::Container: the widget is in another window");
+    }
     if (style_override != nullptr) {
         widget->set_style_override(style_override);
     }
-    widget->realize(window, x, y);
+    if (!widget->get_realized()) {
+        widget->realize(window, x, y);
+    } else { // removed, back again
+        XMoveWindow(display, widget->get_window(), x, y);
+    }
     if (gravity != NorthWestGravity) {
         XSetWindowAttributes attrs;
         attrs.win_gravity = gravity;
@@ -122,6 +129,9 @@ void Box::resize(int w, int h)
 
 void Box::push_start(Widget* widget, int x_spacing, int y_spacing, int gravity)
 {
+    if (is_realized && in_other_window(widget)) { // it takes no place
+        return error("tiny::Container: the widget is in another window");
+    }
     offsets.push_back({widget, {true, x_spacing, y_spacing}});
     if (type == Type::Horizontal) {
         add(widget, start_offset + x_spacing, y_spacing,
@@ -136,6 +146,9 @@ void Box::push_start(Widget* widget, int x_spacing, int y_spacing, int gravity)
 
 void Box::push_back(Widget* widget, int x_spacing, int y_spacing, int gravity)
 {
+    if (is_realized && in_other_window(widget)) { // it takes no place
+        return error("tiny::Container: the widget is in another window");
+    }
     offsets.push_back({widget, {false, x_spacing, y_spacing}});
     if (type == Type::Horizontal) {
         end_offset -= x_spacing + widget->get_width();

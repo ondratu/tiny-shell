@@ -34,12 +34,20 @@ class Container : public Widget {
     //! Also the style of everything in it
     void set_style_override(const Style* style) override;
 
+    //! Realize the widget in the container at x, y. A widget that was
+    //! removed from it (and so is realized in it) is only moved there.
     virtual void add(Widget* widget, int x = 0, int y = 0,
                      int gravity = NorthWestGravity);
 
     virtual void remove(Widget* widget);
 
   protected:
+    //! Is the widget realized in another window, so `add()` refuses it?
+    bool in_other_window(const Widget* widget) const
+    {
+        return widget->get_realized() && widget->get_parent_window() != window;
+    }
+
     std::list<Widget*> children;
 };
 

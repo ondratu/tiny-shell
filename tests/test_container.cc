@@ -84,6 +84,28 @@ TEST_F(BoxTest, push_without_realize_does_not_move_widget)
     EXPECT_FALSE(a.get_realized());
 }
 
+TEST_F(BoxTest, a_widget_of_another_window_takes_no_place)
+{
+    tiny::Box box(tiny::Box::Type::Horizontal, 200, 50);
+    realize(box);
+    tiny::Box other(tiny::Box::Type::Horizontal, 200, 50);
+    realize(other);
+    tiny::Widget a(20, 10);
+    other.push_start(&a);
+
+    ::testing::internal::CaptureStderr();
+    box.push_start(&a, 5);
+    box.push_back(&a, 5);
+    const std::string out = ::testing::internal::GetCapturedStderr();
+
+    EXPECT_NE(out.find("in another window"), std::string::npos);
+    EXPECT_EQ(box.get_start_offset(), 0u);
+    EXPECT_EQ(box.get_end_offset(), 199u);
+    box.remove(&a); // nothing to take away, the offsets stay
+    EXPECT_EQ(box.get_start_offset(), 0u);
+    EXPECT_EQ(other.get_start_offset(), 20u);
+}
+
 TEST_F(BoxTest, remove_start_widget_restores_start_offset)
 {
     tiny::Box box(tiny::Box::Type::Horizontal, 200, 50);
@@ -275,6 +297,43 @@ TEST_F(ContainerTest, removed_child_is_not_mapped_by_map_all)
 
     EXPECT_FALSE(a.get_maped());
     EXPECT_TRUE(b.get_maped());
+}
+
+TEST_F(ContainerTest, a_removed_child_can_be_added_again)
+{
+    tiny::Container c(200, 100);
+    c.realize(root(), 0, 0);
+    tiny::Widget a(20, 10);
+    c.add(&a, 1, 2);
+    const ::Window window = a.get_window();
+    c.remove(&a);
+
+    c.add(&a, 30, 40);
+    c.map_all();
+
+    EXPECT_EQ(a.get_window(), window); // not made again
+    const XWindowAttributes attrs = attributes_of(a);
+    EXPECT_EQ(attrs.x, 30);
+    EXPECT_EQ(attrs.y, 40);
+    EXPECT_TRUE(a.get_maped());
+}
+
+TEST_F(ContainerTest, a_child_of_another_window_is_refused)
+{
+    tiny::Container c(200, 100);
+    c.realize(root(), 0, 0);
+    tiny::Container other(200, 100);
+    other.realize(root(), 0, 0);
+    tiny::Widget a(20, 10);
+    other.add(&a);
+
+    ::testing::internal::CaptureStderr();
+    c.add(&a);
+    const std::string out = ::testing::internal::GetCapturedStderr();
+
+    EXPECT_NE(out.find("in another window"), std::string::npos);
+    c.map_all();
+    EXPECT_FALSE(a.get_maped());
 }
 
 TEST_F(ContainerTest, delete_through_base_pointer)
