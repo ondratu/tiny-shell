@@ -13,8 +13,6 @@ what was left out on purpose, with the reason, is in
 
 ## Should: what people expect from a desktop
 
-- Applications of the launcher grouped by category, like the Applications Menu
-  extension of GNOME Shell
 - More in the configuration file: key bindings, panel layout
 - No flicker: double buffered drawing of the panel and the dock
 - The activation of applications over D-Bus (`DBusActivatable`)

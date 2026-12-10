@@ -804,6 +804,13 @@ void apply(const Ini& ini, const std::string& name, Config& config,
             problem("[keyboard] indicator must be yes or no");
         }
     }
+    if (const auto value = ini.get("panel", "applications_menu")) {
+        if (*value == "yes" || *value == "no") {
+            config.applications_menu = *value == "yes";
+        } else {
+            problem("[panel] applications_menu must be yes or no");
+        }
+    }
     if (const auto value = ini.get("panel", "system_tray")) {
         if (*value == "yes" || *value == "no") {
             config.system_tray = *value == "yes";

@@ -84,14 +84,6 @@ keys are ignored by the reader, so keys can be added without a new format.
 - `ApplicationIndex` (`lib/xdg/application_index.{h,cc}`): rescan on
   `inotify` (`IN_CREATE|IN_DELETE|IN_MODIFY`) as one more fd in the poll loop
   (see "Watching files" above for the other systems).
-- Launcher (the Applications item of the main menu opens it): group entries
-  by the main categories (`AudioVideo`, `Development`, `Education`, `Game`, `Graphics`,
-  `Network`, `Office`, `Settings`, `System`, `Utility`); do not implement
-  `applications.menu` (XML merge rules), see the ideas at the end. The wanted
-  look is the extension Applications Menu of GNOME Shell (the menu in the
-  panel: the categories in a column on the left, Favorites first, and the
-  applications of the category under the pointer on the right; a click starts
-  the application and closes the menu).
 - Launcher: the recently used applications in a file
   (`~/.cache/tiny-shell/recent`, now only in memory), a button for the
   launcher in the panel, `Super` as a modifier of other shortcuts (now a

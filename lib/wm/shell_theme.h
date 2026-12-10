@@ -100,6 +100,7 @@ class ShellTheme {
     int switcher_cell_width = 96;         //!< an application in Alt + Tab
     int switcher_window_cell_width = 160; //!< a window in Alt + Tab
     int switcher_window_icon = 128;       //!< the icon of a window there
+    int menu_icon = 22; //!< an application in the menu of the applications
 
     Theme& toolkit;
 
@@ -115,6 +116,8 @@ class ShellTheme {
     Style launcher_widgets;
     //! The switcher of applications (Alt + Tab) looks like the dock
     ListStyle dock_list;
+    //! The lists of the menu of the applications look like the panel
+    ListStyle panel_list;
     PlainStyle panel_separator{0x555753, 0xC0BFBC};
     PlainStyle dock_separator{0x555753, 0xC0BFBC};
     PlainStyle dock_mark{0x729FCF, 0x3584E4};

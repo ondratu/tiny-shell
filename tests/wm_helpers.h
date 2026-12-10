@@ -48,7 +48,9 @@ class ShellFonts {
         original_launcher(tiny::wm::shell_theme.launcher_widgets),
         launcher_with_font(original_launcher),
         original_list(tiny::wm::shell_theme.dock_list),
-        list_with_font(original_list)
+        list_with_font(original_list),
+        original_panel_list(tiny::wm::shell_theme.panel_list),
+        panel_list_with_font(original_panel_list)
     {
         panel_with_font.init();
         tiny::wm::shell_theme.panel_widgets = panel_with_font;
@@ -58,6 +60,8 @@ class ShellFonts {
         tiny::wm::shell_theme.launcher_widgets = launcher_with_font;
         list_with_font.init();
         tiny::wm::shell_theme.dock_list = list_with_font;
+        panel_list_with_font.init();
+        tiny::wm::shell_theme.panel_list = panel_list_with_font;
     }
 
     ~ShellFonts()
@@ -66,6 +70,7 @@ class ShellFonts {
         tiny::wm::shell_theme.dock_widgets = original_dock;
         tiny::wm::shell_theme.launcher_widgets = original_launcher;
         tiny::wm::shell_theme.dock_list = original_list;
+        tiny::wm::shell_theme.panel_list = original_panel_list;
     }
 
   private:
@@ -77,6 +82,8 @@ class ShellFonts {
     tiny::Style launcher_with_font;
     tiny::ListStyle original_list;
     tiny::ListStyle list_with_font;
+    tiny::ListStyle original_panel_list;
+    tiny::ListStyle panel_list_with_font;
 };
 
 // A data directory (the layout of share/) with a full white square as every

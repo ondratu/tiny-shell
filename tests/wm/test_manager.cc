@@ -4986,6 +4986,44 @@ class ManagerFavoritesTest : public ManagerTest {
     EnvVar data_dirs{"XDG_DATA_DIRS", root.string()};
 };
 
+TEST_F(ManagerFavoritesTest, the_menu_of_the_applications_is_in_the_panel)
+{
+    start();
+
+    manager->set_applications_menu(true);
+
+    EXPECT_TRUE(manager->get_panel().has_applications_menu());
+    manager->set_applications_menu(false);
+    EXPECT_FALSE(manager->get_panel().has_applications_menu());
+}
+
+TEST_F(ManagerFavoritesTest, the_menu_of_the_applications_starts_a_favorite)
+{
+    start();
+    manager->set_favorites({"eta.desktop"});
+    manager->set_applications_menu(true);
+    tiny::wm::ApplicationsMenu& menu = manager->get_panel().menu_applications;
+
+    menu.popup(0, 0);
+
+    // (/usr/local/share of the host can add more groups)
+    ASSERT_GE(menu.get_groups().size(), 2u);
+    EXPECT_EQ(menu.get_groups()[0].name, "Favorites");
+    EXPECT_EQ(menu.get_groups()[0].apps.size(), 1u);
+    EXPECT_EQ(menu.get_groups().back().name, "Other");
+
+    type_key(menu, XK_Return); // to the applications of the favorites
+    type_key(menu, XK_Return);
+
+    EXPECT_FALSE(menu.get_maped());
+    bool started = false;
+    for (int i = 0; i < 200 && !started; ++i) {
+        started = std::filesystem::exists(root / "eta");
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    EXPECT_TRUE(started);
+}
+
 TEST_F(ManagerFavoritesTest, a_favorite_that_does_not_run_has_an_icon)
 {
     start();

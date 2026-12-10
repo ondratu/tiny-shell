@@ -77,6 +77,7 @@ TEST_F(ShellThemeTest, scale_multiplies_metrics_and_styles_and_the_toolkit)
     EXPECT_EQ(t.switcher_cell_width, 192);
     EXPECT_EQ(t.switcher_window_cell_width, 320);
     EXPECT_EQ(t.switcher_window_icon, 256);
+    EXPECT_EQ(t.menu_icon, 44);
     EXPECT_EQ(t.launcher_columns, 8); // a count is not scaled
     EXPECT_EQ(t.launcher_rows, 4);
 }
@@ -189,6 +190,17 @@ TEST_F(ShellThemeTest, the_switcher_list_follows_the_dock)
     EXPECT_EQ(t.dock_list.normal_bg, t.dock_widgets.normal_bg);
     t.set_looks(tiny::Look::Auto, tiny::Look::Auto, tiny::Look::Auto);
     EXPECT_NE(t.dock_list.normal_bg, 0x000000u);
+}
+
+TEST_F(ShellThemeTest, the_list_of_the_panel_follows_the_panel)
+{
+    t.set_variant(tiny::Variant::Light);
+    t.set_looks(tiny::Look::Dark, tiny::Look::Auto, tiny::Look::Auto);
+    EXPECT_EQ(t.panel_list.normal_bg, t.panel_widgets.normal_bg);
+    EXPECT_EQ(t.panel_list.normal_bg, 0x000000u);
+    t.set_looks(tiny::Look::Auto, tiny::Look::Auto, tiny::Look::Auto);
+    EXPECT_EQ(t.panel_list.normal_bg, t.panel_widgets.normal_bg);
+    EXPECT_NE(t.panel_list.normal_bg, 0x000000u);
 }
 
 TEST_F(ShellThemeTest, the_launcher_can_keep_a_look_of_its_own)

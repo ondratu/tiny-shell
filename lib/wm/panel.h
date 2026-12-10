@@ -6,6 +6,7 @@
 
 #include "container.h"
 #include "button.h"
+#include "wm/applications_menu.h"
 #include "wm/symbolic_icons.h"
 
 namespace tiny::wm {
@@ -108,8 +109,24 @@ class Panel : public tiny::Box {
     //! Put the panel along the top edge of a monitor
     void place(const tiny::Rect& monitor);
 
-    //! The icons for the logo; call before `realize()`, they must live longer
-    void set_icons(SymbolicIcons* icons) { logo.set_icons(icons); }
+    //! The icons for the logo and the menu of the applications; call before
+    //! `realize()`, they must live longer
+    void set_icons(SymbolicIcons* icons)
+    {
+        logo.set_icons(icons);
+        menu_applications.set_icons(icons);
+    }
+
+    /**
+     * @short Show the button Applications with the menu of the applications
+     * next to the button of the main menu, or take it away.
+     *
+     * The panel must be realized. It is not there until this is called.
+     */
+    void set_applications_menu(bool shown);
+
+    //! Is the button Applications in the panel?
+    bool has_applications_menu() const { return applications_shown; }
 
     /**
      * @short Put a small widget of a plugin (a clock, a monitor...) in the
@@ -124,9 +141,15 @@ class Panel : public tiny::Box {
 
   private:
     LogoButton logo;
+    tiny::MenuButton applications;
+    bool applications_shown = false;
 
   public:
     MainMenu menu_main;
+    ApplicationsMenu menu_applications;
+
+    //! The button that opens the menu of the applications
+    tiny::MenuButton& get_applications_button() { return applications; }
 };
 
 } // namespace tiny::wm

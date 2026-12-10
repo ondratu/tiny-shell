@@ -228,6 +228,10 @@ class Manager : public tiny::Object {
      */
     void set_system_tray(bool enable);
 
+    //! Show the button Applications with the menu of the applications in
+    //! groups next to the main menu (see `Panel::set_applications_menu()`)
+    void set_applications_menu(bool enable);
+
     /**
      * Tell the programs the look through the selection `_XSETTINGS_Sn`
      * (XSETTINGS): `make` gives the settings for a variant of the theme and is

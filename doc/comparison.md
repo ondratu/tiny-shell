@@ -77,7 +77,7 @@ describe the last releases that had it.
 | Panel | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Dock with running applications and favorites | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ |
 | Task bar (list of windows in the panel) | ✗ | ✗ | ✗ | ✓ | ✓ | ✓ | ✗ |
-| Menu of applications by category | ◔ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Menu of applications by category | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Launcher with search | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ |
 | Run dialog | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ | ✓ |
 | Clock | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ |
