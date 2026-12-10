@@ -311,12 +311,12 @@ void apply_config(tiny::wm::Manager& manager, tiny::plugin::PluginHost& plugins,
     if (indicator_changed) {
         manager.set_keyboard_indicator(config.keyboard_indicator);
     }
-    if (old == nullptr || old->applications_menu != config.applications_menu) {
-        manager.set_applications_menu(config.applications_menu);
-    }
     if (indicator_changed || old->system_tray != config.system_tray) {
         // after the clock: it stays at the end
         manager.set_system_tray(config.system_tray);
+    }
+    if (old == nullptr || old->applications_menu != config.applications_menu) {
+        manager.set_applications_menu(config.applications_menu);
     }
     if (old == nullptr || old->dock_mode != config.dock_mode) {
         manager.set_dock_mode(config.dock_mode);
