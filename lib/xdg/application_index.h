@@ -61,19 +61,23 @@ bool executable_exists(std::string_view program, std::string_view path);
  *
  * A file in an earlier directory hides the file with the same id in a later
  * one (also when it is Hidden), a file that can't be read hides nothing.
- * Entries with a missing TryExec binary are dropped. The names are sorted by
- * `strcoll`, so call `setlocale(LC_COLLATE, "")` for the order of the user.
+ * Entries with a missing TryExec binary are dropped, and so are the entries
+ * that the current desktop does not show (`OnlyShowIn`, `NotShowIn`). The
+ * names are sorted by `strcoll`, so call `setlocale(LC_COLLATE, "")` for the
+ * order of the user.
  */
 class ApplicationIndex {
   public:
     /// Read the directories (the earlier wins) and replace the content.
-    /// TryExec is looked up in `$PATH`.
+    /// The desktops are `$XDG_CURRENT_DESKTOP` (unset is no desktop: only
+    /// the entries without `OnlyShowIn`), TryExec is looked up in `$PATH`.
     void scan(const std::vector<std::string>& dirs,
               std::string_view locale = "");
 
-    /// The same with the directories of TryExec given in `path`.
+    /// The same with the desktops (the colon separated list of
+    /// `$XDG_CURRENT_DESKTOP`) and the directories of TryExec given.
     void scan(const std::vector<std::string>& dirs, std::string_view locale,
-              std::string_view path);
+              std::string_view desktops, std::string_view path);
 
     const std::vector<Application>& applications() const { return apps; }
 

@@ -33,6 +33,7 @@ struct Scanner {
     // cppcheck-suppress uninitMemberVarNoCtor ; set by the aggregate initializer
     std::vector<Application>& apps;
     std::string_view locale;
+    std::string_view desktops;
     std::string_view path;
     std::set<std::string> seen;
 
@@ -102,7 +103,7 @@ struct Scanner {
             return; // a broken file doesn't hide a good one
         }
         seen.insert(id);
-        if (!entry->visible()) {
+        if (!entry->visible() || !entry->shown_in(desktops)) {
             return;
         }
         if (!entry->try_exec.empty() &&
@@ -159,15 +160,18 @@ bool executable_exists(std::string_view program, std::string_view path)
 void ApplicationIndex::scan(const std::vector<std::string>& dirs,
                             std::string_view locale)
 {
+    const char* desktops = std::getenv("XDG_CURRENT_DESKTOP");
     const char* path = std::getenv("PATH");
-    scan(dirs, locale, path != nullptr ? path : "");
+    scan(dirs, locale, desktops != nullptr ? desktops : "",
+         path != nullptr ? path : "");
 }
 
 void ApplicationIndex::scan(const std::vector<std::string>& dirs,
-                            std::string_view locale, std::string_view path)
+                            std::string_view locale, std::string_view desktops,
+                            std::string_view path)
 {
     apps.clear();
-    Scanner scanner{apps, locale, path, {}};
+    Scanner scanner{apps, locale, desktops, path, {}};
     for (const auto& dir : dirs) {
         scanner.scan(dir);
     }

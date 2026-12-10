@@ -491,8 +491,9 @@ int main(int argc, char** argv)
     // and the clock shows the days and the date the way the user reads them
     setlocale(LC_TIME, "");
 
-    // The files of autostart name the desktops in OnlyShowIn: a session that
-    // did not say who it is (a bare ~/.xinitrc) is tiny-shell
+    // The files of autostart and of the launcher name the desktops in
+    // OnlyShowIn and NotShowIn: a session that did not say who it is (a bare
+    // ~/.xinitrc) is tiny-shell
     const char* desktop = getenv("XDG_CURRENT_DESKTOP");
     if (desktop == nullptr || *desktop == '\0') {
         setenv("XDG_CURRENT_DESKTOP", "tiny-shell", 1);

@@ -9,6 +9,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <string>
 
 #include "xdg/application_index.h"
 
@@ -283,7 +284,7 @@ TEST_F(ApplicationIndexTest, try_exec_with_a_slash_is_a_path)
           app("Abs", "TryExec=" + tool.string() + "\n"));
     write("system", "bad.desktop", app("Bad", "TryExec=/nonexistent/x\n"));
     tiny::xdg::ApplicationIndex index;
-    index.scan(dirs(), "", "");
+    index.scan(dirs(), "", "", "");
 
     ASSERT_EQ(index.applications().size(), 1u);
     EXPECT_EQ(index.applications()[0].entry.name, "Abs");
@@ -327,6 +328,62 @@ TEST_F(ApplicationIndexTest, skips_invisible_and_other_files)
     EXPECT_TRUE(index.applications().empty());
 }
 
+TEST_F(ApplicationIndexTest, follows_only_show_in_and_not_show_in)
+{
+    write("system", "all.desktop", app("All"));
+    write("system", "ours.desktop",
+          app("Ours", "OnlyShowIn=GNOME;tiny-shell;\n"));
+    write("system", "gnome.desktop", app("Gnome", "OnlyShowIn=GNOME;\n"));
+    write("system", "not.desktop", app("Not", "NotShowIn=tiny-shell;\n"));
+    write("system", "kde.desktop", app("Kde", "NotShowIn=KDE;\n"));
+    tiny::xdg::ApplicationIndex index;
+    index.scan(dirs(), "", "tiny-shell", "");
+
+    ASSERT_EQ(index.applications().size(), 3u);
+    EXPECT_EQ(index.applications()[0].entry.name, "All");
+    EXPECT_EQ(index.applications()[1].entry.name, "Kde");
+    EXPECT_EQ(index.applications()[2].entry.name, "Ours");
+
+    // a session that names more desktops shows what any of them shows and
+    // hides what any of them hides
+    index.scan(dirs(), "", "GNOME:KDE", "");
+    ASSERT_EQ(index.applications().size(), 4u);
+    EXPECT_EQ(index.applications()[0].entry.name, "All");
+    EXPECT_EQ(index.applications()[1].entry.name, "Gnome");
+    EXPECT_EQ(index.applications()[2].entry.name, "Not");
+    EXPECT_EQ(index.applications()[3].entry.name, "Ours");
+
+    // no desktop: only the entries without OnlyShowIn
+    index.scan(dirs(), "", "", "");
+    EXPECT_EQ(index.applications().size(), 3u);
+}
+
+TEST_F(ApplicationIndexTest, entry_of_another_desktop_masks_the_later_one)
+{
+    write("user", "x.desktop", app("User", "OnlyShowIn=KDE;\n"));
+    write("system", "x.desktop", app("System"));
+    tiny::xdg::ApplicationIndex index;
+    index.scan(dirs(), "", "tiny-shell", "");
+
+    EXPECT_TRUE(index.applications().empty());
+}
+
+TEST_F(ApplicationIndexTest, desktop_is_read_from_the_environment)
+{
+    write("system", "gnome.desktop", app("Gnome", "OnlyShowIn=GNOME;\n"));
+    tiny::xdg::ApplicationIndex index;
+    {
+        const EnvVar desktop("XDG_CURRENT_DESKTOP", "GNOME");
+        index.scan(dirs());
+        EXPECT_EQ(index.applications().size(), 1u);
+    }
+    {
+        const EnvVar desktop("XDG_CURRENT_DESKTOP", "tiny-shell");
+        index.scan(dirs());
+        EXPECT_TRUE(index.applications().empty());
+    }
+}
+
 TEST_F(ApplicationIndexTest, try_exec_drops_missing_binaries)
 {
     const auto tool = root / "bin" / "tool";
@@ -335,7 +392,7 @@ TEST_F(ApplicationIndexTest, try_exec_drops_missing_binaries)
     write("system", "ok.desktop", app("Ok", "TryExec=tool\n"));
     write("system", "missing.desktop", app("Missing", "TryExec=nothing\n"));
     tiny::xdg::ApplicationIndex index;
-    index.scan(dirs(), "", (root / "bin").string());
+    index.scan(dirs(), "", "", (root / "bin").string());
 
     ASSERT_EQ(index.applications().size(), 1u);
     EXPECT_EQ(index.applications()[0].entry.name, "Ok");

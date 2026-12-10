@@ -35,7 +35,6 @@ int main(int argc, char** argv)
             return 1;
         }
     }
-    const char* path = std::getenv("PATH");
     const char* lang = std::getenv("LANG");
 
     const auto dirs = tiny::xdg::application_dirs(std::getenv("XDG_DATA_HOME"),
@@ -47,7 +46,8 @@ int main(int argc, char** argv)
 
     const auto start = std::chrono::steady_clock::now();
     tiny::xdg::ApplicationIndex index;
-    index.scan(dirs, lang != nullptr ? lang : "", path != nullptr ? path : "");
+    // TryExec in $PATH, OnlyShowIn and NotShowIn by $XDG_CURRENT_DESKTOP
+    index.scan(dirs, lang != nullptr ? lang : "");
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                             std::chrono::steady_clock::now() - start)
                             .count();
