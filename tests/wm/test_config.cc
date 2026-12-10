@@ -132,7 +132,7 @@ TEST(ConfigTest, reads_the_settings)
 {
     const Config c = parse_config(
             {{"a",
-              "[theme]\nscale = 1.5\n"
+              "[display]\nscale = 1.5\n"
               "[commands]\nreboot = sudo reboot\npoweroff = doas poweroff\n"
               "terminal = foot -e\n"}});
 
@@ -153,7 +153,7 @@ TEST(ConfigTest, a_terminal_with_quotes_is_split_like_an_exec)
 TEST(ConfigTest, a_later_source_wins_key_by_key)
 {
     const Config c = parse_config(
-            {{"global", "[theme]\nscale = 2\n[commands]\nreboot = a\n"},
+            {{"global", "[display]\nscale = 2\n[commands]\nreboot = a\n"},
              {"user", "[commands]\nreboot = b\npoweroff = c\n"}});
 
     EXPECT_EQ(c.scale, 2.0);
@@ -166,8 +166,8 @@ TEST(ConfigTest, a_wrong_value_keeps_the_value_of_the_lower_source)
     for (const char* bad : {"", "abc", "0", "-2", "2x", "1000", "nan"}) {
         Strings problems;
         const Config c = parse_config(
-                {{"global", "[theme]\nscale = 2\n"},
-                 {"user", std::string("[theme]\nscale = ") + bad + "\n"}},
+                {{"global", "[display]\nscale = 2\n"},
+                 {"user", std::string("[display]\nscale = ") + bad + "\n"}},
                 &problems);
 
         EXPECT_EQ(c.scale, 2.0) << bad;
@@ -196,9 +196,9 @@ TEST(ConfigTest, an_empty_command_is_a_problem_and_keeps_the_default)
 TEST(ConfigTest, unknown_keys_and_sections_are_ignored)
 {
     Strings problems;
-    const Config c = parse_config(
-            {{"a", "[plugins]\nclock = on\n[theme]\nfont = Sans\nscale = 3\n"}},
-            &problems);
+    const Config c = parse_config({{"a", "[plugins]\nclock = on\n[theme]\nfont "
+                                         "= Sans\n[display]\nscale = 3\n"}},
+                                  &problems);
 
     EXPECT_EQ(c.scale, 3.0);
     EXPECT_TRUE(problems.empty());
@@ -215,7 +215,7 @@ TEST(ConfigTest, a_wrong_line_is_told_with_the_name_of_the_file)
 
 TEST(ConfigTest, problems_may_be_ignored)
 {
-    EXPECT_EQ(parse_config({{"a", "nonsense\n[theme]\nscale = x\n"}}).scale,
+    EXPECT_EQ(parse_config({{"a", "nonsense\n[display]\nscale = x\n"}}).scale,
               1.0);
 }
 
@@ -260,7 +260,7 @@ class ConfigFilesTest : public ::testing::Test {
 
 TEST_F(ConfigFilesTest, load_layers_the_files_and_skips_the_missing_ones)
 {
-    const std::string first = write("global", "[theme]\nscale = 2\n");
+    const std::string first = write("global", "[display]\nscale = 2\n");
     const std::string second = write("user", "[commands]\nreboot = r\n");
 
     Strings problems;
@@ -337,7 +337,7 @@ TEST_F(ConfigFilesTest, save_favorites_makes_the_file)
 TEST_F(ConfigFilesTest, save_favorites_keeps_the_values_but_not_the_comments)
 {
     const std::string file =
-            write("tiny-shell.ini", "# my notes\n[theme]\nscale = 2\n"
+            write("tiny-shell.ini", "# my notes\n[display]\nscale = 2\n"
                                     "[dock]\nfavorites = old.desktop\n"
                                     "[future]\nkey = value\n");
 
@@ -449,7 +449,7 @@ TEST_F(ConfigFilesTest, save_favorites_tells_when_the_disk_is_full)
 
 TEST_F(ConfigFilesTest, save_favorites_writes_through_a_symbolic_link)
 {
-    const std::string real = write("real.ini", "[theme]\nscale = 2\n");
+    const std::string real = write("real.ini", "[display]\nscale = 2\n");
     const std::string link = dir + "/link.ini";
     ASSERT_EQ(symlink(real.c_str(), link.c_str()), 0);
     written.push_back(link);
@@ -479,12 +479,12 @@ TEST_F(ConfigFilesTest, save_favorites_keeps_the_permissions_of_the_file)
 TEST_F(ConfigFilesTest, save_values_sets_the_values_and_keeps_the_others)
 {
     const std::string file = write(
-            "tiny-shell.ini", "[theme]\nscale = 2\n[dock]\nfavorites = a\n");
+            "tiny-shell.ini", "[display]\nscale = 2\n[dock]\nfavorites = a\n");
 
     std::string error;
     ASSERT_TRUE(tiny::wm::save_values(file,
                                       {{"theme", "font", "Noto Sans"},
-                                       {"theme", "scale", "1.5"},
+                                       {"display", "scale", "1.5"},
                                        {"commands", "terminal", "foot -e"}},
                                       &error))
             << error;
@@ -500,7 +500,7 @@ TEST_F(ConfigFilesTest, save_values_takes_a_key_out)
 {
     const std::string file =
             write("tiny-shell.ini",
-                  "[commands]\nreboot = r\nsuspend =\n[theme]\nscale = 2\n");
+                  "[commands]\nreboot = r\nsuspend =\n[display]\nscale = 2\n");
 
     std::string error;
     ASSERT_TRUE(tiny::wm::save_values(file,
@@ -519,7 +519,7 @@ TEST_F(ConfigFilesTest, save_values_takes_a_key_out)
 
 TEST_F(ConfigFilesTest, save_values_refuses_what_would_break_the_file)
 {
-    const std::string file = write("tiny-shell.ini", "[theme]\nscale = 2\n");
+    const std::string file = write("tiny-shell.ini", "[display]\nscale = 2\n");
     const std::vector<tiny::wm::IniValue> wrong[] = {
             {{"theme", "font", "a\nb"}},
             {{"theme", "font", "a\rb"}},
@@ -528,7 +528,7 @@ TEST_F(ConfigFilesTest, save_values_refuses_what_would_break_the_file)
             {{"theme", "a\nb", "x"}},
             {{"the]me", "a", "x"}},
             {{"the\nme", "a", "x"}},
-            {{"theme", "scale", "3"}, {"theme", "font", "a\nb"}}};
+            {{"display", "scale", "3"}, {"theme", "font", "a\nb"}}};
 
     for (const auto& values : wrong) {
         std::string error;
@@ -1557,10 +1557,10 @@ TEST(ConfigTest, the_values_of_a_plugin_are_written_to_its_section)
 TEST(ConfigTest, the_raw_values_are_what_the_files_say_without_the_plugins)
 {
     const Config c = parse_config(
-            {{"system", "[theme]\nstyle = dark\nscale = 2\n"},
+            {{"system", "[theme]\nstyle = dark\n[display]\nscale = 2\n"},
              {"user", "[theme]\nstyle = light\n[plugin.x]\na = 1\n"}});
     EXPECT_EQ(c.raw.at({"theme", "style"}), "light");
-    EXPECT_EQ(c.raw.at({"theme", "scale"}), "2");
+    EXPECT_EQ(c.raw.at({"display", "scale"}), "2");
     EXPECT_EQ(c.raw.size(), 2u);
     EXPECT_TRUE(parse_config({}).raw.empty());
 }

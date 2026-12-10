@@ -193,7 +193,7 @@ tools/run-xephyr.sh
 ```
 
 To use tiny-shell as your real window manager, see
-[the session section below](#starting-a-session). Set `scale` (for example `1.5` or `2`) in the
+[the session section below](#starting-a-session). Set `scale` in the section `[display]` (for example `1.5` or `2`) of the
 configuration file to scale the theme on a high-DPI screen.
 
 ## Starting a session
