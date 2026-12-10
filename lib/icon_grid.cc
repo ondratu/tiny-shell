@@ -173,13 +173,18 @@ void IconGrid::redraw()
     }
 }
 
+XftFont* IconGrid::get_label_font()
+{
+    return label_font.get(display, get_style().get_font());
+}
+
 void IconGrid::on_expose(const XEvent&, void*)
 {
     const int screen = XDefaultScreen(display);
     Visual* visual = XDefaultVisual(display, screen);
     const Colormap colormap = XDefaultColormap(display, screen);
     const Style& style = get_style();
-    XftFont* font = style.get_font();
+    XftFont* font = get_label_font();
 
     const auto normal = static_cast<uint8_t>(Style::State::Normal);
     const auto chosen = static_cast<uint8_t>(

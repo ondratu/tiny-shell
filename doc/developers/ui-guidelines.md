@@ -24,11 +24,12 @@ reference when we are not sure how something should behave. Take from them:
   own is not drawn as a value: it is a summary in plain text and a button with a
   verb after it ("Edit…", "Choose…", "Show"). A section whose only content is a
   list shows the list itself.
-- **Two sizes of text.** Text has the font size that the user chose
-  (`[theme] font_size`), a smaller one is a caption: 0.818 times that size,
-  the caption of GNOME (9 points of 11). tiny-shell uses it for the texts of
-  the panel plugins (`caption_scale` in `lib/scaled_font.h`). Other sizes are
-  multiples of the chosen one too, not a fixed number of points.
+- **Sizes of text.** Text has the font size that the user chose
+  (`[theme] font_size`). The smaller text is a caption, 0.818 times that size
+  (the caption of GNOME, 9 points of 11): the texts of the panel plugins and
+  the names under the icons of the launcher (`caption_scale` in
+  `lib/scaled_font.h`). A new text uses one of these two sizes, not a fixed
+  number of points.
 - **Do not rely on color alone** to tell a state: the focused window has a
   brighter dot and a lighter background, a window that wants attention has a
   bar.
