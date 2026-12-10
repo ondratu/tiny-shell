@@ -7,6 +7,7 @@
 #include <string>
 
 #include "list_box.h"
+#include "scaled_font.h"
 #include "widget.h"
 
 namespace tiny {
@@ -80,6 +81,10 @@ class IconGrid : public Widget {
     /// The page of the dot at the coordinates, or the page count when none.
     size_t dot_at(int x, int y) const;
 
+    /// The font of the texts under the icons: a caption of the font of the
+    /// style, so a longer name fits in a cell.
+    XftFont* get_label_font();
+
     Signal on_activate;
 
     //! The right button was pressed on a cell; the cell is selected
@@ -106,6 +111,7 @@ class IconGrid : public Widget {
     int icon_size;
     int dot_size;
     size_t pressed_cell;
+    CaptionFont label_font;
 };
 
 } // namespace tiny

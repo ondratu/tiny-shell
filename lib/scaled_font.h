@@ -47,7 +47,8 @@ class ScaledFont {
  * @short The size of the caption, the small text of the shell, as a multiple
  * of the chosen font size.
  *
- * The caption of GNOME (9 points of 11): the texts of the panel plugins.
+ * The caption of GNOME (9 points of 11): the texts of the panel plugins and
+ * the names under the icons of the launcher.
  */
 inline constexpr double caption_scale = 0.818;
 

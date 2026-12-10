@@ -459,6 +459,17 @@ TEST_F(IconGridTest, one_page_has_no_dots)
     }
 }
 
+TEST_F(IconGridTest, the_names_are_a_caption_of_the_font_of_the_style)
+{
+    const XftFont* style_font = grid.get_style().get_font();
+    const XftFont* label_font = grid.get_label_font();
+
+    ASSERT_NE(label_font, nullptr);
+    EXPECT_NE(label_font, style_font);
+    EXPECT_LT(label_font->height, style_font->height);
+    EXPECT_EQ(grid.get_label_font(), label_font); // opened once
+}
+
 TEST_F(IconGridTest, a_long_text_stays_in_its_cell)
 {
     grid.set_items(1, numbered(std::string(60, 'W')));
