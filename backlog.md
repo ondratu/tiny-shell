@@ -95,16 +95,3 @@ wont.md (what was judged and left out on purpose).
 - **Notes:** the action and `_NET_SHOWING_DESKTOP` are there, so the work is a
   panel item and the setting (about an hour of code, more of tests and docs).
   Value for the user: the lowest possible (1).
-
-## Scale as a setting of the display
-
-- **What:** `[theme] scale` belongs to the display more than to the theme. The
-  form of `tiny-settings` offers 100 %, 125 %, 150 %, 200 % and 250 % now and
-  keeps the key in `[theme]`; a section `[display]` (next to `off_after`) could
-  own it, with `[theme] scale` read as the old name.
-- **Status:** not decided. X11 has one scale for the whole screen (a scale per
-  monitor is not possible), so a central value is right; the question is only
-  where the key lives and what to do with files that have the old one.
-- **Notes:** GNOME offers the same steps (100 %, 125 %, 150 %, ...). The
-  programs follow it through `Xft.dpi` and XSETTINGS (`Xft/DPI`,
-  `Gdk/WindowScalingFactor`).
