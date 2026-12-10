@@ -9,7 +9,8 @@ namespace tiny {
 XftFont* open_scaled_font(::Display* display, const XftFont* base,
                           double factor)
 {
-    FcPattern* pattern = FcPatternDuplicate(base->pattern);
+    FcPattern* pattern =
+            base != nullptr ? FcPatternDuplicate(base->pattern) : nullptr;
     double pixels = 0;
     if (pattern == nullptr || FcPatternGetDouble(pattern, FC_PIXEL_SIZE, 0,
                                                  &pixels) != FcResultMatch) {
@@ -36,6 +37,10 @@ void ScaledFont::close()
         XftFontClose(opened_on, scaled);
     }
     scaled = nullptr;
+    if (base != nullptr) {
+        FcPatternDestroy(base);
+        base = nullptr;
+    }
 }
 
 XftFont* ScaledFont::get(::Display* display, XftFont* from)
@@ -43,10 +48,13 @@ XftFont* ScaledFont::get(::Display* display, XftFont* from)
     if (from == nullptr) {
         return nullptr;
     }
-    if (from != base || display != opened_on ||
+    // the pattern tells the font: a closed font can leave its address to
+    // another one, but the pattern that is kept here can't be reused
+    if (from->pattern != base || display != opened_on ||
         Display::live_serial() != serial) {
         close();
-        base = from;
+        FcPatternReference(from->pattern);
+        base = from->pattern;
         opened_on = display;
         serial = Display::live_serial();
         scaled = open_scaled_font(display, from, factor);
