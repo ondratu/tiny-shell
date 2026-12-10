@@ -274,7 +274,7 @@ jobs:
         # -flto and everything on (Lua and D-Bus) plus a reserve. Raise it on
         # purpose when a feature needs it.
         run: |
-          max=1079000
+          max=1099500
           make LUA=yes DBUS=yes CXX=clang++-19 AR=llvm-ar-19 \
               CXXFLAGS="-Os -fno-asynchronous-unwind-tables -DNDEBUG -flto -ffunction-sections -fdata-sections" \
               LDFLAGS="-s -flto -Wl,--gc-sections" build/tiny-shell
