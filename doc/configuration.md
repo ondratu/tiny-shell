@@ -611,6 +611,14 @@ in `XDG_DATA_DIRS`. Other prefixes (for example `/usr/pkg/share` on NetBSD)
 belong to the session, so set them in `~/.config/tiny-shell/environment` (see
 [how to start a session](install.md#starting-a-session)) or in `~/.xinitrc`.
 
+An application is not listed when its file has `NoDisplay=true` or
+`Hidden=true`, when the program named by `TryExec` is not installed, or when
+`OnlyShowIn` does not name the desktop or `NotShowIn` does. The desktop is
+`XDG_CURRENT_DESKTOP` (`tiny-shell` when the session does not set it; a list
+like `ubuntu:GNOME` shows what one of its desktops shows and none of them
+hides). The dock does not find such an application either: a window of it gets
+the icon that the window has, and a favorite of it is not in the dock.
+
 The launcher starts a program with the `PATH` of tiny-shell, so put
 `~/.local/bin` and the like to `PATH` in the session too.
 

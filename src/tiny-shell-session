@@ -11,8 +11,9 @@
 # manager). The programs that start with the session belong to ~/.config/autostart,
 # tiny-shell starts them.
 
-# The desktop that the autostart files name in OnlyShowIn and NotShowIn. A
-# display manager sets it from DesktopNames of the session file.
+# The desktop that the autostart files and the applications of the launcher
+# name in OnlyShowIn and NotShowIn. A display manager sets it from DesktopNames
+# of the session file.
 : "${XDG_CURRENT_DESKTOP:=tiny-shell}"
 : "${XDG_SESSION_DESKTOP:=tiny-shell}"
 export XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP

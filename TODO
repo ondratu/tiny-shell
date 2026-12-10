@@ -83,9 +83,7 @@ keys are ignored by the reader, so keys can be added without a new format.
 
 - `ApplicationIndex` (`lib/xdg/application_index.{h,cc}`): rescan on
   `inotify` (`IN_CREATE|IN_DELETE|IN_MODIFY`) as one more fd in the poll loop
-  (see "Watching files" above for the other systems);
-  the launcher does not follow `OnlyShowIn`/`NotShowIn` (only the autostart
-  does, with `DesktopEntry::shown_in`).
+  (see "Watching files" above for the other systems).
 - Launcher (the Applications item of the main menu opens it): group entries
   by the main categories (`AudioVideo`, `Development`, `Education`, `Game`, `Graphics`,
   `Network`, `Office`, `Settings`, `System`, `Utility`); do not implement
