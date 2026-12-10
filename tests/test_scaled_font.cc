@@ -9,7 +9,9 @@ namespace {
 double pixel_size(const XftFont* font)
 {
     double pixels = 0;
-    FcPatternGetDouble(font->pattern, FC_PIXEL_SIZE, 0, &pixels);
+    // a font without the size would make the comparisons pass with zeros
+    EXPECT_EQ(FcPatternGetDouble(font->pattern, FC_PIXEL_SIZE, 0, &pixels),
+              FcResultMatch);
     return pixels;
 }
 
@@ -46,11 +48,30 @@ TEST(ScaledFontTest, the_font_is_opened_once_and_again_for_another_base)
     XftFontClose(tiny::get_display(), other);
 }
 
+TEST(ScaledFontTest, another_font_at_the_address_of_a_closed_one_is_new)
+{
+    const WidgetFont font;
+    const XftFont* base = tiny::theme.widget.get_font();
+    XftFont* other = tiny::open_scaled_font(tiny::get_display(), base, 2);
+    ASSERT_NE(other, nullptr);
+    tiny::ScaledFont scaled(0.5);
+
+    // the memory of a closed font holds another one later
+    XftFont place = *base;
+    scaled.get(tiny::get_display(), &place);
+    place = *other;
+    const XftFont* second = scaled.get(tiny::get_display(), &place);
+    EXPECT_NEAR(pixel_size(second), pixel_size(other) * 0.5, 0.01);
+    XftFontClose(tiny::get_display(), other);
+}
+
 TEST(ScaledFontTest, no_base_font_is_no_font)
 {
     tiny::ScaledFont scaled(0.5);
 
     EXPECT_EQ(scaled.get(tiny::get_display(), nullptr), nullptr);
+    EXPECT_EQ(tiny::open_scaled_font(tiny::get_display(), nullptr, 0.5),
+              nullptr);
 }
 
 TEST(ScaledFontTest, the_caption_is_the_small_text_of_gnome)
