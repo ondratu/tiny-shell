@@ -36,6 +36,14 @@ struct HostServices {
     std::function<void(const wm::OsdContent&, std::chrono::milliseconds)>
             show_osd;
     std::function<void()> hide_osd;
+    //! Take a special key of the keyboard for `tiny.on_key`: `pressed` is
+    //! called when it is pressed. The id for `release_key`, or 0 and `error`
+    //! when the key can't be taken (another program has it). Null: the
+    //! plugins can't take keys.
+    std::function<int(KeySym keysym, std::function<void()> pressed,
+                      std::string& error)>
+            grab_key;
+    std::function<void(int id)> release_key;
     //! A line for the log; empty for the standard error
     std::function<void(const std::string&)> log;
     std::string version; //!< `tiny.version`

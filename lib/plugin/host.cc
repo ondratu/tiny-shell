@@ -28,6 +28,7 @@ extern "C" {
 #include "runner.h"
 #include "spawn.h"
 #include "text.h"
+#include "wm/key_bindings.h"
 
 #if LUA_VERSION_NUM < 503
 #error "tiny-shell needs Lua 5.3 or newer"
@@ -93,7 +94,13 @@ struct Plugin {
     std::vector<std::unique_ptr<tiny::Widget>> graveyard;
     //! The timers: the id and the reference to the function in the registry
     std::map<Timers::Id, int> timers;
-    int config_ref = LUA_NOREF;                //!< `tiny.on_config`
+    int config_ref = LUA_NOREF; //!< `tiny.on_config`
+    //! `tiny.on_key`: the keysym, the id of the grab and the function
+    struct Key {
+        int id = 0;
+        int ref = LUA_NOREF;
+    };
+    std::map<KeySym, Key> keys;
     std::map<std::string, std::string> values; //!< the settings at the start
     int depth = 0; //!< the calls of Lua that are in progress
     std::chrono::steady_clock::time_point call_start;
@@ -409,6 +416,75 @@ int l_on_config(lua_State* L)
         plugin.config_ref = luaL_ref(L, LUA_REGISTRYINDEX);
     }
     return 0;
+}
+
+// ---- tiny.on_key ----
+
+//! Give the key back to the shell
+void release_key(Plugin& plugin, KeySym keysym)
+{
+    const auto it = plugin.keys.find(keysym);
+    if (it == plugin.keys.end()) {
+        return;
+    }
+    if (plugin.host->services.release_key) {
+        plugin.host->services.release_key(it->second.id);
+    }
+    luaL_unref(plugin.L, LUA_REGISTRYINDEX, it->second.ref);
+    plugin.keys.erase(it);
+}
+
+int on_key_impl(lua_State* L)
+{
+    Plugin& plugin = self(L);
+    const KeySym keysym = XStringToKeysym(lua_tostring(L, 1));
+    if (!wm::KeyBindings::is_special(keysym)) {
+        return fail(L, "not a special key (an XF86 keysym such as "
+                       "XF86AudioRaiseVolume)");
+    }
+    if (lua_isnil(L, 2)) {
+        release_key(plugin, keysym);
+        lua_pushboolean(L, 1);
+        return 1;
+    }
+    const auto it = plugin.keys.find(keysym);
+    if (it != plugin.keys.end()) { // the key is ours: only the function
+        lua_pushvalue(L, 2);
+        const int ref = luaL_ref(L, LUA_REGISTRYINDEX);
+        luaL_unref(L, LUA_REGISTRYINDEX, it->second.ref);
+        it->second.ref = ref;
+        lua_pushboolean(L, 1);
+        return 1;
+    }
+    const HostServices& services = plugin.host->services;
+    std::string error = "the shell can't take keys";
+    Plugin* const p = &plugin;
+    const auto pressed = [p, keysym] {
+        const auto key = p->keys.find(keysym); // the function of now
+        if (key != p->keys.end()) {
+            call_ref(*p, key->second.ref);
+        }
+    };
+    const int id =
+            services.grab_key ? services.grab_key(keysym, pressed, error) : 0;
+    if (id == 0) {
+        lua_pushboolean(L, 0);
+        lua_pushlstring(L, error.data(), error.size());
+        return 2;
+    }
+    lua_pushvalue(L, 2);
+    plugin.keys[keysym] = {id, luaL_ref(L, LUA_REGISTRYINDEX)};
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+int l_on_key(lua_State* L)
+{
+    luaL_checkstring(L, 1); // raised here, before anything is made
+    if (!lua_isnil(L, 2)) {
+        luaL_checktype(L, 2, LUA_TFUNCTION);
+    }
+    return finish(L, on_key_impl(L));
 }
 
 // ---- files and programs ----
@@ -1463,6 +1539,7 @@ const luaL_Reg tiny_functions[] = {{"log", l_log},
                                    {"theme_mode", l_theme_mode},
                                    {"has_icon", l_has_icon},
                                    {"on_config", l_on_config},
+                                   {"on_key", l_on_key},
                                    {"after", l_after},
                                    {"every", l_every},
                                    {"exec", l_exec},
@@ -1560,6 +1637,9 @@ void shutdown(Plugin& plugin)
         timers.cancel(id);
     }
     plugin.timers.clear();
+    while (!plugin.keys.empty()) {
+        release_key(plugin, plugin.keys.begin()->first);
+    }
     for (const auto& entry : plugin.entries) {
         if (entry->widget != nullptr) {
             plugin.host->services.panel->remove(entry->widget.get());

@@ -101,6 +101,7 @@ Lua state, so globals are not shared between plugins.
 | `tiny.json.decode(text)` | a Lua value from JSON, or `nil, error`; JSON `null` is `tiny.json.null` |
 | `tiny.panel.label{...}`, `tiny.panel.button{...}` | a widget in the panel, see below |
 | `tiny.osd{...}` | shows a level at the bottom of the screen for a moment, see below |
+| `tiny.on_key(name, fn)` | takes a special key of the keyboard: `fn()` is called when it is pressed. `nil` gives it back. See below. |
 | `require(name)` | loads `name.lua` from the directory of the plugin (`require("lib.util")` is `lib/util.lua`); only there |
 
 `os.time`, `os.date`, `os.clock`, `os.getenv`, `os.difftime`, `string`, `table`,
@@ -328,6 +329,35 @@ tiny.osd{
 Every field is optional: without `level` there is no bar. Show it as an answer
 to something that the user did (the wheel, a key), not for every change that the
 plugin sees.
+
+### Special keys
+
+```lua
+local ok, why = tiny.on_key("XF86AudioRaiseVolume", function()
+    louder()
+end)
+```
+
+`tiny.on_key` takes one of the special keys of a keyboard: the volume, the
+brightness, the media, the programs. The name is an XF86 keysym (the list is in
+`X11/XF86keysym.h` without `XF86XK_`, or `xev` tells the name of a key), such
+as `XF86AudioRaiseVolume`, `XF86AudioMute`, `XF86MonBrightnessUp`; any other
+name is an error, so a plugin can't take a key that types or a shortcut of the
+shell. The key is taken without a modifier (Num Lock and Caps Lock do not
+matter) wherever the focus is, and `fn` is called on every press, also on the
+repeats while the key is held.
+
+It returns `true`, or `false` and the reason when the key can't be taken:
+another program has it (`xbindkeys`, the daemon of a desktop), another plugin
+has it, or the shell can't take keys. A key that the keyboard does not have is
+taken when a keyboard with it comes. Calling `tiny.on_key` again with the same
+name changes only the function; `tiny.on_key(name, nil)` gives the key back.
+The keys of a plugin that stops are given back.
+
+Take the keys that the plugin is about (the volume plugin takes the keys of the
+volume) and let the user say no in a setting: the system may do the same on its
+own (the kernel of OpenBSD changes the volume, the firmware of many laptops the
+brightness), and then the plugin would only show what changed.
 
 ### Settings that change
 

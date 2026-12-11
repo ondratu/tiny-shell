@@ -9,7 +9,12 @@
 #include <poll.h>
 #include <sys/stat.h>
 
+#include <algorithm>
 #include <chrono>
+#include <functional>
+#include <map>
+#include <string>
+#include <utility>
 
 #include "plugin/host.h"
 #include "plugin/plugin_info.h"
@@ -77,6 +82,46 @@ class PluginTree {
     }
 
     std::filesystem::path path;
+};
+
+//! The keys of the shell, for `tiny.on_key`: what is grabbed, by the id
+struct FakeKeys {
+    std::map<int, std::pair<KeySym, std::function<void()>>> grabbed;
+    int grabs = 0;
+    int next = 1;
+    bool refuse = false;
+
+    void attach(HostServices& services)
+    {
+        services.grab_key = [this](KeySym keysym, std::function<void()> fn,
+                                   std::string& error) {
+            ++grabs;
+            if (refuse) {
+                error = "another program has the key";
+                return 0;
+            }
+            grabbed[next] = {keysym, std::move(fn)};
+            return next++;
+        };
+        services.release_key = [this](int id) { grabbed.erase(id); };
+    }
+
+    //! Press the key; false when nobody has it
+    bool press(const char* name) { return press(XStringToKeysym(name)); }
+
+    bool press(KeySym keysym)
+    {
+        const auto found = std::find_if(grabbed.begin(), grabbed.end(),
+                                        [keysym](const auto& item) {
+                                            return item.second.first == keysym;
+                                        });
+        if (found == grabbed.end()) {
+            return false;
+        }
+        const auto fn = found->second.second; // it may give the key back
+        fn();
+        return true;
+    }
 };
 
 class HostTest : public ::testing::Test {

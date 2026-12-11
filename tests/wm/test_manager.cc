@@ -5,6 +5,7 @@
 #include "wm/shell_theme.h"
 
 #include <X11/keysym.h>
+#include <X11/XF86keysym.h>
 
 #include <algorithm>
 #include <cstring>
@@ -4565,6 +4566,35 @@ TEST_F(ManagerTest, alt_f2_opens_the_run_dialog)
 
     EXPECT_EQ(attributes_of(manager->wm_run).map_state, IsViewable);
     EXPECT_TRUE(manager->key_done);
+}
+
+TEST_F(ManagerTest, a_special_key_of_a_plugin_goes_to_its_function)
+{
+    start();
+    int pressed = 0;
+    std::string error;
+    const int id = manager->get_key_bindings().add(
+            XF86XK_AudioRaiseVolume, [&pressed] { ++pressed; }, error);
+    ASSERT_NE(id, 0) << error;
+
+    manager->on_key_press(key(XF86XK_AudioRaiseVolume, 0));
+    EXPECT_EQ(pressed, 1);
+    EXPECT_TRUE(manager->key_done);
+    manager->on_key_release(key(XF86XK_AudioRaiseVolume, 0));
+
+    // the keyboard got another mapping: the key is grabbed again
+    XMappingEvent mapping = make_event(MappingNotify).xmapping;
+    mapping.display = dsp();
+    mapping.request = MappingKeyboard;
+    manager->on_mapping_notify(mapping);
+    const XErrors errors;
+    const FakeClient other;
+    XGrabKey(other.display,
+             XKeysymToKeycode(other.display, XF86XK_AudioRaiseVolume), 0,
+             root_window(), True, GrabModeAsync, GrabModeAsync);
+    other.sync();
+    EXPECT_EQ(errors.errors(), 1) << "the shell still has it";
+    manager->get_key_bindings().remove(id);
 }
 
 TEST_F(ManagerTest, super_l_locks_the_screen_and_does_not_open_the_launcher)
