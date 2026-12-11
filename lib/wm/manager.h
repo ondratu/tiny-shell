@@ -27,6 +27,7 @@
 #include "wm/lock_guard.h"
 #include "wm/panel.h"
 #include "wm/action_registry.h"
+#include "wm/key_bindings.h"
 #include "wm/config.h"
 #include "wm/launcher.h"
 #include "wm/monitor_label.h"
@@ -296,6 +297,9 @@ class Manager : public tiny::Object {
 
     //! Take the on-screen display away now
     void hide_osd() { wm_osd.hide(); }
+
+    //! The special keys that the plugins take (the volume, the brightness)
+    KeyBindings& get_key_bindings() { return key_bindings; }
 
     const Osd& get_osd() const { return wm_osd; }
 
@@ -888,8 +892,9 @@ class Manager : public tiny::Object {
         KeyCode code = 0;
         unsigned int modifiers = 0;
     };
-    std::vector<GrabbedKey> shortcut_keys; //!< what `grab_shortcuts` holds
-    std::vector<KeyCode> semicolons;       //!< the keys grabbed for Alt + ;
+    std::vector<GrabbedKey> shortcut_keys;   //!< what `grab_shortcuts` holds
+    KeyBindings key_bindings{display, root}; //!< the keys of the plugins
+    std::vector<KeyCode> semicolons;         //!< the keys grabbed for Alt + ;
     bool switcher_grabbed = false; //!< the keyboard is ours for the switcher
     //! Is Alt held (a test replaces it)
     std::function<bool()> is_alt_down;

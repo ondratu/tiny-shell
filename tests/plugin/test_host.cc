@@ -1050,6 +1050,91 @@ TEST_F(HostTest, a_plugin_shows_the_on_screen_display)
     EXPECT_EQ(hidden, 1);
 }
 
+TEST_F(HostTest, a_plugin_takes_a_special_key)
+{
+    FakeKeys keys;
+    keys.attach(services);
+    tree.add("keys", "local n = 0\n"
+                     "tiny.log('took', tiny.on_key('XF86AudioRaiseVolume', "
+                     "function() n = n + 1 tiny.log('up', n) end))\n"
+                     "tiny.on_key('XF86AudioMute', function()\n"
+                     "    tiny.log('mute', tiny.on_key('XF86AudioMute', nil))\n"
+                     "end)\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_TRUE(logged("plugin keys: took true"));
+    ASSERT_EQ(keys.grabbed.size(), 2u);
+
+    EXPECT_TRUE(keys.press(XStringToKeysym("XF86AudioRaiseVolume")));
+    EXPECT_TRUE(keys.press(XStringToKeysym("XF86AudioRaiseVolume")));
+    EXPECT_TRUE(logged("plugin keys: up 2"));
+    // a function that gives its own key back
+    EXPECT_TRUE(keys.press(XStringToKeysym("XF86AudioMute")));
+    EXPECT_TRUE(logged("plugin keys: mute true"));
+    EXPECT_FALSE(keys.press(XStringToKeysym("XF86AudioMute")));
+
+    host.stop(); // the keys go with the plugin
+    EXPECT_TRUE(keys.grabbed.empty());
+}
+
+TEST_F(HostTest, a_key_taken_again_gets_the_new_function_only)
+{
+    FakeKeys keys;
+    keys.attach(services);
+    tree.add("keys",
+             "tiny.on_key('XF86MonBrightnessUp', function() "
+             "tiny.log('first') end)\n"
+             "tiny.on_key('XF86MonBrightnessUp', function() "
+             "tiny.log('second') end)\n"
+             "tiny.log('released', tiny.on_key('XF86MonBrightnessDown', "
+             "nil))\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_EQ(keys.grabs, 1);
+    EXPECT_TRUE(keys.press(XStringToKeysym("XF86MonBrightnessUp")));
+    EXPECT_TRUE(logged("plugin keys: second"));
+    EXPECT_FALSE(logged("plugin keys: first"));
+    EXPECT_TRUE(logged("plugin keys: released true")) << "not taken: nothing";
+}
+
+TEST_F(HostTest, a_key_that_can_not_be_taken_is_told)
+{
+    tree.add("none", "tiny.log('none', tiny.on_key('XF86AudioMute', "
+                     "function() end))\n");
+    {
+        PluginHost host(services);
+        host.apply(tree.find(), config);
+        EXPECT_TRUE(logged("plugin none: none false the shell can't take "
+                           "keys"));
+    }
+    FakeKeys keys;
+    keys.attach(services);
+    keys.refuse = true;
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_TRUE(logged("plugin none: none false another program has the "
+                       "key"));
+}
+
+TEST_F(HostTest, only_a_special_key_can_be_taken)
+{
+    FakeKeys keys;
+    keys.attach(services);
+    tree.add("a", "tiny.on_key('a', function() end)");
+    tree.add("b", "tiny.on_key('NoSuchKey', function() end)");
+    tree.add("c", "tiny.on_key('XF86AudioMute', 5)");
+    tree.add("d", "tiny.on_key({}, function() end)");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_NE(host.error_of("a").find("not a special key"), std::string::npos)
+            << host.error_of("a");
+    EXPECT_NE(host.error_of("b").find("not a special key"), std::string::npos);
+    EXPECT_NE(host.error_of("c").find("function expected"), std::string::npos)
+            << host.error_of("c");
+    EXPECT_NE(host.error_of("d"), "");
+    EXPECT_TRUE(keys.grabbed.empty());
+}
+
 TEST_F(HostTest, the_display_does_nothing_where_there_is_none)
 {
     tree.add("osd", "tiny.osd{level = 1}\ntiny.log('went on')\n");

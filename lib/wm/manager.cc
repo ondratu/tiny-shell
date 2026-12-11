@@ -3340,9 +3340,10 @@ void Manager::on_mapping_notify(XMappingEvent& e)
     if (e.request == MappingPointer) {
         return;
     }
-    // Tab, F2, ;, L, T, D and Super can be other keys now; the old ones are
-    // released
+    // Tab, F2, ;, L, T, D, Super and the keys of the plugins can be other
+    // keys now; the old ones are released
     grab_shortcuts(true);
+    key_bindings.regrab();
     for (const auto& entry : wm_windows) {
         entry.second->grab_close_key();
     }
@@ -3464,6 +3465,11 @@ void Manager::on_key_press(const XKeyEvent& xkey)
 {
     if (wm_switcher.is_open()) { // the keyboard is ours until Alt is released
         on_switcher_key(xkey);
+        key_done = true;
+        return;
+    }
+    /* a special key that a plugin took (the volume, the brightness) */
+    if (key_bindings.press(xkey)) {
         key_done = true;
         return;
     }

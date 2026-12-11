@@ -154,8 +154,9 @@ comparison with other window managers is in the [comparison](comparison.md).
 - **The window of a plugin** can have rows that are clicked, a field for a
   password, the faders of a mixer (a level, a balance and a mute button, used
   with the mouse, the wheel and the keyboard) and a scrolled list. A plugin can
-  also react to the wheel over its button and show an on-screen display at the
-  bottom of the screen.
+  also react to the wheel over its button, take the special keys of a keyboard
+  (the volume, the brightness) and show an on-screen display at the bottom of
+  the screen.
 - **Plugins that come with the shell** (Linux, FreeBSD, OpenBSD and NetBSD; see
   [Plugins](plugins.md)):
   - the battery: an icon that follows the charge, with a bolt while it is on

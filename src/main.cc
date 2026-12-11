@@ -612,6 +612,15 @@ int main(int argc, char** argv)
             manager.show_osd(content, time);
         };
         services.hide_osd = [&manager] { manager.hide_osd(); };
+        services.grab_key = [&manager](KeySym keysym,
+                                       std::function<void()> pressed,
+                                       std::string& error) {
+            return manager.get_key_bindings().add(keysym, std::move(pressed),
+                                                  error);
+        };
+        services.release_key = [&manager](int id) {
+            manager.get_key_bindings().remove(id);
+        };
         tiny::plugin::PluginHost plugins(std::move(services));
 #ifdef TINY_HAVE_DBUS
         connect_buses(manager, root, argv[0]);
