@@ -1,6 +1,8 @@
 #include "wm/key_bindings.h"
 
 #include <algorithm>
+#include <cstring>
+#include <utility>
 
 #include "object.h"
 #include "x_util.h"
@@ -39,6 +41,24 @@ KeyBindings::~KeyBindings()
 bool KeyBindings::is_special(KeySym keysym)
 {
     return keysym >= first_special && keysym <= last_special;
+}
+
+KeySym KeyBindings::keysym_of(const char* name)
+{
+    const KeySym keysym = XStringToKeysym(name);
+    if (keysym != NoSymbol) {
+        return keysym;
+    }
+    // the values of X11/XF86keysym.h, which an old header may not have either
+    static const std::pair<const char*, KeySym> newer[] = {
+            {"XF86AudioMicMute", 0x1008FFB2},
+    };
+    for (const auto& [known, value] : newer) {
+        if (std::strcmp(known, name) == 0) {
+            return value;
+        }
+    }
+    return NoSymbol;
 }
 
 KeyBindings::Id KeyBindings::add(KeySym keysym, Pressed pressed,

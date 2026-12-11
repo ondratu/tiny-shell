@@ -36,6 +36,11 @@ class KeyBindings {
     //! Whether the keysym is one of the special keys (XF86) that can be taken
     static bool is_special(KeySym keysym);
 
+    //! The keysym of the name, also of a special key that an older Xlib does
+    //! not know by name (the one of NetBSD 10 lacks XF86AudioMicMute);
+    //! NoSymbol when it is unknown
+    static KeySym keysym_of(const char* name);
+
     /**
      * @short Take the key; `pressed` is called on every press of it, and on
      * the repeats while it is held with `repeat` true.
