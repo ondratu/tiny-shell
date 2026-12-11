@@ -65,7 +65,7 @@ Item 2 is in todo.txt. The others wait until they are needed.
 
 ### Panel applets (later, with the Lua plugins)
 - MPRIS (`org.mpris.MediaPlayer2.*`) as a client: the player in the panel,
-  Play/Pause/Next and the media keys.
+  Play/Pause/Next and the media keys (a plugin takes them with `tiny.on_key`).
 - `org.freedesktop.UPower` (battery), `org.freedesktop.NetworkManager`,
   `org.bluez`: clients for applets. This is a panel, not a window manager.
 - **The network plugin over `org.freedesktop.NetworkManager`.** The plugin

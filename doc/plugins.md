@@ -1,11 +1,11 @@
 # Plugins
 
 Plugins add small things to the panel: the charge of the battery, the volume,
-the weather, a monitor of the processor. A plugin is a few lines of [Lua](https://www.lua.org/)
+the brightness, the weather, a monitor of the processor. A plugin is a few lines of [Lua](https://www.lua.org/)
 that tiny-shell runs for you; it can show a text or a button in the panel, ask a
 program of the system for what it needs, and have settings of its own.
 
-Six plugins come with tiny-shell:
+Seven plugins come with tiny-shell:
 
 | Plugin | What it does | Switched on |
 | ------ | ------------ | ----------- |
@@ -13,6 +13,7 @@ Six plugins come with tiny-shell:
 | **Network** | The connection of the computer: a cable, or the Wi-Fi with the strength of its signal. A click lists every adapter with its addresses and speed and the Wi-Fi networks in range, and lets you connect, disconnect and turn an adapter off. Below is what each system can do. | yes |
 | **System monitor** | The load of the computer: the processor, the memory, the swap and the network, each as a button with an icon and a number that you can switch off alone. A click opens the details. Linux, FreeBSD, OpenBSD and NetBSD. See below. | no |
 | **Volume** | The speaker with the level of the volume. The wheel over it and the keys of the volume change the volume and show it on the screen; a click opens a mixer with the output and its balance, the microphone, the programs that play and the choice of the devices. Without sound the icon stays, dimmed. Linux, FreeBSD, OpenBSD and NetBSD. See below. | yes |
+| **Brightness** | The keys of the brightness change the brightness of the screen and show it on the screen. On a computer with a backlight it also puts a sun in the panel (it can be switched off): the wheel over it changes the brightness, a click opens a slider. Linux, FreeBSD, OpenBSD and NetBSD. See below. | yes |
 | **Theme** | A button with a moon (the dark colors), a sun (the light ones) or a half circle (the colors by the time of day). A click changes to the next one at once. See below. | no |
 | **Weather** | The symbol of the weather and the temperature, from [open-meteo.com](https://open-meteo.com/) (free, no account; needs `curl`). A click opens a window like the one of GNOME: the town, the weather now, the feeling, the humidity, the wind, the pressure and the forecast for the next five days. Nothing changes by itself. | no, it needs a town first |
 
@@ -221,6 +222,49 @@ volume**, for a system that changes it on its own (the kernel of OpenBSD does
 it, and the keys would then change it twice), or be **left to other programs**.
 The default, **automatically**, only shows it on OpenBSD and changes it
 elsewhere. A held mute key mutes once, not on and off with its repeat.
+
+## The brightness
+
+![The brightness in the panel and its slider, the light style](static/screenshots/plugin-brightness-light.png)
+![The brightness in the panel and its slider, the dark style](static/screenshots/plugin-brightness-dark.png)
+
+**The keys of the brightness** of a laptop make the screen brighter or darker by
+a step (5 %) and show the new level for a moment in a pill at the bottom of the
+screen, like the volume does. The keys go down to 1 %, never to a black screen;
+a lower level that the system set is kept until you turn it up.
+
+![The on-screen display of the brightness, the light style](static/screenshots/osd-brightness-light.png)
+![The on-screen display of the brightness, the dark style](static/screenshots/osd-brightness-dark.png)
+
+When a backlight is found, a sun is shown in the panel: **the wheel over it**
+changes the brightness as the keys do, and **a click opens a slider** with the
+level. A computer without a backlight (a desktop with a monitor) shows no icon,
+and a key of the brightness shows only a pill that says why. The icon can be
+switched off in the settings; the keys work without it.
+
+The plugin uses the first of these that finds a backlight:
+
+| System | Program | Notes |
+| ------ | ------- | ----- |
+| Linux | `brightnessctl` | it may change the backlight without root by logind or by its rule of udev (most packages have it); the checks read `/sys/class/backlight` |
+| Linux, and the BSD systems where X has the backlight | `xbacklight` (of X.Org, or of acpilight) | the driver of X must know the backlight (RandR) |
+| FreeBSD 13 and newer | `backlight` | the user needs the right to `/dev/backlight/backlight0` (the group `video`) |
+| OpenBSD | `xbacklight`, then `wsconsctl display.brightness` | `wsconsctl` needs the right to `/dev/ttyC0` |
+| NetBSD | `sysctl hw.acpi.acpiout<N>.brightness` (the first output with a brightness), then `xbacklight` | only root may change it by `sysctl`; the hotkeys of many laptops change it in the firmware or by ACPI, where X does not see them |
+
+When a change fails (no right to the backlight), the window of the slider says
+so and the plugin reads the system again.
+
+The settings are **Show the icon in the panel** (yes), **Show the brightness in
+percent** (no), **Step of the keys and of the wheel** (5 %) and **Keys of the
+brightness**: **change the brightness and show it**, **only show the
+brightness**, for a system that changes it on its own (the firmware of many
+laptops and the kernel of OpenBSD do it, and the keys would then change it
+twice), or **leave the keys to other programs**. The default,
+**automatically**, only shows it on OpenBSD and changes it elsewhere; where it
+can't be read then, nothing is shown and the log says why. A key that another
+program already has (`xbindkeys`, a daemon of a desktop) is left to it, and the
+plugin says so in the log.
 
 ## The theme
 

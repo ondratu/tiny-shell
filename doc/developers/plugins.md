@@ -357,8 +357,9 @@ The keys of a plugin that stops are given back.
 
 Take the keys that the plugin is about (the volume plugin takes the keys of the
 volume) and let the user say no in a setting: the system may do the same on its
-own (the kernel of OpenBSD changes the volume, the firmware of many laptops the
-brightness), and then the plugin would only show what changed.
+own (the kernel of OpenBSD changes the volume and the brightness, the firmware
+of many laptops the brightness), and then the plugin would only show what
+changed.
 
 ### Settings that change
 
@@ -560,6 +561,31 @@ shows what a plugin does when the user can change things quickly:
   without any of them the icon stays, dimmed, and the window says why.
 - Some programs end with the status 0 also when they failed (`mixer`,
   `mixerctl`), so the backend looks at what they wrote.
+
+## A plugin of the keys: the brightness
+
+The plugin `brightness` (`data/tiny-shell/plugins/brightness`) is the example
+of `tiny.on_key` and of a widget that is optional:
+
+- It takes `XF86MonBrightnessUp` and `XF86MonBrightnessDown` by a setting that
+  can also make the keys only show what the system did (`tiny.after` and a
+  look), as it does by default where the kernel changes it (`tiny.platform`),
+  or leave them to other programs; a key that it does not get is logged.
+- The icon is made when the first look finds a backlight, and not at all when
+  the setting says no; the keys work without it, and the checks of the timer
+  run only while there is an icon.
+- A step is snapped to the levels of the backlight (`unit` in `model.lua`): a
+  backlight with seven levels moves by a level, not by 5 % that would round to
+  the same one.
+- The backend of Linux reads `/sys/class/backlight` once it knows the name of
+  the backlight, so the checks do not start a program; a test points it to a
+  directory of its own (`brightnessctl.SYS`).
+
+The tests (`tests/plugin/test_brightness.cc`) run every backend on Linux: the
+plugin sets `tiny.platform` before it chooses the backends, and scripts print
+the files of `tests/plugin/brightness/` in place of the programs. The outputs of
+`wsconsctl` and of `sysctl hw.acpi` are written by hand after the documented
+format.
 
 ## A plugin for each system: the system monitor
 

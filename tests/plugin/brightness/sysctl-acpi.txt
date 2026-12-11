@@ -1,0 +1,7 @@
+hw.acpi.root = 1006176
+hw.acpi.supported_states = S0 S3 S4 S5
+hw.acpi.sleep.state = 0
+hw.acpi.sleep.vbios = 0
+hw.acpi.acpiout0.dvi_crt = 0
+hw.acpi.acpiout1.brightness = 40
+hw.acpi.acpiout1.cyclebrightness = 0

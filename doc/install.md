@@ -150,6 +150,8 @@ away what is in the second column.
 | `curl` | the weather plugin |
 | `pactl`, or `wpctl` with `pw-dump` and `pw-cli`, or `amixer` | the volume plugin on Linux |
 | `mixer` (or `pactl`), `sndioctl`, `mixerctl` and `audiocfg` | the volume plugin on FreeBSD, OpenBSD and NetBSD |
+| `brightnessctl`, or `xbacklight` | the brightness plugin on Linux |
+| `backlight`, `wsconsctl`, `sysctl`, `xbacklight` | the brightness plugin on FreeBSD, OpenBSD and NetBSD (`xbacklight` where X has the backlight) |
 | `nmcli` | the network plugin on Linux: connecting and the Wi-Fi networks |
 | `ip`, `iw` | the network plugin on Linux without NetworkManager |
 | `ifconfig`, `netstat` | the network and system monitor plugins on the BSD systems |
@@ -176,6 +178,8 @@ the package `pulseaudio`).
 | `pactl` | `pulseaudio-utils` | `pulseaudio` (`audio/pulseaudio`), optional | not used | not used |
 | `wpctl`, `pw-dump`, `pw-cli` | `wireplumber`, `pipewire-bin` | not used | not used | not used |
 | `amixer` | `alsa-utils` | not used | not used | not used |
+| `brightnessctl` | `brightnessctl` | not used | not used | not used |
+| `xbacklight` | `xbacklight`, or `acpilight` | `xbacklight` (`x11/xbacklight`), optional | base | `xbacklight` (`x11/xbacklight`), optional |
 | `nmcli` | `network-manager` | not used | not used | not used |
 | `ip`, `iw` | `iproute2`, `iw` | not used | not used | not used |
 | `gtk-update-icon-cache` | `libgtk-3-bin` | `gtk-update-icon-cache` (`graphics/gtk-update-icon-cache`) | `gtk4-update-icon-cache` (`x11/gtk+4,-guic`) | `gtk3+` (`x11/gtk3`) |
