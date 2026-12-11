@@ -145,7 +145,7 @@ class VolumeTest : public HostTest {
                  "[setting.percent]\ntype = bool\ndefault = yes\n"
                  "[setting.step]\ntype = number\ndefault = 5\n"
                  "[setting.keys]\ntype = choice\n"
-                 "choices = change=C;show=S;no=N\ndefault = " +
+                 "choices = auto=A;change=C;show=S;no=N\ndefault = " +
                          key_mode +
                          "\n"
                          "[setting.interval]\ntype = number\n"
@@ -218,7 +218,7 @@ class VolumeTest : public HostTest {
     std::vector<tiny::wm::OsdContent> shown;
     std::unique_ptr<PluginHost> running;
     FakeKeys keys;
-    std::string key_mode = "change"; //!< the setting `keys`
+    std::string key_mode = "auto"; //!< the setting `keys`
 };
 
 //! The path with the fake programs first
@@ -719,6 +719,51 @@ TEST_F(VolumeTest, the_keys_only_show_what_the_system_changed)
     ASSERT_TRUE(loop.run_until(
             [&] { return shown.back().text == "Microphone on"; }));
     EXPECT_EQ(written().find("set-"), std::string::npos) << written();
+}
+
+TEST_F(VolumeTest, a_held_mute_key_mutes_once)
+{
+    pactl();
+    const EnvVar path("PATH", with_first(bin));
+    start();
+    ASSERT_TRUE(wait_for("list sinks"));
+    wait(100ms);
+    ASSERT_TRUE(keys.press("XF86AudioMute"));
+    ASSERT_TRUE(wait_for("set-sink-mute "
+                         "alsa_output.pci-0000_00_1f.3.analog-stereo 1\n"));
+    for (int i = 0; i < 3; ++i) { // the repeats, later than any wait
+        wait(400ms);
+        ASSERT_TRUE(keys.press("XF86AudioMute", true));
+    }
+    wait(300ms);
+    const std::string calls = written();
+    EXPECT_EQ(calls.find("set-sink-mute"), calls.rfind("set-sink-mute"))
+            << calls;
+}
+
+TEST_F(VolumeTest, two_quick_presses_of_mute_leave_it_as_it_was)
+{
+    pactl("sleep 0.2"); // the answers come late
+    const EnvVar path("PATH", with_first(bin));
+    start();
+    ASSERT_TRUE(wait_for("list sinks"));
+    wait(100ms);
+    ASSERT_TRUE(keys.press("XF86AudioMute"));
+    ASSERT_TRUE(keys.press("XF86AudioMute"));
+    ASSERT_TRUE(loop.run_until([&] { return !shown.empty(); }));
+    wait(500ms);
+    EXPECT_EQ(written().find("set-sink-mute"), std::string::npos) << written();
+    EXPECT_EQ(shown.back().text, "50%");
+}
+
+TEST_F(VolumeTest, on_openbsd_the_keys_only_show_it_by_default)
+{
+    const EnvVar path("PATH", with_first(bin));
+    start("tiny.platform = 'openbsd'\n");
+    ASSERT_EQ(keys.grabbed.size(), 4u);
+    ASSERT_TRUE(keys.press("XF86AudioRaiseVolume"));
+    ASSERT_TRUE(loop.run_until([&] { return !shown.empty(); }));
+    EXPECT_EQ(written().find("sndioctl -q"), std::string::npos) << written();
 }
 
 TEST_F(VolumeTest, the_keys_can_be_left_to_other_programs)

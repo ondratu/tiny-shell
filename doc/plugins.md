@@ -216,10 +216,11 @@ macOS are not supported yet; the plugin says so in the log and shows nothing.
 The settings are **Show the volume in percent** (no by default), **Step of the
 wheel and of the keys** (5 %), **Keys of the volume** and **Seconds between the
 checks** (3): how soon a change made by another program is seen in the panel.
-The keys of the volume can **change the volume and show it** (the default),
-**only show the volume**, for a system that changes it on its own (the kernel of
-OpenBSD does it on many computers, and the keys would then change it twice), or
-be **left to other programs**.
+The keys of the volume can **change the volume and show it**, **only show the
+volume**, for a system that changes it on its own (the kernel of OpenBSD does
+it, and the keys would then change it twice), or be **left to other programs**.
+The default, **automatically**, only shows it on OpenBSD and changes it
+elsewhere. A held mute key mutes once, not on and off with its repeat.
 
 ## The theme
 
