@@ -736,9 +736,8 @@ TEST_F(VolumeTest, a_held_mute_key_mutes_once)
         ASSERT_TRUE(keys.press("XF86AudioMute", true));
     }
     wait(300ms);
-    const std::string calls = written();
-    EXPECT_EQ(calls.find("set-sink-mute"), calls.rfind("set-sink-mute"))
-            << calls;
+    const std::string made = written();
+    EXPECT_EQ(made.find("set-sink-mute"), made.rfind("set-sink-mute")) << made;
 }
 
 TEST_F(VolumeTest, two_quick_presses_of_mute_leave_it_as_it_was)
