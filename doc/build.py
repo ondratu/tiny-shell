@@ -91,8 +91,8 @@ CARDS = [
      "A small form for fonts, the scale, the wallpaper and the monitors, and "
      "the XSETTINGS of GTK and Qt.", "applications.md"),
     ("preferences-desktop-font", "Tiny",
-     "A few thousand lines of C++ on top of Xlib. No GLib, no D-Bus, no "
-     "compositor.", "developers/index.md"),
+     "C++ on top of Xlib. No GLib, no compositor; Lua and D-Bus are "
+     "optional.", "developers/index.md"),
 ]
 
 SYMBOLS = {"✓": ("yes", "Yes"), "✗": ("no", "No"), "◔": ("plan", "Planned"),
