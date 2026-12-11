@@ -3537,6 +3537,7 @@ void Manager::on_key_press(const XKeyEvent& xkey)
 
 void Manager::on_key_release(const XKeyEvent& xkey)
 {
+    key_bindings.release(xkey);
     if (wm_switcher.is_open()) {
         if (is_alt(xkey.keycode)) {
             close_switcher(true); // the window is switched when Alt is let go

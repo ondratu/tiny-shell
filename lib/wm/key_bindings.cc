@@ -78,23 +78,58 @@ void KeyBindings::remove(Id id)
     bindings.erase(it);
 }
 
-bool KeyBindings::press(const XKeyEvent& event) const
+bool KeyBindings::press(const XKeyEvent& event)
 {
-    // the locks do not matter, any other modifier is another shortcut
-    if ((event.state & ~static_cast<unsigned int>(LockMask | Mod2Mask)) != 0) {
+    // the locks and the group of the layout (bits 13 and 14) do not matter,
+    // any other modifier is another shortcut
+    constexpr unsigned int modifiers =
+            ShiftMask | ControlMask | Mod1Mask | Mod3Mask | Mod4Mask | Mod5Mask;
+    if ((event.state & modifiers) != 0) {
         return false;
     }
-    const auto found = std::find_if(
-            bindings.begin(), bindings.end(), [&event](const Binding& b) {
-                return std::find(b.codes.begin(), b.codes.end(),
-                                 event.keycode) != b.codes.end();
-            });
+    const auto has_code = [&event](const Binding& b) {
+        return std::find(b.codes.begin(), b.codes.end(), event.keycode) !=
+               b.codes.end();
+    };
+    // the keysym of the key in the group in use, when two bindings share it
+    // (the core mapping has the first two groups at 0 and 2); an event may
+    // come without its display, so the one of the bindings is used
+    XKeyEvent copy = event;
+    copy.display = display;
+    const unsigned int group = (event.state >> 13) & 3;
+    const KeySym keysym = XLookupKeysym(&copy, group == 1 ? 2 : 0);
+    auto found = std::find_if(bindings.begin(), bindings.end(),
+                              [&](const Binding& b) {
+                                  return b.keysym == keysym && has_code(b);
+                              });
+    if (found == bindings.end()) {
+        found = std::find_if(bindings.begin(), bindings.end(), has_code);
+    }
     if (found == bindings.end()) {
         return false;
     }
+    const auto code = static_cast<KeyCode>(event.keycode);
+    const bool down = std::find(held.begin(), held.end(), code) != held.end();
+    const bool repeat =
+            down || (code == released_code && event.time == released_at);
+    if (!down) {
+        held.push_back(code);
+    }
     const Pressed pressed = found->pressed; // it may remove itself
-    pressed();
+    pressed(repeat);
     return true;
+}
+
+void KeyBindings::release(const XKeyEvent& event)
+{
+    const auto code = static_cast<KeyCode>(event.keycode);
+    const auto it = std::find(held.begin(), held.end(), code);
+    if (it == held.end()) {
+        return;
+    }
+    held.erase(it);
+    released_code = code;
+    released_at = event.time;
 }
 
 void KeyBindings::regrab()
@@ -158,7 +193,17 @@ bool KeyBindings::grab(Binding& binding)
 void KeyBindings::ungrab(Binding& binding)
 {
     for (const KeyCode code : binding.codes) {
-        tiny::x_ungrab_key(display, code, 0, root);
+        // one grab of a key serves all the bindings that have it (a keysym of
+        // each group): it stays while another one needs it
+        const bool shared = std::any_of(
+                bindings.begin(), bindings.end(), [&](const Binding& other) {
+                    return &other != &binding &&
+                           std::find(other.codes.begin(), other.codes.end(),
+                                     code) != other.codes.end();
+                });
+        if (!shared) {
+            tiny::x_ungrab_key(display, code, 0, root);
+        }
     }
     binding.codes.clear();
 }

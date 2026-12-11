@@ -613,7 +613,7 @@ int main(int argc, char** argv)
         };
         services.hide_osd = [&manager] { manager.hide_osd(); };
         services.grab_key = [&manager](KeySym keysym,
-                                       std::function<void()> pressed,
+                                       std::function<void(bool)> pressed,
                                        std::string& error) {
             return manager.get_key_bindings().add(keysym, std::move(pressed),
                                                   error);

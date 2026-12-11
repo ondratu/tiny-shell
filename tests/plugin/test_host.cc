@@ -1056,7 +1056,8 @@ TEST_F(HostTest, a_plugin_takes_a_special_key)
     keys.attach(services);
     tree.add("keys", "local n = 0\n"
                      "tiny.log('took', tiny.on_key('XF86AudioRaiseVolume', "
-                     "function() n = n + 1 tiny.log('up', n) end))\n"
+                     "function(repeat_) n = n + 1 tiny.log('up', n, "
+                     "repeat_) end))\n"
                      "tiny.on_key('XF86AudioMute', function()\n"
                      "    tiny.log('mute', tiny.on_key('XF86AudioMute', nil))\n"
                      "end)\n");
@@ -1066,8 +1067,9 @@ TEST_F(HostTest, a_plugin_takes_a_special_key)
     ASSERT_EQ(keys.grabbed.size(), 2u);
 
     EXPECT_TRUE(keys.press(XStringToKeysym("XF86AudioRaiseVolume")));
-    EXPECT_TRUE(keys.press(XStringToKeysym("XF86AudioRaiseVolume")));
-    EXPECT_TRUE(logged("plugin keys: up 2"));
+    EXPECT_TRUE(logged("plugin keys: up 1 false"));
+    EXPECT_TRUE(keys.press(XStringToKeysym("XF86AudioRaiseVolume"), true));
+    EXPECT_TRUE(logged("plugin keys: up 2 true")) << "a held key repeats";
     // a function that gives its own key back
     EXPECT_TRUE(keys.press(XStringToKeysym("XF86AudioMute")));
     EXPECT_TRUE(logged("plugin keys: mute true"));
@@ -1087,14 +1089,19 @@ TEST_F(HostTest, a_key_taken_again_gets_the_new_function_only)
              "tiny.on_key('XF86MonBrightnessUp', function() "
              "tiny.log('second') end)\n"
              "tiny.log('released', tiny.on_key('XF86MonBrightnessDown', "
-             "nil))\n");
+             "nil))\n"
+             "tiny.on_key('XF86AudioPlay', function() end)\n"
+             "tiny.log('without', tiny.on_key('XF86AudioPlay'))\n");
     PluginHost host(services);
     host.apply(tree.find(), config);
-    EXPECT_EQ(keys.grabs, 1);
+    EXPECT_EQ(keys.grabs, 2); // the second for XF86AudioPlay
     EXPECT_TRUE(keys.press(XStringToKeysym("XF86MonBrightnessUp")));
     EXPECT_TRUE(logged("plugin keys: second"));
     EXPECT_FALSE(logged("plugin keys: first"));
     EXPECT_TRUE(logged("plugin keys: released true")) << "not taken: nothing";
+    EXPECT_TRUE(logged("plugin keys: without true"))
+            << "no function: given back";
+    EXPECT_FALSE(keys.press(XStringToKeysym("XF86AudioPlay")));
 }
 
 TEST_F(HostTest, a_key_that_can_not_be_taken_is_told)

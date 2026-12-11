@@ -23,7 +23,8 @@ namespace tiny::wm {
  */
 class KeyBindings {
   public:
-    using Pressed = std::function<void()>;
+    //! `repeat`: the key is held and this is a repeat of its press
+    using Pressed = std::function<void(bool repeat)>;
     using Id = int; //!< 0 is no binding
 
     KeyBindings(::Display* display, ::Window root);
@@ -36,8 +37,8 @@ class KeyBindings {
     static bool is_special(KeySym keysym);
 
     /**
-     * @short Take the key; `pressed` is called on every press of it (and on
-     * the repeats while it is held).
+     * @short Take the key; `pressed` is called on every press of it, and on
+     * the repeats while it is held with `repeat` true.
      *
      * Returns the id for `remove`, or 0 and `error` when the key is not a
      * special one, another binding has it or another program grabbed it.
@@ -48,7 +49,12 @@ class KeyBindings {
     void remove(Id id);
 
     //! Call the function of the key of the event; false when no binding has it
-    bool press(const XKeyEvent& event) const;
+    bool press(const XKeyEvent& event);
+
+    //! A key was let go: its next press is not a repeat. X repeats a held key
+    //! by a release and a press of the same time, or (with the detectable
+    //! repeat of XKB) by presses only.
+    void release(const XKeyEvent& event);
 
     //! The mapping of the keyboard changed: the keys are grabbed again
     void regrab();
@@ -72,6 +78,9 @@ class KeyBindings {
     ::Window root;
     std::vector<Binding> bindings;
     Id next_id = 1;
+    std::vector<KeyCode> held;      //!< the keys of the bindings that are down
+    KeyCode released_code = 0;      //!< the key that was let go the last time
+    Time released_at = CurrentTime; //!< and when
 };
 
 } // namespace tiny::wm

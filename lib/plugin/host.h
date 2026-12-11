@@ -40,7 +40,7 @@ struct HostServices {
     //! called when it is pressed. The id for `release_key`, or 0 and `error`
     //! when the key can't be taken (another program has it). Null: the
     //! plugins can't take keys.
-    std::function<int(KeySym keysym, std::function<void()> pressed,
+    std::function<int(KeySym keysym, std::function<void(bool repeat)> pressed,
                       std::string& error)>
             grab_key;
     std::function<void(int id)> release_key;
