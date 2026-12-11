@@ -30,6 +30,18 @@ function view.osd(dev)
     }
 end
 
+-- The on-screen display of the microphone; `dev` is the input in use, nil
+-- without one
+function view.mic_osd(dev)
+    if not dev then
+        return {icon_under = "audio-input-microphone", text = "No microphone"}
+    end
+    if dev.muted then
+        return {icon_under = "audio-input-microphone", text = "Microphone off"}
+    end
+    return {icon = "audio-input-microphone", text = "Microphone on"}
+end
+
 -- A column of the mixer. Only the output in use has the balance; the sliders
 -- of the others move all the channels together
 local function fader(dev, id, label, ui, balance)

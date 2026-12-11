@@ -164,7 +164,8 @@ comparison with other window managers is in the [comparison](comparison.md).
   - the network: a cable or the Wi-Fi with the strength of the signal; a click
     lists the adapters with their addresses and the Wi-Fi networks in range and
     connects to one (with NetworkManager);
-  - the volume: the wheel over the speaker changes it, a click opens a mixer
+  - the volume: the wheel over the speaker and the keys of the volume change
+    it (and the mute keys mute the output and the microphone), a click opens a mixer
     with the balance, the microphone, the programs that play and the choice of
     the device;
   - the theme: a moon or a sun that shows the style in use (a half circle for
