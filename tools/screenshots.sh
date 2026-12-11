@@ -126,26 +126,27 @@ case "$*" in
         "$(volume 65536 65536)" "$(volume 36045 36045)" ;;
 esac
 FAKE
-# The brightness plugin: a backlight in a fake /sys, which `brightnessctl`
-# finds only for the pictures of the brightness (the others have no backlight,
-# whatever this machine has)
+# The brightness plugin: a fake /sys, which has a backlight only for the
+# pictures of the brightness (the others have none, whatever this machine has),
+# and a fake busctl, so the real backlight is never changed
 BACKLIGHT=$WORK/backlight
-mkdir -p "$BACKLIGHT/intel_backlight"
-printf '33600\n' >"$BACKLIGHT/intel_backlight/brightness"
-printf '48000\n' >"$BACKLIGHT/intel_backlight/max_brightness"
-cat >"$WORK/bin/brightnessctl" <<FAKE
+mkdir -p "$BACKLIGHT"
+backlight_on() {
+    mkdir -p "$BACKLIGHT/intel_backlight"
+    printf 'raw\n' >"$BACKLIGHT/intel_backlight/type"
+    printf '33600\n' >"$BACKLIGHT/intel_backlight/brightness"
+    printf '48000\n' >"$BACKLIGHT/intel_backlight/max_brightness"
+}
+cat >"$WORK/bin/busctl" <<FAKE
 #!/bin/sh
-[ -e "$WORK/backlight-on" ] || exit 1
-case "\$*" in
-*info) echo 'intel_backlight,backlight,33600,70%,48000' ;;
-*set*) for v; do :; done; echo "\$v" >"$BACKLIGHT/intel_backlight/brightness" ;;
-esac
+for v; do :; done
+echo "\$v" >"$BACKLIGHT/intel_backlight/brightness"
 FAKE
 printf '#!/bin/sh\nexit 1\n' >"$WORK/bin/xbacklight"
-chmod +x "$WORK/bin/ip" "$WORK/bin/nmcli" "$WORK/bin/pactl" "$WORK/bin/brightnessctl" "$WORK/bin/xbacklight"
+chmod +x "$WORK/bin/ip" "$WORK/bin/nmcli" "$WORK/bin/pactl" "$WORK/bin/busctl" "$WORK/bin/xbacklight"
 cp -r data/tiny-shell/plugins/brightness "$WORK/data/tiny-shell/plugins/"
 sed -i "s|\"/sys/class/backlight/\"|\"$BACKLIGHT/\"|" \
-    "$WORK/data/tiny-shell/plugins/brightness/brightnessctl.lua"
+    "$WORK/data/tiny-shell/plugins/brightness/sysfs.lua"
 cp -r data/tiny-shell/plugins/network "$WORK/data/tiny-shell/plugins/"
 sed -i -e "s|\"/sys/class/net/\"|\"$NET/\"|" -e "s|\"/proc/net/wireless\"|\"$WORK/wireless\"|" \
     "$WORK/data/tiny-shell/plugins/network/sys.lua"
@@ -401,7 +402,7 @@ enabled = no
 plugin_shots volume 400x590+1040+0 1425
 
 # The brightness: the icon and its slider, and what the key shows
-: >"$WORK/backlight-on"
+backlight_on
 EXTRA='
 [plugin.network]
 enabled = no
@@ -421,7 +422,7 @@ for style in light dark; do
     crop "osd-brightness-$style" 600x130+420+700
     finish
 done
-rm "$WORK/backlight-on"
+rm -r "$BACKLIGHT/intel_backlight"
 
 # The theme plugin has no window: the button in the panel shows the style (the
 # moon in the dark one, the sun in the light one)

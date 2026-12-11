@@ -578,13 +578,17 @@ of `tiny.on_key` and of a widget that is optional:
 - A step is snapped to the levels of the backlight (`unit` in `model.lua`): a
   backlight with seven levels moves by a level, not by 5 % that would round to
   the same one.
-- The backend of Linux reads `/sys/class/backlight` once it knows the name of
-  the backlight, so the checks do not start a program; a test points it to a
-  directory of its own (`brightnessctl.SYS`).
+- The backend of Linux (`sysfs.lua`) reads `/sys/class/backlight`, so the
+  checks do not start a program and a backlight that nothing can change still
+  has the icon; a test points it to a directory of its own (`sysfs.SYS`). A
+  change tries `busctl`, `dbus-send` (both ask logind) and `brightnessctl` in
+  this order, and the one that worked is tried first the next time.
+- A change of a key or of the wheel that fails shows its reason in the pill.
 
 The tests (`tests/plugin/test_brightness.cc`) run every backend on Linux: the
 plugin sets `tiny.platform` before it chooses the backends, and scripts print
-the files of `tests/plugin/brightness/` in place of the programs. The outputs of
+the files of `tests/plugin/brightness/` in place of the programs. The PATH of
+these tests has only the scripts, so a test never changes the real backlight. The outputs of
 `wsconsctl` and of `sysctl hw.acpi` are written by hand after the documented
 format.
 

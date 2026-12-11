@@ -239,14 +239,15 @@ a lower level that the system set is kept until you turn it up.
 When a backlight is found, a sun is shown in the panel: **the wheel over it**
 changes the brightness as the keys do, and **a click opens a slider** with the
 level. A computer without a backlight (a desktop with a monitor) shows no icon,
-and a key of the brightness shows only a pill that says why. The icon can be
+and a key of the brightness shows only a pill that says why. A backlight that
+nothing can change still has the icon; the pill of a key and the window say why. The icon can be
 switched off in the settings; the keys work without it.
 
 The plugin uses the first of these that finds a backlight:
 
 | System | Program | Notes |
 | ------ | ------- | ----- |
-| Linux | `brightnessctl` | it may change the backlight without root by logind or by its rule of udev (most packages have it); the checks read `/sys/class/backlight` |
+| Linux | `/sys/class/backlight` (the one of the firmware, then of the platform, then of the graphic card) | it is read there without a program; a change asks logind by `busctl` or `dbus-send` (the user of the session may change it without root), or runs `brightnessctl` (by its rule of udev); the first one that works is kept |
 | Linux, and the BSD systems where X has the backlight | `xbacklight` (of X.Org, or of acpilight) | the driver of X must know the backlight (RandR) |
 | FreeBSD 13 and newer | `backlight` | the user needs the right to `/dev/backlight/backlight0` (the group `video`) |
 | OpenBSD | `xbacklight`, then `wsconsctl display.brightness` | `wsconsctl` needs the right to `/dev/ttyC0` |
