@@ -1142,6 +1142,22 @@ TEST_F(HostTest, only_a_special_key_can_be_taken)
     EXPECT_TRUE(keys.grabbed.empty());
 }
 
+TEST_F(HostTest, a_special_key_that_x_does_not_know_is_told)
+{
+    FakeKeys keys;
+    keys.attach(services);
+    tree.add("new",
+             "tiny.log(tiny.on_key('XF86NoSuchKeyYet', function() end))\n"
+             "tiny.log('mic', tiny.on_key('XF86AudioMicMute', "
+             "function() end))\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_EQ(host.error_of("new"), "");
+    EXPECT_TRUE(
+            logged("plugin new: false the X library does not know the key"));
+    EXPECT_TRUE(logged("plugin new: mic true"));
+}
+
 TEST_F(HostTest, the_display_does_nothing_where_there_is_none)
 {
     tree.add("osd", "tiny.osd{level = 1}\ntiny.log('went on')\n");

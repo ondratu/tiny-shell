@@ -437,7 +437,15 @@ void release_key(Plugin& plugin, KeySym keysym)
 int on_key_impl(lua_State* L)
 {
     Plugin& plugin = self(L);
-    const KeySym keysym = XStringToKeysym(lua_tostring(L, 1));
+    const char* name = lua_tostring(L, 1);
+    const KeySym keysym = wm::KeyBindings::keysym_of(name);
+    if (keysym == NoSymbol && std::strncmp(name, "XF86", 4) == 0) {
+        // a newer key than the X library of this system knows: a plugin
+        // made elsewhere still starts
+        lua_pushboolean(L, 0);
+        lua_pushstring(L, "the X library does not know the key");
+        return 2;
+    }
     if (!wm::KeyBindings::is_special(keysym)) {
         return fail(L, "not a special key (an XF86 keysym such as "
                        "XF86AudioRaiseVolume)");

@@ -350,7 +350,8 @@ something (mute) ignores the repeats, or a held key would switch it on and off.
 
 It returns `true`, or `false` and the reason when the key can't be taken:
 another program has it (`xbindkeys`, the daemon of a desktop), another plugin
-has it, or the shell can't take keys. A key that the keyboard does not have is
+has it, the shell can't take keys, or the X library of the system does not
+know an XF86 name that is newer than it. A key that the keyboard does not have is
 taken when a keyboard with it comes. Calling `tiny.on_key` again with the same
 name changes only the function; `tiny.on_key(name, nil)` gives the key back.
 The keys of a plugin that stops are given back.

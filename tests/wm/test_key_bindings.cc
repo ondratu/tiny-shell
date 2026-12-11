@@ -86,20 +86,20 @@ TEST(KeyBindingsTest, a_special_key_calls_its_function_when_pressed)
 
 TEST(KeyBindingsTest, the_key_is_grabbed_until_it_is_removed)
 {
+    // a key that the keyboard of every Xvfb has (not the brightness on BSD)
     KeyBindings keys(tiny::get_display(), root_window());
     std::string error;
-    const KeyBindings::Id id =
-            keys.add(XF86XK_MonBrightnessUp, [](bool) {}, error);
+    const KeyBindings::Id id = keys.add(XF86XK_AudioNext, [](bool) {}, error);
     ASSERT_NE(id, 0) << error;
     XSync(tiny::get_display(), False);
 
     OtherProgram other;
-    EXPECT_FALSE(other.grab(XF86XK_MonBrightnessUp)) << "the shell has it";
+    EXPECT_FALSE(other.grab(XF86XK_AudioNext)) << "the shell has it";
     keys.remove(id);
     XSync(tiny::get_display(), False);
-    EXPECT_TRUE(other.grab(XF86XK_MonBrightnessUp)) << "given back";
-    other.release(XF86XK_MonBrightnessUp);
-    EXPECT_FALSE(keys.press(press_of(XF86XK_MonBrightnessUp)));
+    EXPECT_TRUE(other.grab(XF86XK_AudioNext)) << "given back";
+    other.release(XF86XK_AudioNext);
+    EXPECT_FALSE(keys.press(press_of(XF86XK_AudioNext)));
     keys.remove(id); // again: nothing happens
 }
 
@@ -288,4 +288,13 @@ TEST(KeyBindingsTest, a_held_key_tells_its_repeats)
     keys.release(at(XF86XK_AudioMute, KeyRelease, 830));
     keys.press(at(XF86XK_AudioMute, KeyPress, 1000));
     EXPECT_EQ(repeats, (std::vector<bool>{false, true, true, false}));
+}
+
+TEST(KeyBindingsTest, a_key_that_an_old_xlib_does_not_know_by_name_is_found)
+{
+    EXPECT_EQ(KeyBindings::keysym_of("XF86AudioMicMute"), 0x1008FFB2UL);
+    EXPECT_EQ(KeyBindings::keysym_of("XF86AudioMute"),
+              static_cast<KeySym>(XF86XK_AudioMute));
+    EXPECT_EQ(KeyBindings::keysym_of("XF86NoSuchKeyYet"),
+              static_cast<KeySym>(NoSymbol));
 }
