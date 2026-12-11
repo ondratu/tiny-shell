@@ -47,6 +47,15 @@ messages, issues and documentation.
 
 Out of scope (see [What it is not](../index.md#what-it-is-not)): a desktop environment, a compositor, Wayland.
 
+## Documentation
+
+The user documentation is short: it says what the user sees, what it does and
+what can be set, so that the user finds the way in it. How it works inside
+belongs to these developer pages or to the code, not to the user pages; the
+defaults and the details of every option belong to the reference of the
+configuration, not to the description of a feature. A change of behavior
+changes the page that describes it.
+
 ## Commits
 
 - Small, frequent commits are better than big, rare ones.
