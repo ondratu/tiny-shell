@@ -425,7 +425,7 @@ done
 rm -r "$BACKLIGHT/intel_backlight"
 
 # The theme plugin has no window: the button in the panel shows the style (the
-# moon in the dark one, the sun in the light one)
+# moon in the dark one, the sun in the light one, the half circle in auto)
 EXTRA='
 [plugin.network]
 enabled = no
@@ -439,11 +439,20 @@ enabled = no
 [plugin.theme]
 enabled = yes
 '
-for style in light dark; do
+for style in light dark auto; do
     session $style
     crop "plugin-theme-$style" 200x30+1240+0
     finish
 done
+
+# the volume plugin on again, after the sections above switched it off
+EXTRA='
+[plugin.network]
+enabled = no
+
+[plugin.battery]
+enabled = no
+'
 
 # the on-screen display that the wheel over the volume shows
 for style in light dark; do
