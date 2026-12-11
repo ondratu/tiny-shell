@@ -290,6 +290,21 @@ TEST(KeyBindingsTest, a_held_key_tells_its_repeats)
     EXPECT_EQ(repeats, (std::vector<bool>{false, true, true, false}));
 }
 
+TEST(KeyBindingsTest, a_key_given_back_while_it_is_down_is_not_held)
+{
+    KeyBindings keys(tiny::get_display(), root_window());
+    std::vector<bool> repeats;
+    const auto note = [&repeats](bool repeat) { repeats.push_back(repeat); };
+    std::string error;
+    const KeyBindings::Id id = keys.add(XF86XK_AudioMute, note, error);
+    ASSERT_NE(id, 0) << error;
+    keys.press(key_event(root_window(), XF86XK_AudioMute, KeyPress, 0).xkey);
+    keys.remove(id); // its release never comes
+    ASSERT_NE(keys.add(XF86XK_AudioMute, note, error), 0) << error;
+    keys.press(key_event(root_window(), XF86XK_AudioMute, KeyPress, 0).xkey);
+    EXPECT_EQ(repeats, (std::vector<bool>{false, false}));
+}
+
 TEST(KeyBindingsTest, a_key_that_an_old_xlib_does_not_know_by_name_is_found)
 {
     EXPECT_EQ(KeyBindings::keysym_of("XF86AudioMicMute"), 0x1008FFB2UL);

@@ -223,6 +223,9 @@ void KeyBindings::ungrab(Binding& binding)
                 });
         if (!shared) {
             tiny::x_ungrab_key(display, code, 0, root);
+            // a key that is given back while it is down: its release may go
+            // elsewhere, so its next press is not taken for a repeat
+            held.erase(std::remove(held.begin(), held.end(), code), held.end());
         }
     }
     binding.codes.clear();
