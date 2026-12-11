@@ -86,14 +86,14 @@ class PluginTree {
 
 //! The keys of the shell, for `tiny.on_key`: what is grabbed, by the id
 struct FakeKeys {
-    std::map<int, std::pair<KeySym, std::function<void()>>> grabbed;
+    std::map<int, std::pair<KeySym, std::function<void(bool)>>> grabbed;
     int grabs = 0;
     int next = 1;
     bool refuse = false;
 
     void attach(HostServices& services)
     {
-        services.grab_key = [this](KeySym keysym, std::function<void()> fn,
+        services.grab_key = [this](KeySym keysym, std::function<void(bool)> fn,
                                    std::string& error) {
             ++grabs;
             if (refuse) {
@@ -106,10 +106,13 @@ struct FakeKeys {
         services.release_key = [this](int id) { grabbed.erase(id); };
     }
 
-    //! Press the key; false when nobody has it
-    bool press(const char* name) { return press(XStringToKeysym(name)); }
+    //! Press the key (`repeat`: it is held); false when nobody has it
+    bool press(const char* name, bool repeat = false)
+    {
+        return press(XStringToKeysym(name), repeat);
+    }
 
-    bool press(KeySym keysym)
+    bool press(KeySym keysym, bool repeat = false)
     {
         const auto found = std::find_if(grabbed.begin(), grabbed.end(),
                                         [keysym](const auto& item) {
@@ -119,7 +122,7 @@ struct FakeKeys {
             return false;
         }
         const auto fn = found->second.second; // it may give the key back
-        fn();
+        fn(repeat);
         return true;
     }
 };

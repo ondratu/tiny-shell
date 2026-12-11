@@ -4571,16 +4571,22 @@ TEST_F(ManagerTest, alt_f2_opens_the_run_dialog)
 TEST_F(ManagerTest, a_special_key_of_a_plugin_goes_to_its_function)
 {
     start();
-    int pressed = 0;
+    std::vector<bool> pressed; // whether each press was a repeat
     std::string error;
     const int id = manager->get_key_bindings().add(
-            XF86XK_AudioRaiseVolume, [&pressed] { ++pressed; }, error);
+            XF86XK_AudioRaiseVolume,
+            [&pressed](bool repeat) { pressed.push_back(repeat); }, error);
     ASSERT_NE(id, 0) << error;
 
     manager->on_key_press(key(XF86XK_AudioRaiseVolume, 0));
-    EXPECT_EQ(pressed, 1);
     EXPECT_TRUE(manager->key_done);
+    manager->on_key_press(key(XF86XK_AudioRaiseVolume, 0)); // held
     manager->on_key_release(key(XF86XK_AudioRaiseVolume, 0));
+    XKeyEvent again = key(XF86XK_AudioRaiseVolume, 0);
+    again.time = 500;
+    manager->on_key_press(again);
+    manager->on_key_release(again);
+    EXPECT_EQ(pressed, (std::vector<bool>{false, true, false}));
 
     // the keyboard got another mapping: the key is grabbed again
     XMappingEvent mapping = make_event(MappingNotify).xmapping;

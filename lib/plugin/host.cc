@@ -442,7 +442,7 @@ int on_key_impl(lua_State* L)
         return fail(L, "not a special key (an XF86 keysym such as "
                        "XF86AudioRaiseVolume)");
     }
-    if (lua_isnil(L, 2)) {
+    if (lua_isnoneornil(L, 2)) {
         release_key(plugin, keysym);
         lua_pushboolean(L, 1);
         return 1;
@@ -459,10 +459,11 @@ int on_key_impl(lua_State* L)
     const HostServices& services = plugin.host->services;
     std::string error = "the shell can't take keys";
     Plugin* const p = &plugin;
-    const auto pressed = [p, keysym] {
+    const auto pressed = [p, keysym](bool repeat) {
         const auto key = p->keys.find(keysym); // the function of now
         if (key != p->keys.end()) {
-            call_ref(*p, key->second.ref);
+            lua_pushboolean(p->L, repeat ? 1 : 0);
+            call_ref(*p, key->second.ref, 1);
         }
     };
     const int id =
@@ -481,7 +482,7 @@ int on_key_impl(lua_State* L)
 int l_on_key(lua_State* L)
 {
     luaL_checkstring(L, 1); // raised here, before anything is made
-    if (!lua_isnil(L, 2)) {
+    if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TFUNCTION);
     }
     return finish(L, on_key_impl(L));

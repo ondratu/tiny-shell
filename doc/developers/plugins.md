@@ -101,7 +101,7 @@ Lua state, so globals are not shared between plugins.
 | `tiny.json.decode(text)` | a Lua value from JSON, or `nil, error`; JSON `null` is `tiny.json.null` |
 | `tiny.panel.label{...}`, `tiny.panel.button{...}` | a widget in the panel, see below |
 | `tiny.osd{...}` | shows a level at the bottom of the screen for a moment, see below |
-| `tiny.on_key(name, fn)` | takes a special key of the keyboard: `fn()` is called when it is pressed. `nil` gives it back. See below. |
+| `tiny.on_key(name, fn)` | takes a special key of the keyboard: `fn(repeat)` is called when it is pressed (`repeat`: it is held). `nil` gives it back. See below. |
 | `require(name)` | loads `name.lua` from the directory of the plugin (`require("lib.util")` is `lib/util.lua`); only there |
 
 `os.time`, `os.date`, `os.clock`, `os.getenv`, `os.difftime`, `string`, `table`,
@@ -345,7 +345,8 @@ as `XF86AudioRaiseVolume`, `XF86AudioMute`, `XF86MonBrightnessUp`; any other
 name is an error, so a plugin can't take a key that types or a shortcut of the
 shell. The key is taken without a modifier (Num Lock and Caps Lock do not
 matter) wherever the focus is, and `fn` is called on every press, also on the
-repeats while the key is held.
+repeats while the key is held: then its argument is `true`. A key that switches
+something (mute) ignores the repeats, or a held key would switch it on and off.
 
 It returns `true`, or `false` and the reason when the key can't be taken:
 another program has it (`xbindkeys`, the daemon of a desktop), another plugin

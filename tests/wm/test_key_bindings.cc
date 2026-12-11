@@ -69,8 +69,8 @@ TEST(KeyBindingsTest, a_special_key_calls_its_function_when_pressed)
     KeyBindings keys(tiny::get_display(), root_window());
     int raised = 0;
     std::string error;
-    const KeyBindings::Id id =
-            keys.add(XF86XK_AudioRaiseVolume, [&raised] { ++raised; }, error);
+    const KeyBindings::Id id = keys.add(
+            XF86XK_AudioRaiseVolume, [&raised](bool) { ++raised; }, error);
     ASSERT_NE(id, 0) << error;
 
     EXPECT_TRUE(keys.press(press_of(XF86XK_AudioRaiseVolume)));
@@ -78,15 +78,18 @@ TEST(KeyBindingsTest, a_special_key_calls_its_function_when_pressed)
             << "Num Lock does not matter";
     EXPECT_FALSE(keys.press(press_of(XF86XK_AudioRaiseVolume, ControlMask)))
             << "with Ctrl it is another shortcut";
+    EXPECT_TRUE(keys.press(press_of(XF86XK_AudioRaiseVolume, 1U << 13)))
+            << "the second layout does not matter";
     EXPECT_FALSE(keys.press(press_of(XF86XK_AudioLowerVolume)));
-    EXPECT_EQ(raised, 2);
+    EXPECT_EQ(raised, 3);
 }
 
 TEST(KeyBindingsTest, the_key_is_grabbed_until_it_is_removed)
 {
     KeyBindings keys(tiny::get_display(), root_window());
     std::string error;
-    const KeyBindings::Id id = keys.add(XF86XK_MonBrightnessUp, [] {}, error);
+    const KeyBindings::Id id =
+            keys.add(XF86XK_MonBrightnessUp, [](bool) {}, error);
     ASSERT_NE(id, 0) << error;
     XSync(tiny::get_display(), False);
 
@@ -107,7 +110,7 @@ TEST(KeyBindingsTest, a_key_of_another_program_is_not_taken)
     {
         KeyBindings keys(tiny::get_display(), root_window());
         std::string error;
-        EXPECT_EQ(keys.add(XF86XK_AudioMute, [] {}, error), 0);
+        EXPECT_EQ(keys.add(XF86XK_AudioMute, [](bool) {}, error), 0);
         EXPECT_EQ(error, "another program has the key");
         EXPECT_FALSE(keys.press(press_of(XF86XK_AudioMute)));
     }
@@ -115,19 +118,19 @@ TEST(KeyBindingsTest, a_key_of_another_program_is_not_taken)
     // the shell holds none of the combinations that it got before it failed
     KeyBindings keys(tiny::get_display(), root_window());
     std::string error;
-    EXPECT_NE(keys.add(XF86XK_AudioMute, [] {}, error), 0) << error;
+    EXPECT_NE(keys.add(XF86XK_AudioMute, [](bool) {}, error), 0) << error;
 }
 
 TEST(KeyBindingsTest, only_one_binding_has_a_key_and_only_special_keys)
 {
     KeyBindings keys(tiny::get_display(), root_window());
     std::string error;
-    ASSERT_NE(keys.add(XF86XK_AudioMicMute, [] {}, error), 0) << error;
-    EXPECT_EQ(keys.add(XF86XK_AudioMicMute, [] {}, error), 0);
+    ASSERT_NE(keys.add(XF86XK_AudioMicMute, [](bool) {}, error), 0) << error;
+    EXPECT_EQ(keys.add(XF86XK_AudioMicMute, [](bool) {}, error), 0);
     EXPECT_EQ(error, "another plugin has the key");
-    EXPECT_EQ(keys.add(XK_a, [] {}, error), 0);
+    EXPECT_EQ(keys.add(XK_a, [](bool) {}, error), 0);
     EXPECT_EQ(error, "not a special key");
-    EXPECT_EQ(keys.add(XK_Tab, [] {}, error), 0);
+    EXPECT_EQ(keys.add(XK_Tab, [](bool) {}, error), 0);
     EXPECT_TRUE(KeyBindings::is_special(XF86XK_MonBrightnessDown));
     EXPECT_FALSE(KeyBindings::is_special(XK_F2));
 }
@@ -140,7 +143,7 @@ TEST(KeyBindingsTest, a_binding_may_remove_itself_when_pressed)
     int calls = 0;
     id = keys.add(
             XF86XK_AudioLowerVolume,
-            [&] {
+            [&](bool) {
                 ++calls;
                 keys.remove(id);
             },
@@ -185,7 +188,7 @@ TEST(KeyBindingsTest, a_key_that_comes_with_another_mapping_is_grabbed)
     int calls = 0;
     std::string error;
     ASSERT_NE(keys.add(
-                      keysym, [&calls] { ++calls; }, error),
+                      keysym, [&calls](bool) { ++calls; }, error),
               0)
             << "a key that is not there is kept: " << error;
 
@@ -203,4 +206,86 @@ TEST(KeyBindingsTest, a_key_that_comes_with_another_mapping_is_grabbed)
     KeySym nothing[] = {NoSymbol};
     XChangeKeyboardMapping(display, free_code, 1, nothing, 1);
     XSync(display, False);
+}
+
+TEST(KeyBindingsTest, two_keysyms_of_one_key_share_its_grab)
+{
+    ::Display* display = tiny::get_display();
+    const KeyCode code = XKeysymToKeycode(display, XF86XK_AudioPlay);
+    if (code == 0 || XKeysymToKeycode(display, XF86XK_RockerDown) != 0) {
+        GTEST_SKIP() << "the keyboard is not as expected";
+    }
+    // XF86RockerDown in the second group of the key of XF86AudioPlay
+    int per_key = 0;
+    KeySym* old = XGetKeyboardMapping(display, code, 1, &per_key);
+    ASSERT_NE(old, nullptr);
+    std::vector<KeySym> before(old, old + per_key);
+    XFree(old);
+    std::vector<KeySym> changed = before;
+    if (changed.size() < 3) {
+        changed.resize(3, NoSymbol);
+    }
+    changed[2] = XF86XK_RockerDown;
+    XChangeKeyboardMapping(display, code, static_cast<int>(changed.size()),
+                           changed.data(), 1);
+    XSync(display, False);
+
+    {
+        KeyBindings keys(display, root_window());
+        std::string error;
+        int played = 0;
+        int rocked = 0;
+        const KeyBindings::Id play = keys.add(
+                XF86XK_AudioPlay, [&played](bool) { ++played; }, error);
+        ASSERT_NE(play, 0) << error;
+        ASSERT_NE(keys.add(
+                          XF86XK_RockerDown, [&rocked](bool) { ++rocked; },
+                          error),
+                  0)
+                << error;
+
+        XKeyEvent event = press_of(XF86XK_AudioPlay);
+        EXPECT_TRUE(keys.press(event));
+        event.state = 1U << 13; // the second group
+        EXPECT_TRUE(keys.press(event));
+        EXPECT_EQ(played, 1);
+        EXPECT_EQ(rocked, 1);
+
+        keys.remove(play);
+        XSync(display, False);
+        OtherProgram other;
+        EXPECT_FALSE(other.grab(XF86XK_RockerDown))
+                << "the grab stays for the other keysym";
+    }
+
+    XChangeKeyboardMapping(display, code, per_key, before.data(), 1);
+    XSync(display, False);
+}
+
+TEST(KeyBindingsTest, a_held_key_tells_its_repeats)
+{
+    KeyBindings keys(tiny::get_display(), root_window());
+    std::vector<bool> repeats;
+    std::string error;
+    ASSERT_NE(keys.add(
+                      XF86XK_AudioMute,
+                      [&repeats](bool repeat) { repeats.push_back(repeat); },
+                      error),
+              0)
+            << error;
+    const auto at = [](KeySym keysym, int type, Time time) {
+        XKeyEvent event = key_event(root_window(), keysym, type, 0).xkey;
+        event.time = time;
+        return event;
+    };
+    keys.press(at(XF86XK_AudioMute, KeyPress, 100));
+    // the repeat of X: a release and a press of the same time
+    keys.release(at(XF86XK_AudioMute, KeyRelease, 760));
+    keys.press(at(XF86XK_AudioMute, KeyPress, 760));
+    // the detectable repeat of XKB: presses only
+    keys.press(at(XF86XK_AudioMute, KeyPress, 800));
+    // let go, pressed again
+    keys.release(at(XF86XK_AudioMute, KeyRelease, 830));
+    keys.press(at(XF86XK_AudioMute, KeyPress, 1000));
+    EXPECT_EQ(repeats, (std::vector<bool>{false, true, true, false}));
 }
