@@ -57,6 +57,11 @@ Wayland.
 - Documentation is in `doc/` and the web site is built from it
   (`python3 doc/build.py`); a change of behavior changes the page that
   describes it.
+- The user documentation is short: it says what the user sees, what it does
+  and what can be set, so that the user finds the way in it. How it works
+  inside belongs to the developer pages or to the code, not to the user pages;
+  the defaults and the details of every option belong to the reference of the
+  configuration, not to the description of a feature.
 
 ## Commits
 
