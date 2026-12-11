@@ -5,7 +5,8 @@
 --
 -- The backends read the backlight and change it by running a program, so
 -- nothing is linked (model.lua says what they give):
---   brightnessctl.lua  Linux (brightnessctl; the checks read /sys)
+--   sysfs.lua          Linux (/sys/class/backlight; a change by logind or
+--                      brightnessctl)
 --   xbacklight.lua     any system where X has the backlight (RandR)
 --   backlight.lua      FreeBSD (backlight)
 --   wsconsctl.lua      OpenBSD (wsconsctl display.brightness)
@@ -17,7 +18,7 @@ local model = require("model")
 local view = require("view")
 
 local NAMES = {
-    linux = {"brightnessctl", "xbacklight"},
+    linux = {"sysfs", "xbacklight"},
     freebsd = {"backlight", "xbacklight"},
     openbsd = {"xbacklight", "wsconsctl"},
     netbsd = {"acpiout", "xbacklight"},
@@ -47,6 +48,7 @@ local waiting         -- the functions of the look that runs, nil when none runs
 local changes = 0     -- grows with every change that the user makes
 local sending = false -- a change runs
 local next_level      -- the newest level that waits for it
+local next_shown      -- and whether its failure is shown in the display
 local aimed           -- the last step that worked: from where to where
 local window_timer
 local ui = {on = {}}
@@ -143,10 +145,11 @@ local function look(done)
 end
 
 -- Runs a change; while it runs, only the newest level that waits is kept, so
--- the keys that repeat do not start a program for every press
-local function send(level)
+-- the keys that repeat do not start a program for every press. `shown`: the
+-- change is of a key or of the wheel, so a failure is shown in the display.
+local function send(level, shown)
     if sending then
-        next_level = level
+        next_level, next_shown = level, shown
         return
     end
     local target = light
@@ -160,25 +163,33 @@ local function send(level)
         ui.message = why
         if why then
             aimed = nil -- the next step goes from what the system has
+            if shown then
+                tiny.osd(view.osd(nil, why))
+            end
         end
         if next_level then
             local newest = next_level
             next_level = nil
-            return send(newest)
+            return send(newest, next_shown)
         end
         changes = changes + 1 -- a look that began before this is old
         look(function() end)  -- what the system made of it
     end)
 end
 
-local function set_level(level)
+-- `shown` shows the new level before the change runs, so a change that fails
+-- at once shows its reason after it
+local function set_level(level, shown)
     if not light then
         return
     end
     changes = changes + 1
     light.level = level
-    send(level)
     render()
+    if shown then
+        shown()
+    end
+    send(level, shown ~= nil)
 end
 
 local pending, step_waits = 0, false
@@ -186,6 +197,9 @@ local pending, step_waits = 0, false
 local function turn()
     local steps = pending
     pending = 0
+    local function show()
+        tiny.osd(view.osd(light, reason))
+    end
     if light and steps ~= 0 then
         ui.message = nil
         -- a backlight with few levels may round a step back to where it was
@@ -198,10 +212,10 @@ local function turn()
         local level = model.step(from, steps * step, light.unit)
         if level ~= light.level then
             aimed = {from = light.level, to = level}
-            set_level(level)
+            return set_level(level, show)
         end
     end
-    tiny.osd(view.osd(light, reason))
+    show()
 end
 
 -- A step up or down; while a change runs, it goes on from what the plugin set

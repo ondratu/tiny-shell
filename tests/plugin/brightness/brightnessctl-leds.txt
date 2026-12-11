@@ -1,2 +1,0 @@
-tpacpi::kbd_backlight,leds,1,50%,2
-intel_backlight,backlight,19200,40%,48000

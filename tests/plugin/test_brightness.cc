@@ -11,10 +11,11 @@
 // The brightness plugin is Lua. Some tests copy its files into a plugin of
 // their own and replace plugin.lua by a script that looks at the model, the
 // view and the parsers; the script says when it is done. The others run the
-// whole plugin with the programs of the system (brightnessctl, xbacklight,
-// backlight, wsconsctl, sysctl) replaced by scripts that print the files of
-// tests/plugin/brightness/ and write down how they were called, and /sys by a
-// directory of the test.
+// whole plugin with the programs of the system (busctl, dbus-send,
+// brightnessctl, xbacklight, backlight, wsconsctl, sysctl) replaced by scripts
+// that print the files of tests/plugin/brightness/ and write down how they were
+// called, and /sys by a directory of the test. The PATH has only these scripts,
+// so the backlight of the computer that runs the tests is never changed.
 
 namespace {
 
@@ -55,6 +56,7 @@ class BrightnessTest : public HostTest {
         fs::create_directories(sys / "intel_backlight");
         std::ofstream(sys / "intel_backlight" / "brightness") << "19200\n";
         std::ofstream(sys / "intel_backlight" / "max_brightness") << "48000\n";
+        std::ofstream(sys / "intel_backlight" / "type") << "raw\n";
         services.show_osd = [this](const tiny::wm::OsdContent& content,
                                    std::chrono::milliseconds) {
             shown.push_back(content);
@@ -115,15 +117,34 @@ class BrightnessTest : public HostTest {
         fs::permissions(path, fs::perms::owner_all);
     }
 
-    //! brightnessctl that reads the fixture and writes a change to /sys
-    void brightnessctl()
+    //! A program that writes its last argument (`prefix` and a value) to /sys
+    void setter(const std::string& name, const std::string& prefix = "",
+                const std::string& before = "")
     {
-        program("brightnessctl",
-                "case \"$*\" in\n"
-                "  *info) /bin/cat \"$F/brightnessctl.txt\" ;;\n"
-                "  *set*) for v; do :; done; "
-                "echo \"$v\" > \"$S/intel_backlight/brightness\" ;;\n"
-                "esac\n");
+        program(name, before + "for v; do :; done\necho \"${v#" + prefix +
+                              "}\" > \"$S/intel_backlight/brightness\"\n");
+    }
+
+    //! busctl of systemd that asks logind
+    void busctl(const std::string& before = "")
+    {
+        setter("busctl", "", before);
+    }
+
+    //! What busctl is called with to set `value`
+    static std::string logind(const std::string& value)
+    {
+        return "busctl call org.freedesktop.login1 "
+               "/org/freedesktop/login1/session/auto "
+               "org.freedesktop.login1.Session SetBrightness ssu backlight "
+               "intel_backlight " +
+               value + "\n";
+    }
+
+    //! Waits until the icon is in the panel
+    bool ready()
+    {
+        return loop.run_until([&] { return icons() == 1; });
     }
 
     std::string written() const
@@ -144,7 +165,7 @@ class BrightnessTest : public HostTest {
     {
         const std::string before = "tiny.platform = '" + platform +
                                    "'\n"
-                                   "require('brightnessctl').SYS = '" +
+                                   "require('sysfs').SYS = '" +
                                    sys.string() + "/'\n";
         std::stringstream main;
         main << before << std::ifstream(source / "plugin.lua").rdbuf();
@@ -210,10 +231,10 @@ class BrightnessTest : public HostTest {
     size_t base = 0; //!< the children of the panel before the plugin
 };
 
-//! The path with the fake programs first
-std::string with_first(const fs::path& bin)
+//! The path with the fake programs only
+std::string only(const fs::path& bin)
 {
-    return bin.string() + ":" + getenv("PATH");
+    return bin.string();
 }
 
 } // namespace
@@ -247,14 +268,14 @@ done()
 TEST_F(BrightnessTest, the_programs_of_the_systems_are_read)
 {
     EXPECT_TRUE(run(R"LUA(
-local light = require("brightnessctl").parse(fixture("brightnessctl.txt"))
-eq(light.name, "intel_backlight", "brightnessctl name")
-near(light.level, 0.4, "brightnessctl level")
-near(light.unit, 1 / 48000, "brightnessctl unit")
-light = require("brightnessctl").parse(fixture("brightnessctl-leds.txt"))
-eq(light.name, "intel_backlight", "a backlight, not the keyboard")
-eq(require("brightnessctl").parse("no device\n"), nil, "brightnessctl nothing")
-light = require("xbacklight").parse(fixture("xbacklight.txt"))
+local order = require("sysfs").order
+eq(table.concat(order({{name = "intel_backlight", type = "raw"}, {name = "acpi_video0", type = "firmware"},
+    {name = "dell_backlight", type = "platform"}}), " "), "acpi_video0 dell_backlight intel_backlight",
+    "the firmware, the platform, the graphic card")
+eq(table.concat(order({{name = "a"}, {name = "b", type = "raw"}, {name = "c", type = "raw"}}), " "),
+    "b c a", "an unknown type last, the same ones as they came")
+eq(#order({}), 0, "none")
+local light = require("xbacklight").parse(fixture("xbacklight.txt"))
 near(light.level, 0.4, "xbacklight level")
 eq(require("xbacklight").parse(""), nil, "xbacklight nothing")
 light = require("wsconsctl").parse(fixture("wsconsctl.txt"))
@@ -304,16 +325,14 @@ done()
 
 TEST_F(BrightnessTest, the_keys_change_the_brightness_and_show_it)
 {
-    brightnessctl();
-    const EnvVar path("PATH", with_first(bin));
+    busctl();
+    const EnvVar path("PATH", only(bin));
     start();
-    ASSERT_TRUE(wait_for("brightnessctl -m -c backlight info"));
-    wait(100ms);
+    ASSERT_TRUE(ready()) << "the icon";
     ASSERT_EQ(keys.grabbed.size(), 2u);
-    ASSERT_EQ(icons(), 1u) << "the icon";
 
     ASSERT_TRUE(keys.press("XF86MonBrightnessUp"));
-    ASSERT_TRUE(wait_for("brightnessctl -q -d intel_backlight set 21600\n"));
+    ASSERT_TRUE(wait_for(logind("21600")));
     ASSERT_FALSE(shown.empty());
     EXPECT_EQ(shown.back().text, "45%");
     EXPECT_EQ(shown.back().icon, "display-brightness");
@@ -321,11 +340,10 @@ TEST_F(BrightnessTest, the_keys_change_the_brightness_and_show_it)
     wait(200ms);
     // the next step goes on from what /sys says now
     ASSERT_TRUE(keys.press("XF86MonBrightnessDown"));
-    ASSERT_TRUE(wait_for("set 19200\n"));
+    ASSERT_TRUE(wait_for(logind("19200")));
     EXPECT_TRUE(shows("40%"));
-    // the checks read /sys, brightnessctl was asked once
-    const std::string log = written();
-    EXPECT_EQ(log.find("info"), log.rfind("info")) << log;
+    // it is read from /sys: no program was run for it
+    EXPECT_EQ(written(), logind("21600") + logind("19200"));
 
     running->stop();
     EXPECT_TRUE(keys.grabbed.empty()) << "the keys go with the plugin";
@@ -333,100 +351,96 @@ TEST_F(BrightnessTest, the_keys_change_the_brightness_and_show_it)
 
 TEST_F(BrightnessTest, the_wheel_over_the_icon_changes_the_brightness)
 {
-    brightnessctl();
-    const EnvVar path("PATH", with_first(bin));
+    busctl();
+    const EnvVar path("PATH", only(bin));
     start();
-    ASSERT_TRUE(wait_for("info"));
-    wait(100ms);
+    ASSERT_TRUE(ready());
     XEvent e = make_event(ButtonPress);
     e.xbutton.window = button();
     e.xbutton.button = Button4;
     send(button(), e);
-    ASSERT_TRUE(wait_for("set 21600\n"));
+    ASSERT_TRUE(wait_for(logind("21600")));
     EXPECT_TRUE(shows("45%"));
 }
 
 TEST_F(BrightnessTest, quick_presses_are_added_up)
 {
-    program("brightnessctl", "case \"$*\" in\n"
-                             "  *info) /bin/cat \"$F/brightnessctl.txt\" ;;\n"
-                             "  *set*) /bin/sleep 0.3 ;;\n"
-                             "esac\n");
-    const EnvVar path("PATH", with_first(bin));
+    busctl("/bin/sleep 0.3\n");
+    const EnvVar path("PATH", only(bin));
     start();
-    ASSERT_TRUE(wait_for("info"));
-    wait(100ms);
+    ASSERT_TRUE(ready());
     ASSERT_TRUE(keys.press("XF86MonBrightnessUp"));
-    ASSERT_TRUE(wait_for("set 21600\n"));
+    ASSERT_TRUE(wait_for(logind("21600")));
     for (int i = 0; i < 3; ++i) {
         ASSERT_TRUE(keys.press("XF86MonBrightnessUp"));
     }
     // 40 % + 4 * 5 %; only the newest of the waiting changes was made
-    ASSERT_TRUE(wait_for("set 28800\n"));
+    ASSERT_TRUE(wait_for(logind("28800")));
     EXPECT_EQ(shown.back().text, "60%");
-    EXPECT_EQ(written().find("set 24000"), std::string::npos) << written();
+    EXPECT_EQ(written().find("24000"), std::string::npos) << written();
 }
 
 TEST_F(BrightnessTest, the_keys_only_show_what_the_system_changed)
 {
     key_mode = "show";
-    brightnessctl();
-    const EnvVar path("PATH", with_first(bin));
+    busctl();
+    const EnvVar path("PATH", only(bin));
     start();
-    ASSERT_TRUE(wait_for("info"));
-    wait(100ms);
+    ASSERT_TRUE(ready());
     std::ofstream(sys / "intel_backlight" / "brightness") << "24000\n";
     ASSERT_TRUE(keys.press("XF86MonBrightnessUp"));
     EXPECT_TRUE(shows("50%"));
-    EXPECT_EQ(written().find("set"), std::string::npos) << written();
+    EXPECT_EQ(written(), "");
 }
 
 TEST_F(BrightnessTest, the_keys_can_be_left_to_other_programs)
 {
     key_mode = "no";
-    brightnessctl();
-    const EnvVar path("PATH", with_first(bin));
+    busctl();
+    const EnvVar path("PATH", only(bin));
     start();
-    ASSERT_TRUE(wait_for("info"));
+    ASSERT_TRUE(ready());
     EXPECT_TRUE(keys.grabbed.empty());
 }
 
 TEST_F(BrightnessTest, without_the_icon_the_keys_still_work)
 {
     icon = false;
-    brightnessctl();
-    const EnvVar path("PATH", with_first(bin));
+    busctl();
+    const EnvVar path("PATH", only(bin));
     start();
     wait(200ms);
-    EXPECT_EQ(written(), "") << "nothing is read before a key";
+    EXPECT_EQ(written(), "") << "nothing is run before a key";
     EXPECT_EQ(icons(), 0u);
     ASSERT_TRUE(keys.press("XF86MonBrightnessUp"));
-    ASSERT_TRUE(wait_for("set 21600\n"));
+    ASSERT_TRUE(wait_for(logind("21600")));
     EXPECT_TRUE(shows("45%"));
     EXPECT_EQ(icons(), 0u);
 }
 
 TEST_F(BrightnessTest, without_a_backlight_there_is_no_icon)
 {
-    program("brightnessctl", "echo 'Device not found' >&2; exit 1\n");
+    fs::remove_all(sys / "intel_backlight");
+    busctl();
     program("xbacklight", "exit 1\n");
-    const EnvVar path("PATH", with_first(bin));
+    const EnvVar path("PATH", only(bin));
     start();
     ASSERT_TRUE(wait_for("xbacklight -get"));
     wait(100ms);
     EXPECT_EQ(icons(), 0u);
     ASSERT_TRUE(keys.press("XF86MonBrightnessUp"));
-    EXPECT_TRUE(shows("brightnessctl found no backlight"));
+    EXPECT_TRUE(shows("xbacklight found no backlight"));
     EXPECT_EQ(shown.back().icon, "");
     EXPECT_EQ(shown.back().icon_under, "display-brightness");
 }
 
-TEST_F(BrightnessTest, xbacklight_is_used_without_brightnessctl)
+TEST_F(BrightnessTest, xbacklight_is_used_without_a_backlight_of_the_kernel)
 {
+    fs::remove_all(sys / "intel_backlight");
     program("xbacklight", "case \"$*\" in\n"
                           "  -get) /bin/cat \"$F/xbacklight.txt\" ;;\n"
                           "esac\n");
-    const EnvVar path("PATH", with_first(bin));
+    const EnvVar path("PATH", only(bin));
     start();
     ASSERT_TRUE(wait_for("xbacklight -get"));
     wait(100ms);
@@ -437,11 +451,12 @@ TEST_F(BrightnessTest, xbacklight_is_used_without_brightnessctl)
 
 TEST_F(BrightnessTest, after_a_failed_change_the_system_is_read_again)
 {
+    fs::remove_all(sys / "intel_backlight");
     program("xbacklight", "case \"$*\" in\n"
                           "  -get) /bin/cat \"$F/xbacklight.txt\" ;;\n"
                           "  *) exit 1 ;;\n"
                           "esac\n");
-    const EnvVar path("PATH", with_first(bin));
+    const EnvVar path("PATH", only(bin));
     start();
     ASSERT_TRUE(wait_for("xbacklight -get"));
     wait(100ms);
@@ -461,12 +476,100 @@ TEST_F(BrightnessTest, after_a_failed_change_the_system_is_read_again)
     EXPECT_EQ(written().find("-set 50"), std::string::npos);
 }
 
+TEST_F(BrightnessTest, without_busctl_logind_is_asked_by_dbus_send)
+{
+    setter("dbus-send", "uint32:");
+    const EnvVar path("PATH", only(bin));
+    start();
+    ASSERT_TRUE(ready());
+    ASSERT_TRUE(keys.press("XF86MonBrightnessUp"));
+    ASSERT_TRUE(wait_for(
+            "dbus-send --system --print-reply --dest=org.freedesktop.login1 "
+            "/org/freedesktop/login1/session/auto "
+            "org.freedesktop.login1.Session.SetBrightness string:backlight "
+            "string:intel_backlight uint32:21600\n"));
+    EXPECT_TRUE(shows("45%"));
+}
+
+TEST_F(BrightnessTest, when_logind_refuses_brightnessctl_changes_it)
+{
+    program("busctl", "echo 'Access denied' >&2; exit 1\n");
+    setter("dbus-send", "uint32:");
+    setter("brightnessctl");
+    const EnvVar path("PATH", only(bin));
+    start();
+    ASSERT_TRUE(ready());
+    ASSERT_TRUE(keys.press("XF86MonBrightnessUp"));
+    ASSERT_TRUE(wait_for("brightnessctl -q -d intel_backlight set 21600\n"));
+    EXPECT_TRUE(shows("45%"));
+    wait(200ms);
+    // the one that worked is asked first the next time
+    ASSERT_TRUE(keys.press("XF86MonBrightnessUp"));
+    ASSERT_TRUE(wait_for("set 24000\n"));
+    const std::string log = written();
+    EXPECT_EQ(log.find("busctl"), log.rfind("busctl")) << log;
+    EXPECT_EQ(log.find("dbus-send"), std::string::npos)
+            << "logind is asked once";
+}
+
+TEST_F(BrightnessTest, a_refusal_of_logind_tells_what_to_install)
+{
+    program("busctl", "exit 1\n");
+    const EnvVar path("PATH", only(bin));
+    start();
+    ASSERT_TRUE(ready());
+    ASSERT_TRUE(keys.press("XF86MonBrightnessUp"));
+    EXPECT_TRUE(shows("busctl failed; install brightnessctl to change the "
+                      "brightness"));
+}
+
+TEST_F(BrightnessTest, xbacklight_changes_it_when_nothing_else_can)
+{
+    program("xbacklight", "exit 0\n");
+    const EnvVar path("PATH", only(bin));
+    start();
+    ASSERT_TRUE(ready());
+    ASSERT_TRUE(keys.press("XF86MonBrightnessUp"));
+    ASSERT_TRUE(wait_for("xbacklight -set 45\n"));
+    EXPECT_TRUE(shows("45%"));
+    EXPECT_EQ(written().find("-get"), std::string::npos)
+            << "read in /sys: " << written();
+}
+
+TEST_F(BrightnessTest,
+       a_backlight_that_can_not_be_read_gives_the_turn_to_the_next)
+{
+    // the one of the firmware comes first, but it has no levels here
+    fs::create_directories(sys / "acpi_video0");
+    std::ofstream(sys / "acpi_video0" / "type") << "firmware\n";
+    std::ofstream(sys / "acpi_video0" / "brightness") << "0\n";
+    std::ofstream(sys / "acpi_video0" / "max_brightness") << "0\n";
+    busctl();
+    const EnvVar path("PATH", only(bin));
+    start();
+    ASSERT_TRUE(ready());
+    ASSERT_TRUE(keys.press("XF86MonBrightnessUp"));
+    EXPECT_TRUE(wait_for(logind("21600")));
+}
+
+TEST_F(BrightnessTest,
+       a_backlight_that_nothing_can_change_has_an_icon_that_says_why)
+{
+    const EnvVar path("PATH", only(bin));
+    start();
+    ASSERT_TRUE(ready())
+            << "the backlight of the kernel is read without a program";
+    ASSERT_TRUE(keys.press("XF86MonBrightnessUp"));
+    EXPECT_TRUE(shows("Install brightnessctl to change the brightness"));
+    EXPECT_EQ(shown.back().icon_under, "display-brightness");
+}
+
 TEST_F(BrightnessTest, the_backlight_of_freebsd)
 {
     program("backlight", "case \"$*\" in\n"
                          "  -q) /bin/cat \"$F/backlight.txt\" ;;\n"
                          "esac\n");
-    const EnvVar path("PATH", with_first(bin));
+    const EnvVar path("PATH", only(bin));
     start("freebsd");
     ASSERT_TRUE(wait_for("backlight -q"));
     wait(100ms);
@@ -483,7 +586,7 @@ TEST_F(BrightnessTest, the_display_of_openbsd)
                          "  display.brightness) /bin/cat "
                          "\"$F/wsconsctl.txt\" ;;\n"
                          "esac\n");
-    const EnvVar path("PATH", with_first(bin));
+    const EnvVar path("PATH", only(bin));
     start("openbsd");
     ASSERT_TRUE(wait_for("wsconsctl display.brightness\n"));
     wait(100ms);
@@ -509,7 +612,7 @@ TEST_F(BrightnessTest, the_acpi_output_of_netbsd)
     program("sysctl", "case \"$*\" in\n"
                       "  hw.acpi) /bin/cat \"$F/sysctl-acpi.txt\" ;;\n"
                       "esac\n");
-    const EnvVar path("PATH", with_first(bin));
+    const EnvVar path("PATH", only(bin));
     start("netbsd");
     ASSERT_TRUE(wait_for("sysctl hw.acpi\n"));
     wait(100ms);
@@ -525,7 +628,7 @@ TEST_F(BrightnessTest, on_openbsd_the_keys_only_show_it_by_default)
                          "  display.brightness) /bin/cat "
                          "\"$F/wsconsctl.txt\" ;;\n"
                          "esac\n");
-    const EnvVar path("PATH", with_first(bin));
+    const EnvVar path("PATH", only(bin));
     start("openbsd");
     ASSERT_TRUE(wait_for("wsconsctl display.brightness\n"));
     wait(100ms);
@@ -539,7 +642,7 @@ TEST_F(BrightnessTest, on_openbsd_a_light_that_can_not_be_read_shows_nothing)
 {
     program("xbacklight", "exit 1\n");
     program("wsconsctl", "exit 1\n"); // no right to /dev/ttyC0
-    const EnvVar path("PATH", with_first(bin));
+    const EnvVar path("PATH", only(bin));
     start("openbsd");
     ASSERT_TRUE(wait_for("wsconsctl display.brightness\n"));
     for (int i = 0; i < 2; ++i) {
@@ -562,7 +665,7 @@ TEST_F(BrightnessTest, the_reason_of_freebsd_is_told)
 {
     program("backlight", "exit 1\n");
     program("xbacklight", "exit 1\n");
-    const EnvVar path("PATH", with_first(bin));
+    const EnvVar path("PATH", only(bin));
     start("freebsd");
     ASSERT_TRUE(wait_for("xbacklight -get"));
     wait(100ms);
@@ -573,10 +676,10 @@ TEST_F(BrightnessTest, the_reason_of_freebsd_is_told)
 TEST_F(BrightnessTest, a_key_that_another_program_has_is_told)
 {
     keys.refuse = true;
-    brightnessctl();
-    const EnvVar path("PATH", with_first(bin));
+    busctl();
+    const EnvVar path("PATH", only(bin));
     start();
-    ASSERT_TRUE(wait_for("info"));
+    ASSERT_TRUE(ready());
     EXPECT_TRUE(logged("the key XF86MonBrightnessUp is not taken: another "
                        "program has the key"));
 }
