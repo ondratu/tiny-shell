@@ -12,19 +12,14 @@ How to build, install and try tiny-shell, and on which systems it runs.
 | DragonFly BSD | Should work (X11 only), not tested |
 | Wayland       | Not planned, X11 on Xorg only |
 
-tiny-shell needs nothing from the system but the X libraries: no D-Bus, no
-systemd, no GLib and no GPU features. Lua is used for the [plugins](plugins.md)
-and libdbus-1 for what needs D-Bus when they are installed, and neither is
-needed without them.
+tiny-shell needs only the X libraries; no systemd, no GLib, no GPU. Lua (for
+the plugins), D-Bus and PAM are optional.
 
 ## Building
 
 Requirements: a C++17 compiler, GNU make, `pkg-config` and the development files
-of `x11`, `xft`, `xrender` and `xext`, and `xrandr` and `xinerama` for several
-monitors (they are used when they are installed; `make RANDR=0 XINERAMA=0`
-builds without them and the whole screen is one monitor), and `xcursor` for the
-cursor theme (`libxcursor-dev`; `make XCURSOR=0` builds without it and the
-pointer has the shapes of the X server).
+of `x11`, `xft`, `xrender` and `xext`; `xrandr`, `xinerama` (several monitors)
+and `xcursor` (the pointer theme) are used when they are installed.
 
 ```sh
 sudo apt install build-essential pkg-config \
@@ -33,17 +28,11 @@ sudo apt install build-essential pkg-config \
 
 make                 # build/tiny-shell, tiny-settings, tiny-fonts, tiny-about, tiny-wallpaper, tiny-lock
 make release         # the same, small and stripped, into build-release/
-make DEBUG=1         # into build-debug/, with the debugging information (-Og -g), much bigger,
-                     # and with diagnostic messages on stderr (TINY_LOG)
+make DEBUG=1         # into build-debug/, with debugging information and messages
 ```
 
-`make deps` (`gmake deps` on the BSD systems) prints every library that the
-build needs or can use: its version or `MISSING`, and what a build would do with
-it (`BROKEN`, or `MISSING` with an older `pkg-config`, can also be a package
-whose own requirements are missing, `pkg-config --print-errors --exists NAME`
-says which). It builds nothing and does not stop at a missing library, so it
-tells what to install. Give it the variables of your build (`make deps LUA=no`),
-and `PKG_CONFIG_PATH` where the build needs it.
+`make deps` (`gmake deps` on the BSD systems) lists the libraries that the
+build needs or can use, and which of them are missing.
 
 The names of the packages on other systems:
 
@@ -60,34 +49,17 @@ On the BSD systems the program of GNU make is `gmake`:
 | OpenBSD | X11 is a part of the base system; `pkg_add gmake`, then `PKG_CONFIG_PATH=/usr/X11R6/lib/pkgconfig gmake` |
 | NetBSD | X11 is a part of the base system; `pkgin install gmake pkgconf`, then `PKG_CONFIG_PATH=/usr/X11R7/lib/pkgconfig gmake PAM=no` |
 
-`PAM=no` is there because PAM refuses the password of an ordinary user on these
-systems, see [Screen lock](lock.md#where-pam-is). To restart, shut down or
-suspend the computer from the main menu a user needs rights, see
-[Restart, shutdown and sleep](configuration.md#restart-shutdown-and-sleep).
+`PAM=no` is there because PAM can't check the password of an ordinary user on
+these systems, see [Screen lock](lock.md#how-the-password-is-checked).
 
-Lua 5.3 or newer is optional too, and used by default when `pkg-config` finds it:
-with `liblua5.4-dev` (Debian and Ubuntu), `lua-devel` (Fedora), `lua5.4-dev`
-(Alpine), `lua54` (FreeBSD and `lang/lua54` of pkgsrc on NetBSD) or `lua-5.4`
-(OpenBSD) installed, `make` builds the [plugins](plugins.md) of the panel
-(`make LUA=no` does not, `make LUA=yes` insists on Lua). Without Lua the
-shell is built without plugins and the build says so. The plugin code is about
-80 kB of the program; Lua itself is a shared library of the system.
+The optional libraries are used when they are found; `=no` builds without them,
+`=yes` fails when they are missing:
 
-D-Bus is optional in the same way: with `libdbus-1-dev` (Debian and Ubuntu),
-`dbus-devel` (Fedora), `dbus-dev` (Alpine), `dbus` (FreeBSD, OpenBSD, and
-`sysutils/dbus` of pkgsrc on NetBSD) installed, `make` builds the shell with it
-(`make DBUS=no` does not, `make DBUS=yes` insists on it). It is what the shell
-needs for the [status icons of modern
-applications](configuration.md#status-icons-of-applications) and for [videos
-that keep the display on](configuration.md#videos-and-presentations) (the
-session bus), and to work with
-[logind](configuration.md#restart-shutdown-and-sleep) of systemd or elogind (the
-system bus). Without it the build says so. At run time
-no bus is needed.
-
-PAM is optional: with `libpam0g-dev` (Debian and Ubuntu), `pam-devel` (Fedora) or
-`linux-pam-dev` (Alpine) installed, `make` builds the screen lock with it
-(`make PAM=no` does not, `make PAM=yes` insists on it). See [Screen lock](lock.md).
+| Variable | Debian, Ubuntu | Fedora | Alpine | BSD | What it adds |
+| -------- | -------------- | ------ | ------ | --- | ------------ |
+| `LUA` | `liblua5.4-dev` | `lua-devel` | `lua5.4-dev` | `lua54`, `lua-5.4` | the [plugins](plugins.md) |
+| `DBUS` | `libdbus-1-dev` | `dbus-devel` | `dbus-dev` | `dbus` | [status icons](configuration.md#status-icons-of-applications), videos that keep the display on, [logind](configuration.md#restart-shutdown-and-sleep) |
+| `PAM` | `libpam0g-dev` | `pam-devel` | `linux-pam-dev` | (use `PAM=no`) | the password of the [screen lock](lock.md) through PAM |
 
 ## Installation
 
@@ -97,46 +69,15 @@ make install PREFIX=/usr DESTDIR=/tmp/stage   # a package: /tmp/stage/usr/...
 sudo make uninstall               # the same PREFIX
 ```
 
-It installs the programs into `bin/` and the contents of `data/` into `share/`.
-No program gets a special mode: where the screen lock needs `tiny-lock-pwcheck`
-to read the hash of the password (no PAM, or a BSD system), run `sudo make
-install-setuid`, see [Screen lock](lock.md#tiny-lock-pwcheck-and-its-rights).
-The caches of icons and desktop files (`gtk-update-icon-cache`,
-`update-desktop-database`) are refreshed only when those tools are installed;
-tiny-shell does not need them.
-The files:
-
-- `share/tiny-shell/icons/white` and `black`: the symbolic icons of the shell.
-  The shell paints them with the color of the text, so it reads the `white`
-  ones; the `black` ones are for other programs. The Icon Naming Specification
-  names are used (`start-here` is the logo, `window-close`, `view-app-grid`,
-  `application-x-executable` is the icon of an application that has none), and
-  four names are the shell's own: `window`, `window-shade`, `window-switch` and
-  `workspace-switcher`. Without the files the shell draws the symbols as before.
-  `tools/icons/gen_icons.py` makes the set.
-- `share/icons/hicolor/scalable/apps`: `tiny-shell`, `tiny-settings` and
-  `tiny-fonts`, the icons of the windows of the programs.
-- `share/applications`: the desktop files of `tiny-settings`, `tiny-fonts` and
-  `tiny-about`, so that the launcher lists the first two and the dock finds the
-  icons of their windows (`StartupWMClass`).
-- `bin/tiny-shell-session`, the script that starts a session, and
-  `share/xsessions/tiny-shell.desktop`, which puts "Tiny Shell" in the list of
-  sessions of the display managers (see the section below).
-- `share/tiny-shell/plugins`: the plugins that come with the shell (the battery,
-  the network, the system monitor and the weather), see [Plugins](plugins.md).
-- `share/backgrounds/tiny-shell`: the wallpapers, the hazel by day and the hazel
-  by night (JPEG, 1920x1080), which are the defaults of the light and the dark
-  style.
-
-The files are searched in `$XDG_DATA_HOME`, `$XDG_DATA_DIRS` and
-`/usr/local/share`. To try the shell from the build directory with the data from
-the repository, run it with `XDG_DATA_DIRS=$PWD/data:/usr/share` and `build` in
-the `PATH` (the script `tools/run-xephyr.sh` does it).
+It installs the programs, the icons, the desktop files, the plugins, the
+wallpapers and the session for display managers. Where the screen lock needs
+`tiny-lock-pwcheck` (no PAM, the BSD systems), run also
+`sudo make install-setuid`, see [Screen lock](lock.md#how-the-password-is-checked).
 
 ## Programs that are used at run time
 
-None of them is needed to build or to start the shell. A missing one only takes
-away what is in the second column.
+None of them is needed to start the shell; a missing one takes away only what
+the second column says.
 
 | Program | What needs it |
 | ------- | ------------- |
@@ -150,8 +91,8 @@ away what is in the second column.
 | `curl` | the weather plugin |
 | `pactl`, or `wpctl` with `pw-dump` and `pw-cli`, or `amixer` | the volume plugin on Linux |
 | `mixer` (or `pactl`), `sndioctl`, `mixerctl` and `audiocfg` | the volume plugin on FreeBSD, OpenBSD and NetBSD |
-| `busctl` or `dbus-send` (logind), or `brightnessctl` | changing the brightness on Linux (the brightness plugin reads it in `/sys`; `xbacklight` without a backlight there) |
-| `backlight`, `wsconsctl`, `sysctl`, `xbacklight` | the brightness plugin on FreeBSD, OpenBSD and NetBSD (`xbacklight` where X has the backlight) |
+| `busctl` or `dbus-send` (logind), or `brightnessctl` | the brightness plugin on Linux |
+| `backlight`, `wsconsctl`, `sysctl`, `xbacklight` | the brightness plugin on FreeBSD, OpenBSD and NetBSD |
 | `nmcli` | the network plugin on Linux: connecting and the Wi-Fi networks |
 | `ip`, `iw` | the network plugin on Linux without NetworkManager |
 | `ifconfig`, `netstat` | the network and system monitor plugins on the BSD systems |
@@ -159,11 +100,9 @@ away what is in the second column.
 | `gtk-update-icon-cache` | `make install` refreshes the cache of the icons when it is there |
 | `update-desktop-database` | `make install` refreshes the cache of the desktop files when it is there |
 
-Where to get them. For the BSD systems a cell has the name of the package and, in
-brackets, its place in the ports (pkgsrc on NetBSD). **base** is a part of the
-system (on OpenBSD and NetBSD with the X sets), so there is nothing to install;
-so are all the programs of the BSD plugins above (`pactl` on FreeBSD comes with
-the package `pulseaudio`).
+The packages; for the BSD systems with their place in the ports (pkgsrc on
+NetBSD). **base** is a part of the system, as are the programs of the BSD
+plugins.
 
 | Program | Debian and Ubuntu | FreeBSD | OpenBSD | NetBSD |
 | ------- | ----------------- | ------- | ------- | ------ |
@@ -188,27 +127,21 @@ the package `pulseaudio`).
 
 ## Trying it
 
-The safest way is a nested X server. The script builds the window manager and
-starts it in `Xephyr` with a session from `local/xinitrc`, which it creates from
-[examples/xinitrc](https://github.com/ondratu/tiny-shell/blob/master/examples/xinitrc) on the first run (`local/` is not in git,
-so you can change it freely; see the script for `local/env.sh`):
+Try it in a nested X server first, from the source tree:
 
 ```sh
 tools/run-xephyr.sh
 ```
 
-To use tiny-shell as your real window manager, see
-[the session section below](#starting-a-session). Set `scale` in the section `[display]` (for example `1.5` or `2`) of the
-configuration file to scale the theme on a high-DPI screen.
+The session is in `local/xinitrc`, made from
+[examples/xinitrc](https://github.com/ondratu/tiny-shell/blob/master/examples/xinitrc)
+on the first run. On a high-DPI screen set `[display] scale` (`1.5`, `2`).
 
 ## Starting a session
 
-**A display manager** (GDM, LightDM, SDDM, XDM...) lists "Tiny Shell" among the
-sessions after `make install` (the file `share/xsessions/tiny-shell.desktop`).
-Choose it on the login screen. Some display managers read the list only when
-they start, so restart one that does not show it. A display manager that does
-not look in `PREFIX/share/xsessions` needs the file in `/usr/share/xsessions`
-(install with `PREFIX=/usr`).
+**A display manager** (GDM, LightDM, SDDM...) lists "Tiny Shell" among the
+sessions after `make install`. A display manager that does not look in
+`PREFIX/share/xsessions` needs `PREFIX=/usr`.
 
 **startx or xinit:** end `~/.xinitrc` with
 
@@ -216,14 +149,7 @@ not look in `PREFIX/share/xsessions` needs the file in `/usr/share/xsessions`
 exec tiny-shell-session
 ```
 
-Both ways run the script `tiny-shell-session`, which
-
-- sets `XDG_CURRENT_DESKTOP=tiny-shell` (unless the display manager did),
-- adds `~/.local/bin` to `PATH` and the usual directories to `XDG_DATA_DIRS`, so
-  the launcher finds the programs and applications that you installed,
-- reads [`~/.config/tiny-shell/environment`](session.md#the-environment-file),
-- starts a D-Bus session bus when the system has none and `dbus-run-session` is
-  installed, and
-- starts `tiny-shell`; the session ends when it does.
-
-Arguments of the script are passed to `tiny-shell`.
+Both run `tiny-shell-session`, which sets `XDG_CURRENT_DESKTOP`, adds
+`~/.local/bin` to `PATH`, reads
+[`~/.config/tiny-shell/environment`](session.md#the-environment-file), starts a
+D-Bus session bus when there is none, and starts `tiny-shell`.

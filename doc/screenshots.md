@@ -5,19 +5,15 @@ it in full size.
 
 ## The desktop
 
-The panel with the main menu and the clock, a window and the dock with the
-icons of the running applications. The light style, which is the style of the
-day, with the hazel by day as the wallpaper:
+The light style:
 
 ![The desktop of tiny-shell, the light style](static/screenshots/desktop-day.png)
 
-The dark style, which is the default, with the hazel by night as the wallpaper.
-The title bars of the windows are dark too:
+The dark style, the default:
 
 ![The desktop of tiny-shell, the dark style](static/screenshots/desktop-night.png)
 
-The panel and the dock have a style of their own (`[panel] style` and
-`[dock] style`): here they are dark over the light style of the theme.
+A dark panel and dock over the light style:
 
 ![A light theme with a dark panel and a dark dock](static/screenshots/desktop-mixed.png)
 
@@ -26,9 +22,6 @@ The panel and the dock have a style of their own (`[panel] style` and
 ![The main menu](static/screenshots/menu.png)
 
 ## The menu of the applications
-
-The button Applications next to the logo: the groups at the left, the
-applications of the group under the pointer at the right.
 
 ![The menu of the applications](static/screenshots/applications.png)
 
@@ -46,18 +39,14 @@ Alt+Tab shows an icon and the name of every running application.
 
 ![tiny-settings](static/screenshots/settings.png)
 
-What has a page of its own shows a summary and a button; the section Plugins is
-the list of the plugins itself.
-
 ![tiny-settings, the section Keyboard](static/screenshots/settings-keyboard.png)
 
 ![tiny-settings, the section Plugins](static/screenshots/settings-plugins.png)
 
 ## Plugins
 
-The mixer of the volume plugin and what the wheel over its icon shows at the
-bottom of the screen; the other plugins have their pictures in
-[Plugins](plugins.md).
+The volume mixer and the volume shown at the bottom of the screen; the other
+plugins are in [Plugins](plugins.md).
 
 ![The mixer of the volume plugin](static/screenshots/plugin-volume-dark.png)
 

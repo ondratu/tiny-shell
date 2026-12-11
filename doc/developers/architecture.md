@@ -52,6 +52,10 @@
 - **Quiet by default.** A message for developers ("unhandled property") is
   written with `TINY_LOG()`, which prints only in a `make DEBUG=1` build. A
   problem the user can act on goes to `tiny::error()`.
+- **Private messages only where no standard exists.** `tiny-settings` asks the
+  shell to show the numbers of the monitors and to read `[monitors]` again
+  with the client message `_TINY_SHELL_MONITORS`; `tiny-shell --reload` finds
+  the shell through `_NET_SUPPORTING_WM_CHECK`.
 - **Standards are data.** Atoms, window types and states are listed in one
   place (`display.h`). Do not spread `XInternAtom` calls over the code.
 - **D-Bus is a guest.** Everything that uses it has to work, or to leave its

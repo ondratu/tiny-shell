@@ -53,6 +53,13 @@ so they do not install the system on every run and a down mirror of a package
 does not break them. The workflow `ci-image.yml` builds the image when the
 Dockerfile changes and every week; add a package for a job to the Dockerfile.
 
+`make examples` builds `build/examples/tray_icon`, a program with an icon in
+the system tray and a menu with Quit, to try the tray:
+
+```sh
+XDG_DATA_DIRS=$PWD/data:/usr/share build/examples/tray_icon
+```
+
 ## Tests
 
 Tests live in `tests/`, which mirrors `lib/` (`tests/test_deps.sh` tests

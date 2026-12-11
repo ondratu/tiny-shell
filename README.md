@@ -4,9 +4,9 @@ A very small and light window manager and desktop shell for X11, written
 directly on top of Xlib.
 
 *tiny-shell* is meant to be a tiny alternative to GNOME Shell: a reparenting
-window manager with a panel, a dock, a menu and a launcher, in a few thousand
-lines of C++ that depend on nothing but libX11 and a couple of light X
-libraries. It targets embedded Linux systems that run Xorg, and it is also a
+window manager with a panel, a dock, a menu and a launcher, in C++ that
+needs nothing but libX11 and a couple of light X libraries (Lua and D-Bus are
+optional). It targets embedded Linux systems that run Xorg, and it is also a
 proof of concept: a way to learn Xlib properly and to squeeze out of it as much
 as it can give.
 
@@ -43,11 +43,11 @@ The documentation is in [doc/](doc/) and is published as a web site at
 | ---- | ------------- |
 | [Installation](doc/install.md) | requirements, build, install, trying it in a nested X server |
 | [Using the shell](doc/usage.md) | the panel, the dock, the launcher, the window menu, the keys |
-| [Configuration](doc/configuration.md) | the ini file, XSETTINGS, the tray and the status icons, sleep and logind, the power saving of the display, monitors, the command line |
+| [Configuration](doc/configuration.md) | the ini file and what it can change |
 | [Applications](doc/applications.md) | `tiny-settings`, `tiny-fonts`, `tiny-about`, `tiny-wallpaper` |
-| [Plugins](doc/plugins.md) | Lua plugins of the panel (the battery, the network, the volume, the brightness, the system monitor, the theme, the weather), where they are, how to switch them on and set them |
-| [The session](doc/session.md) | starting a session, the autostart programs and their switches, logout that lets programs save their work |
-| [Screen lock](doc/lock.md) | `tiny-lock`: the password of the system, locking when idle, PAM, fingerprints, systems without PAM |
+| [Plugins](doc/plugins.md) | the plugins of the panel and how to switch and set them |
+| [The session](doc/session.md) | starting a session, the autostart programs, logout |
+| [Screen lock](doc/lock.md) | `tiny-lock`, locking when idle, how the password is checked |
 | [Features](doc/features.md) | everything that is implemented |
 | [Comparison](doc/comparison.md) | tiny-shell next to Openbox, Blackbox, Fluxbox, LXDE, Xfce and GNOME |
 | [Roadmap](doc/roadmap.md) | what is planned |
@@ -55,16 +55,13 @@ The documentation is in [doc/](doc/) and is published as a web site at
 
 ## What it is not
 
-- Not a desktop environment. No full session manager (it only starts the
-  programs of the autostart and asks the programs to close when you log out) and
-  no desktop icons. The only programs are small ones for the settings, the
-  fonts, the wallpaper and the screen lock.
+- Not a desktop environment. No file manager and no desktop icons. The session
+  starts the autostart programs and lets them save their work at logout, but
+  it does not restore them at the next login (not decided yet, see the
+  [roadmap](doc/roadmap.md)).
 - Not a compositor. No transparency, shadows or animations.
 - Not a Wayland compositor and not planned to be one. X11 on Xorg only.
-- Not themable to the last pixel. There are two looks, dark and light, each with
-  a wallpaper of its own (a hazel tree by day and by night), and the panel and
-  the dock can keep a look of their own in any theme (the bar of the dock can
-  also be half height or missing, the icons are cut to their shape). They can
+- Not themable to the last pixel. There are two looks, dark and light, which can
   be scaled and configured within reason.
 
 ## Quick start

@@ -4,9 +4,9 @@ A very small and light window manager and desktop shell for X11, written
 directly on top of Xlib.
 
 *tiny-shell* is meant to be a tiny alternative to GNOME Shell: a reparenting
-window manager with a panel, a dock, a menu and a launcher, in a few thousand
-lines of C++ that depend on nothing but libX11 and a couple of light X
-libraries. It targets embedded Linux systems that run Xorg, and it is also a
+window manager with a panel, a dock, a menu and a launcher, in C++
+that needs nothing but libX11 and a couple of light X libraries (Lua and D-Bus
+are optional). It targets embedded Linux systems that run Xorg, and it is also a
 proof of concept: a way to learn Xlib properly and to squeeze out of it as much
 as it can give.
 
@@ -32,8 +32,10 @@ is planned.
 
 ## What it is not
 
-- Not a desktop environment. No file manager, full session manager or desktop
-  icons (use an external tool such as idesk if you need them).
+- Not a desktop environment. No file manager and no desktop icons. The session
+  starts the autostart programs and lets them save their work at logout, but
+  it does not restore them at the next login (not decided yet, see the
+  [roadmap](roadmap.md)).
 - Not a compositor. No transparency, shadows or animations.
 - Not a Wayland compositor and not planned to be one. X11 on Xorg only.
 - Not a replacement for a full GNOME or KDE session on a desktop computer.
@@ -59,7 +61,7 @@ is planned.
   the widgets and the shell
 - [Xlib](https://www.x.org/releases/current/doc/libX11/libX11/libX11.html), Xft
   (with fontconfig and FreeType, which Xft needs anyway), Xrender and Xext (the
-  SYNC extension); nothing else is needed to run it
+  SYNC extension); Lua for the plugins and libdbus-1 are optional
 - Tests use [googletest](https://github.com/google/googletest) and Xvfb
 
 ## License
