@@ -30,16 +30,6 @@ wont.md (what was judged and left out on purpose).
   process that holds the keyboard), or the picture is drawn by `tiny-wallpaper`
   into a pixmap that the lock uses.
 
-## Keys of brightness and volume
-
-- **What:** the keys `XF86MonBrightness*` and `XF86Audio*` change the brightness
-  and the volume. A key is only a request: the work is done by a command
-  (`brightnessctl`, `wpctl`, `amixer`) that a setting names, as `[commands]
-  lock` does, so the shell would not link anything new. The on-screen display
-  of the plugins (`lib/wm/osd.*`) can show the new value; the volume plugin has
-  the wheel over its icon but does not take the keys.
-- **Status:** not decided. Today a program like `xbindkeys` can do it.
-
 ## Accessibility
 
 - **What:** sticky and slow keys, high contrast, a larger cursor, a magnifier;

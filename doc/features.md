@@ -168,6 +168,9 @@ comparison with other window managers is in the [comparison](comparison.md).
     it (and the mute keys mute the output and the microphone), a click opens a mixer
     with the balance, the microphone, the programs that play and the choice of
     the device;
+  - the brightness: the keys of the brightness change it and show it, and on
+    a computer with a backlight a sun in the panel changes it by the wheel and
+    opens a slider (the icon can be switched off);
   - the theme: a moon or a sun that shows the style in use (a half circle for
     the style by the time of day); a click goes through the dark colors, the
     light colors and the time of day;

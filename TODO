@@ -192,7 +192,8 @@ next steps:
   the end).
 - Lua plugins, what is left after the first version (see
   doc/developers/plugins.md for what is there):
-  - The interface: `tiny.bind(keys, action)` and `tiny.action(name, fn)` (the
+  - The interface: `tiny.bind(keys, action)` for the keys other than the
+    special ones that `tiny.on_key` takes, and `tiny.action(name, fn)` (the
     ActionRegistry; after key bindings), window events (`on_manage`, `on_focus`,
     `on_title`) with read-only window information, a switch in the window of a
     widget (rows, a field to type in, scrolling and the faders of a mixer are

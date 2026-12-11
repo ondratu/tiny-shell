@@ -641,6 +641,10 @@ enabled = yes
 percent = no
 interval = 60
 
+[plugin.brightness]
+icon = no
+keys = show
+
 [plugin.network]
 enabled = yes
 ssid = yes
