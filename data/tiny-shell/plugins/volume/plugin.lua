@@ -58,6 +58,7 @@ local running = 0        -- how many of them
 local balances = {}      -- the balance of a device that is silent now
 local window_timer
 local wheel_device       -- the output in use as it was changed the last time
+local mic_device         -- the microphone as a mute key changed it the last time
 local ui = {on = {}}
 
 function ui.balance_of(dev)
@@ -257,6 +258,8 @@ local function set_mute(dev, muted)
     changes = changes + 1
     if dev.default and dev.kind == "sink" then
         wheel_device = dev
+    elseif dev.kind == "source" or dev.capture then
+        mic_device = dev
     end
     copies(dev, function(one) one.muted = muted end)
     local use = backend
@@ -418,8 +421,12 @@ local function with_output(fn)
     end
 end
 
--- The input in use, or nil without one
+-- The input in use (as the plugin set it while its changes run), or nil
+-- without one
 local function with_input(fn)
+    if mic_device and changing(mic_device) then
+        return fn(mic_device)
+    end
     local function ask()
         if not backend then
             return fn(nil)
@@ -435,27 +442,37 @@ local function with_input(fn)
     end
 end
 
-local function toggle_output()
-    with_output(function(dev)
-        if dev and dev.can_mute ~= false then
-            ui.message = nil
-            set_mute(dev, not dev.muted)
-            refresh_window()
+-- A mute key switches the device that `with` finds; the presses made while
+-- it is being found are counted, so two quick presses leave it as it was
+-- (two late answers would both switch what the first one saw). A held key
+-- would switch it on and off: its repeats are ignored.
+local function toggler(with, osd)
+    local presses, finding = 0, false
+    return function(repeat_)
+        if repeat_ then
+            return
         end
-        tiny.osd(view.osd(dev))
-    end)
+        presses = presses + 1
+        if finding then
+            return
+        end
+        finding = true
+        with(function(dev)
+            finding = false
+            local switch = presses % 2 == 1
+            presses = 0
+            if switch and dev and dev.can_mute ~= false then
+                ui.message = nil
+                set_mute(dev, not dev.muted)
+                refresh_window()
+            end
+            tiny.osd(osd(dev))
+        end)
+    end
 end
 
-local function toggle_input()
-    with_input(function(dev)
-        if dev and dev.can_mute ~= false then
-            ui.message = nil
-            set_mute(dev, not dev.muted)
-            refresh_window()
-        end
-        tiny.osd(view.mic_osd(dev))
-    end)
-end
+local toggle_output = toggler(with_output, view.osd)
+local toggle_input = toggler(with_input, view.mic_osd)
 
 -- The system changed it on its own (the kernel of OpenBSD does): the plugin
 -- only shows what it is now, a moment later
@@ -493,7 +510,13 @@ local KEYS = {
     },
 }
 
-for name, fn in pairs(KEYS[tiny.setting("keys")] or {}) do
+-- the kernel of OpenBSD changes it on its own: changed twice would be two
+-- steps for one press
+local key_mode = tiny.setting("keys")
+if key_mode == "auto" then
+    key_mode = tiny.platform == "openbsd" and "show" or "change"
+end
+for name, fn in pairs(KEYS[key_mode] or {}) do
     local ok, why = tiny.on_key(name, fn)
     if not ok then
         tiny.log("the key " .. name .. " is not taken: " .. why)
