@@ -12,7 +12,7 @@ Six plugins come with tiny-shell:
 | **Battery** | A battery with the percentage next to it. The icon follows the charge (full, good, low, empty) and has a bolt while the computer is on mains (charging or full). A click shows the state in words. Linux, FreeBSD, OpenBSD and NetBSD; a computer without a battery shows nothing. | yes |
 | **Network** | The connection of the computer: a cable, or the Wi-Fi with the strength of its signal. A click lists every adapter with its addresses and speed and the Wi-Fi networks in range, and lets you connect, disconnect and turn an adapter off. Below is what each system can do. | yes |
 | **System monitor** | The load of the computer: the processor, the memory, the swap and the network, each as a button with an icon and a number that you can switch off alone. A click opens the details. Linux, FreeBSD, OpenBSD and NetBSD. See below. | no |
-| **Volume** | The speaker with the level of the volume. The wheel over it changes the volume and shows it on the screen; a click opens a mixer with the output and its balance, the microphone, the programs that play and the choice of the devices. Without sound the icon stays, dimmed. Linux, FreeBSD, OpenBSD and NetBSD. See below. | yes |
+| **Volume** | The speaker with the level of the volume. The wheel over it and the keys of the volume change the volume and show it on the screen; a click opens a mixer with the output and its balance, the microphone, the programs that play and the choice of the devices. Without sound the icon stays, dimmed. Linux, FreeBSD, OpenBSD and NetBSD. See below. | yes |
 | **Theme** | A button with a moon (the dark colors), a sun (the light ones) or a half circle (the colors by the time of day). A click changes to the next one at once. See below. | no |
 | **Weather** | The symbol of the weather and the temperature, from [open-meteo.com](https://open-meteo.com/) (free, no account; needs `curl`). A click opens a window like the one of GNOME: the town, the weather now, the feeling, the humidity, the wind, the pressure and the forecast for the next five days. Nothing changes by itself. | no, it needs a town first |
 
@@ -166,6 +166,13 @@ down.
 ![The on-screen display of the volume, the light style](static/screenshots/osd-volume-light.png)
 ![The on-screen display of the volume, the dark style](static/screenshots/osd-volume-dark.png)
 
+**The keys of the volume** of a keyboard do the same: the keys up and down
+change the volume by a step and show it, the mute key mutes the output or ends
+the mute, and the key of the microphone (where the keyboard has one) mutes the
+microphone, with a pill that says so. When another program already has a key
+(`xbindkeys`, a daemon of a desktop), the plugin leaves it to it and says so in
+the log.
+
 **A click opens the mixer:**
 
 - **Output**: the level, under it the **balance** (in the middle both sides play
@@ -207,9 +214,12 @@ without a recording level has no microphone in the mixer. DragonFly BSD and
 macOS are not supported yet; the plugin says so in the log and shows nothing.
 
 The settings are **Show the volume in percent** (no by default), **Step of the
-wheel** (5 %) and **Seconds between the checks** (3): how soon a change made by a
-key or another program is seen in the panel. The plugin does not take the keys
-of the volume of a keyboard.
+wheel and of the keys** (5 %), **Keys of the volume** and **Seconds between the
+checks** (3): how soon a change made by another program is seen in the panel.
+The keys of the volume can **change the volume and show it** (the default),
+**only show the volume**, for a system that changes it on its own (the kernel of
+OpenBSD does it on many computers, and the keys would then change it twice), or
+be **left to other programs**.
 
 ## The theme
 

@@ -2,7 +2,9 @@
 -- changes the volume (and shows it on the screen), and a click opens a mixer:
 -- the output with its balance, the microphone and the programs that play; a
 -- click on the name of the output or of the microphone chooses the device.
--- Without sound the icon is there, dimmed, and the window says why.
+-- Without sound the icon is there, dimmed, and the window says why. The keys
+-- of the volume do what the wheel does, the mute keys mute the output and the
+-- microphone.
 --
 -- The mixer is made from a state that a backend gives (model.lua says what is
 -- in it); the backends are
@@ -389,6 +391,112 @@ local function scrolled(direction)
         ask()
     else
         look(ask)
+    end
+end
+
+-- The output in use as the system has it now (as the plugin set it while its
+-- changes run), or nil without sound
+local function with_output(fn)
+    if wheel_device and changing(wheel_device) then
+        return fn(wheel_device)
+    end
+    local function ask()
+        if not backend then
+            return fn(nil)
+        end
+        backend.master(function(dev)
+            if dev then
+                master = dev
+            end
+            fn(dev)
+        end)
+    end
+    if backend then
+        ask()
+    else
+        look(ask)
+    end
+end
+
+-- The input in use, or nil without one
+local function with_input(fn)
+    local function ask()
+        if not backend then
+            return fn(nil)
+        end
+        backend.read(function(read)
+            fn(read and read.input)
+        end)
+    end
+    if backend then
+        ask()
+    else
+        look(ask)
+    end
+end
+
+local function toggle_output()
+    with_output(function(dev)
+        if dev and dev.can_mute ~= false then
+            ui.message = nil
+            set_mute(dev, not dev.muted)
+            refresh_window()
+        end
+        tiny.osd(view.osd(dev))
+    end)
+end
+
+local function toggle_input()
+    with_input(function(dev)
+        if dev and dev.can_mute ~= false then
+            ui.message = nil
+            set_mute(dev, not dev.muted)
+            refresh_window()
+        end
+        tiny.osd(view.mic_osd(dev))
+    end)
+end
+
+-- The system changed it on its own (the kernel of OpenBSD does): the plugin
+-- only shows what it is now, a moment later
+local SHOW_AFTER = 150 -- milliseconds
+
+local function show_output()
+    tiny.after(SHOW_AFTER, function()
+        with_output(function(dev)
+            render_panel()
+            tiny.osd(view.osd(dev))
+        end)
+    end)
+end
+
+local function show_input()
+    tiny.after(SHOW_AFTER, function()
+        with_input(function(dev) tiny.osd(view.mic_osd(dev)) end)
+    end)
+end
+
+-- The keys of the volume: `change` changes it and shows it, `show` only shows
+-- what the system did, `no` leaves the keys to other programs
+local KEYS = {
+    change = {
+        XF86AudioRaiseVolume = function() scrolled(1) end,
+        XF86AudioLowerVolume = function() scrolled(-1) end,
+        XF86AudioMute = toggle_output,
+        XF86AudioMicMute = toggle_input,
+    },
+    show = {
+        XF86AudioRaiseVolume = show_output,
+        XF86AudioLowerVolume = show_output,
+        XF86AudioMute = show_output,
+        XF86AudioMicMute = show_input,
+    },
+}
+
+for name, fn in pairs(KEYS[tiny.setting("keys")] or {}) do
+    local ok, why = tiny.on_key(name, fn)
+    if not ok then
+        tiny.log("the key " .. name .. " is not taken: " .. why)
     end
 end
 

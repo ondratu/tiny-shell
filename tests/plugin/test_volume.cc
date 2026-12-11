@@ -61,6 +61,7 @@ class VolumeTest : public HostTest {
             shown.push_back(content);
         };
         services.hide_osd = [] {};
+        keys.attach(services);
     }
 
     //! Runs the script in the plugin; true when it said DONE and nothing FAIL
@@ -140,11 +141,15 @@ class VolumeTest : public HostTest {
     {
         tree.add("vol", "",
                  "[plugin]\nenabled = yes\napi = 1\n"
-                 "settings = percent;step;interval\n"
+                 "settings = percent;step;keys;interval\n"
                  "[setting.percent]\ntype = bool\ndefault = yes\n"
                  "[setting.step]\ntype = number\ndefault = 5\n"
-                 "[setting.interval]\ntype = number\n"
-                 "default = 60\n");
+                 "[setting.keys]\ntype = choice\n"
+                 "choices = change=C;show=S;no=N\ndefault = " +
+                         key_mode +
+                         "\n"
+                         "[setting.interval]\ntype = number\n"
+                         "default = 60\n");
         for (const auto& entry : fs::directory_iterator(source)) {
             if (entry.path().extension() == ".lua") {
                 fs::copy_file(entry.path(),
@@ -212,6 +217,8 @@ class VolumeTest : public HostTest {
     fs::path calls;
     std::vector<tiny::wm::OsdContent> shown;
     std::unique_ptr<PluginHost> running;
+    FakeKeys keys;
+    std::string key_mode = "change"; //!< the setting `keys`
 };
 
 //! The path with the fake programs first
@@ -658,6 +665,81 @@ TEST_F(VolumeTest, the_wheel_over_the_icon_changes_the_volume_and_shows_it)
     ASSERT_FALSE(shown.empty());
     EXPECT_EQ(shown.back().text, "55%");
     EXPECT_EQ(shown.back().icon, "audio-volume-medium");
+}
+
+TEST_F(VolumeTest, the_keys_change_the_volume_and_mute_and_show_it)
+{
+    pactl();
+    const EnvVar path("PATH", with_first(bin));
+    start();
+    ASSERT_TRUE(wait_for("list sinks"));
+    wait(100ms);
+    ASSERT_EQ(keys.grabbed.size(), 4u);
+
+    ASSERT_TRUE(keys.press("XF86AudioRaiseVolume"));
+    ASSERT_TRUE(wait_for("set-sink-volume "
+                         "alsa_output.pci-0000_00_1f.3.analog-stereo 36045 "
+                         "18022\n"));
+    ASSERT_FALSE(shown.empty());
+    EXPECT_EQ(shown.back().text, "55%");
+    // the fake system says 50 % again when it is read after the change
+    wait(300ms);
+    ASSERT_TRUE(keys.press("XF86AudioLowerVolume"));
+    ASSERT_TRUE(wait_for("analog-stereo 29491 14746\n"));
+    EXPECT_EQ(shown.back().text, "45%");
+
+    wait(100ms);
+    ASSERT_TRUE(keys.press("XF86AudioMute"));
+    ASSERT_TRUE(wait_for("set-sink-mute "
+                         "alsa_output.pci-0000_00_1f.3.analog-stereo 1\n"));
+    EXPECT_EQ(shown.back().text, "Muted");
+
+    ASSERT_TRUE(keys.press("XF86AudioMicMute"));
+    ASSERT_TRUE(wait_for("set-source-mute "
+                         "alsa_input.pci-0000_00_1f.3.analog-stereo 1\n"));
+    EXPECT_EQ(shown.back().text, "Microphone off");
+    EXPECT_EQ(shown.back().icon_under, "audio-input-microphone");
+
+    running->stop();
+    EXPECT_TRUE(keys.grabbed.empty()) << "the keys go with the plugin";
+}
+
+TEST_F(VolumeTest, the_keys_only_show_what_the_system_changed)
+{
+    key_mode = "show";
+    pactl();
+    const EnvVar path("PATH", with_first(bin));
+    start();
+    ASSERT_TRUE(wait_for("list sinks"));
+    wait(100ms);
+    ASSERT_TRUE(keys.press("XF86AudioRaiseVolume"));
+    ASSERT_TRUE(loop.run_until([&] { return !shown.empty(); }));
+    EXPECT_EQ(shown.back().text, "50%");
+    ASSERT_TRUE(keys.press("XF86AudioMicMute"));
+    ASSERT_TRUE(loop.run_until(
+            [&] { return shown.back().text == "Microphone on"; }));
+    EXPECT_EQ(written().find("set-"), std::string::npos) << written();
+}
+
+TEST_F(VolumeTest, the_keys_can_be_left_to_other_programs)
+{
+    key_mode = "no";
+    pactl();
+    const EnvVar path("PATH", with_first(bin));
+    start();
+    ASSERT_TRUE(wait_for("list sinks"));
+    EXPECT_TRUE(keys.grabbed.empty());
+}
+
+TEST_F(VolumeTest, a_key_that_another_program_has_is_told)
+{
+    keys.refuse = true;
+    pactl();
+    const EnvVar path("PATH", with_first(bin));
+    start();
+    ASSERT_TRUE(wait_for("list sinks"));
+    EXPECT_TRUE(logged("the key XF86AudioMute is not taken: another program "
+                       "has the key"));
 }
 
 TEST_F(VolumeTest, quick_steps_of_the_wheel_are_added_up)
