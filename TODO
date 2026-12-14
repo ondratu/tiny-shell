@@ -159,8 +159,6 @@ next steps:
 
 - Tests of the manager in `tests/wm/test_manager.cc` with fake clients
   (`tests/fake_client.h`) for every `_NET_WM_STATE` message.
-- Measure and write down in doc/: resident memory after start, with and
-  without windows (the binary size is checked by CI).
 - Screen instead of `0`: `XDefaultDepth(dsp, 0)` and friends
   (`wm/window.cc`, `x_util.cc`); take the screen from the root window of the
   manager.
