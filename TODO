@@ -40,7 +40,8 @@ names a dependency. Every item needs a test (see CONTRIBUTING.md).
 The ini file is there (see doc/configuration.md); these are the next steps. Unknown
 keys are ignored by the reader, so keys can be added without a new format.
 
-- More keys: `[commands] logout` and the layout of the panel in `[panel]`.
+- More keys: `[commands] logout` (the layout of the panel is "Panel layout" in
+  Could).
 - Key bindings: the actions are in `ActionRegistry` (`lib/wm/action_registry.*`).
   Missing: more actions (`close-window`, `maximize`, `minimize`), and the key
   table of `Manager::set_events` / `on_key_press` / `on_key_release` (now hard
@@ -188,6 +189,35 @@ next steps:
   has "Move to Workspace Left/Right" and "Always on Visible Workspace" (that is
   the sticky state), and the desktops are dynamic (an empty one is always at
   the end).
+- Panel layout, three zones (left, center, right). The order of work:
+  1. The layout: one function computes the places from the widths and the zones
+     (testable without an X server), the panel calls it after every change (a
+     widget added, removed, hidden or of another width); `tiny::Box` can only
+     push from the start and the end. A hidden widget gives its place back. The
+     clock is in one of the three zones, `[panel] clock_position =
+     left|center|right` (default `center`), also in `tiny-settings`. In the
+     center the clock is exactly in the middle and what else is in that zone
+     goes to the right of it. The count of the notifications is next to the
+     clock (see TODO-DBUS.md).
+  2. The order, from the edge of the right zone to the center: the clock (when
+     it is on the right), the status block, the keyboard layout, the other
+     plugins, the tray block. The status block is always on the right; its
+     default order from the edge is battery, volume, network (Wi-Fi),
+     bluetooth, brightness, theme (a plugin says `group = status` in
+     `plugin.ini`). The tray (the
+     XEMBED and the status icons) is one block. The order in a block is the
+     order in which the user switched the plugins on (`[panel] order`, written
+     by `tiny-settings`): a plugin switched off and on goes to the inner end, a
+     restart of a plugin keeps its place, a plugin that is not in the list goes
+     after the listed ones. There is no other way to reorder.
+  3. Overflow: when the zones would overlap, hide the other plugins from the
+     last switched on, then the tray, and show `»`; a click lists what does not
+     fit. The menu, the clock, the keyboard layout and the status block stay.
+  A position that a plugin chooses itself (and may or may not offer as a
+  setting) is not made until a plugin needs it, but the zones must allow it.
+  Left out for now: the click on the clock for plugins and a calendar. Later the
+  plugins of the status block may be put away into one status dialog (or
+  something like it); now they are only in the block.
 - Lua plugins, what is left after the first version (see
   doc/developers/plugins.md for what is there):
   - The interface: `tiny.bind(keys, action)` for the keys other than the
