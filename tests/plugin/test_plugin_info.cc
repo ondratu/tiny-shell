@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+
 #include <unistd.h>
 
 #include <filesystem>
@@ -362,4 +364,39 @@ TEST(PluginInfoTest, no_directory_means_no_plugin)
     dirs.user = "/nonexistent/tiny";
     dirs.system = {"/nonexistent/tiny2"};
     EXPECT_TRUE(find_plugins(dirs).empty());
+}
+
+TEST(PluginInfoTest, a_status_plugin_says_so)
+{
+    const auto status = [](const std::string& text) {
+        return parse_plugin_info("a", "/nonexistent", Origin::System, text)
+                .status;
+    };
+    EXPECT_TRUE(status("[plugin]\ngroup = status\n"));
+    EXPECT_FALSE(status("[plugin]\ngroup = other\n"));
+    EXPECT_FALSE(status("[plugin]\n"));
+}
+
+TEST(PluginInfoTest, the_order_of_the_panel_goes_first_then_the_usual_one)
+{
+    std::vector<std::string> ids = {"weather", "theme",    "brightness",
+                                    "network", "volume",   "clipboard",
+                                    "battery", "bluetooth"};
+    const auto sorted = [&ids](const std::vector<std::string>& order) {
+        std::sort(ids.begin(), ids.end(),
+                  [&order](const std::string& a, const std::string& b) {
+                      return nearer_to_edge(a, b, order);
+                  });
+        return ids;
+    };
+
+    EXPECT_EQ(sorted({}),
+              (std::vector<std::string>{"battery", "volume", "network",
+                                        "bluetooth", "brightness", "theme",
+                                        "clipboard", "weather"}));
+    EXPECT_EQ(sorted({"weather", "network"}),
+              (std::vector<std::string>{"weather", "network", "battery",
+                                        "volume", "bluetooth", "brightness",
+                                        "theme", "clipboard"}));
+    EXPECT_FALSE(nearer_to_edge("a", "a", {}));
 }

@@ -88,8 +88,7 @@ class KeyboardMenu : public tiny::Popover {
 };
 
 /**
- * @short The code of the layout in use at the right end of the panel
- * (`cz`). A click opens the menu of the layouts when there are more than one.
+ * @short The code of the layout in use in the panel (`cz`). A click opens the menu of the layouts when there are more than one.
  */
 class KeyboardIndicator : public tiny::LabelButton {
   public:

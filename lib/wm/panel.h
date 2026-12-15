@@ -2,11 +2,15 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
+#include <string>
 #include <vector>
 
 #include "container.h"
 #include "button.h"
 #include "wm/applications_menu.h"
+#include "wm/panel_layout.h"
+#include "wm/panel_overflow.h"
 #include "wm/symbolic_icons.h"
 
 namespace tiny::wm {
@@ -92,11 +96,15 @@ class LogoButton : public tiny::MenuButton {
     SymbolicIcons* icons = nullptr;
 };
 
+/**
+ * @short The panel at the top of the screen.
+ *
+ * The main menu and Applications are at the left, the widgets that are added
+ * (`add_applet()`) are placed by `layout_panel()`: by their group and, in a
+ * group, by their rank, so it does not matter when they are added.
+ */
 class Panel : public tiny::Box {
   public:
-    //! Where an applet goes: the left one after the main menu button
-    enum class Side { Left, Right };
-
     Panel();
 
     ~Panel() override;
@@ -105,6 +113,12 @@ class Panel : public tiny::Box {
     int get_border() const override { return 0; }
 
     void realize(::Window root, int x = 0, int y = 0) override;
+
+    //! Also the widgets that have a place, not the others
+    void map_all() override;
+
+    //! An applet or the button Applications leaves the panel
+    void remove(tiny::Widget* widget) override;
 
     //! Put the panel along the top edge of a monitor
     void place(const tiny::Rect& monitor);
@@ -128,21 +142,61 @@ class Panel : public tiny::Box {
     //! Is the button Applications in the panel?
     bool has_applications_menu() const { return applications_shown; }
 
+    //! `[panel] clock_position`: where the widgets of the group `Clock` are
+    void set_clock_position(ClockPosition position);
+
     /**
-     * @short Put a small widget of a plugin (a clock, a monitor...) in the
-     * panel.
+     * @short Put a small widget (a clock, a monitor...) in the panel.
      *
-     * The panel must be realized. The applet is realized by the panel and
-     * stays where it is put: the next one goes beside it, to the left from
-     * the first at the right side. The caller owns it and must remove it
+     * The panel must be realized. The applet is realized by the panel. In its
+     * group the one with the lower rank is nearer to the edge of the screen
+     * (at the left side: more to the left), with the same rank the one added
+     * first. `label` names it in the list of what has no room.
+     * `on_no_place` is called while it has no place (hidden or no room), e.g.
+     * to close its window. The caller owns the applet and must remove it
      * (`remove()`) or keep it alive as long as the panel.
      */
-    void add_applet(tiny::Widget* applet, Side side = Side::Right);
+    void add_applet(tiny::Widget* applet,
+                    PanelGroup group = PanelGroup::Plugins, int rank = 0,
+                    const std::string& label = "",
+                    std::function<void()> on_no_place = nullptr);
+
+    //! Hide an applet or show it again; a hidden one takes no place
+    void set_applet_shown(const tiny::Widget* applet, bool shown);
+
+    //! Has the applet a place, i.e. is it shown and is there room for it?
+    bool has_place(const tiny::Widget* applet) const;
+
+    //! Close the list of the button `»`
+    void close_overflow_list() { more.list.unmap(); }
+
+    //! The button `»` of what has no room
+    const OverflowButton& get_overflow_button() const { return more; }
 
   private:
+    struct Applet {
+        tiny::Widget* widget;
+        PanelGroup group = PanelGroup::Plugins;
+        int rank = 0;
+        std::string label;
+        std::function<void()> on_no_place;
+        bool shown = true; //!< see `set_applet_shown()`
+        std::optional<int> x =
+                std::nullopt; //!< its place; nothing when it has none
+    };
+
+    //! Place the applets and map the ones that have a place
+    void arrange();
+    //! The lines of the list of what has no room
+    std::vector<std::string> left_out() const;
+
     LogoButton logo;
     tiny::MenuButton applications;
     bool applications_shown = false;
+    OverflowButton more;
+    bool overflowing = false;
+    std::vector<Applet> applets; //!< by group and rank
+    ClockPosition clock_position = ClockPosition::Center;
 
   public:
     MainMenu menu_main;

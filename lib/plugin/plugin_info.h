@@ -55,6 +55,7 @@ enum class Origin { System, User };
  * url = https://example.org/plugin
  * api = 1
  * enabled = no
+ * group = status
  * settings = location;units
  *
  * [setting.location]
@@ -72,8 +73,9 @@ enum class Origin { System, User };
  *
  * `api` is the level of the interface that the plugin needs (1 when it is not
  * given); `enabled` says whether the plugin runs when the user has not
- * chosen (no when it is not given). The types of a setting are bool, choice,
- * text and number (with `min` and `max`).
+ * chosen (no when it is not given); `group = status` puts its widgets among
+ * the status icons at the right edge of the panel. The types of a setting are
+ * bool, choice, text and number (with `min` and `max`).
  */
 struct PluginInfo {
     std::string id;   //!< the name of the directory
@@ -88,6 +90,7 @@ struct PluginInfo {
     bool shadows = false;
     std::string shadowed_version; //!< the version of the one that is replaced
     bool default_enabled = false;
+    bool status = false; //!< `group = status`
     int api = 1;
     std::vector<SettingSpec> settings;
     //! Why the plugin can't run (a wrong `plugin.ini`, a newer interface, no
@@ -144,6 +147,17 @@ bool list_directory(const std::string& path, std::vector<std::string>& names,
 //! The numbers between dots are compared as numbers (1.10 is newer than 1.9),
 //! a text after a number is ignored.
 int compare_versions(const std::string& a, const std::string& b);
+
+/**
+ * @short Whether the widgets of the plugin `a` are nearer to the edge of
+ * the panel than the ones of `b`.
+ *
+ * The plugins of `[panel] order` are first, in its order. The others follow:
+ * the status plugins of the shell in the usual order (battery, volume,
+ * network, bluetooth, brightness, theme), then by their ids.
+ */
+bool nearer_to_edge(const std::string& a, const std::string& b,
+                    const std::vector<std::string>& order);
 
 //! Whether the plugin runs: the choice of the user, else its own default; a
 //! plugin that has a problem never runs

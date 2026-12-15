@@ -1641,3 +1641,42 @@ TEST(ConfigTest, the_power_commands_that_are_written_are_named)
     EXPECT_EQ(named_power_commands(set),
               std::set<PowerAction>{PowerAction::Reboot});
 }
+
+TEST(ConfigTest, the_clock_is_in_the_center_unless_said_otherwise)
+{
+    using tiny::wm::ClockPosition;
+    EXPECT_EQ(parse_config({}).clock_position, ClockPosition::Center);
+    const auto at = [](const std::string& value) {
+        return parse_config(
+                       {{"a", "[panel]\nclock_position = " + value + "\n"}})
+                .clock_position;
+    };
+    EXPECT_EQ(at("left"), ClockPosition::Left);
+    EXPECT_EQ(at("center"), ClockPosition::Center);
+    EXPECT_EQ(at("right"), ClockPosition::Right);
+
+    std::vector<std::string> problems;
+    const Config c =
+            parse_config({{"a", "[panel]\nclock_position = top\n"}}, &problems);
+    EXPECT_EQ(c.clock_position, ClockPosition::Center);
+    ASSERT_EQ(problems.size(), 1u);
+    EXPECT_NE(problems[0].find("clock_position must be"), std::string::npos);
+}
+
+TEST(ConfigTest, the_order_of_the_panel_is_a_list_of_plugins)
+{
+    EXPECT_TRUE(parse_config({}).panel_order.empty());
+
+    std::vector<std::string> problems;
+    const Config c = parse_config(
+            {{"a", "[panel]\norder = volume; battery;No Good;\n"}}, &problems);
+
+    EXPECT_EQ(c.panel_order, (std::vector<std::string>{"volume", "battery"}));
+    ASSERT_EQ(problems.size(), 1u);
+    EXPECT_NE(problems[0].find("No Good"), std::string::npos);
+    // a later file replaces the list
+    EXPECT_EQ(parse_config({{"a", "[panel]\norder = a\n"},
+                            {"b", "[panel]\norder = b\n"}})
+                      .panel_order,
+              std::vector<std::string>{"b"});
+}

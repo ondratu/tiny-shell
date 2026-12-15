@@ -192,6 +192,18 @@ bool valid_dock_choice(const std::string& text)
     return has_choice(dock_choices(), text);
 }
 
+XftChoices clock_position_choices()
+{
+    static constexpr XftChoice choices[] = {
+            {"", "Center"}, {"left", "Left"}, {"right", "Right"}};
+    return {std::begin(choices), std::end(choices)};
+}
+
+bool valid_clock_position_choice(const std::string& text)
+{
+    return text == "center" || has_choice(clock_position_choices(), text);
+}
+
 XftChoices dock_bar_choices()
 {
     static constexpr XftChoice bars[] = {
@@ -802,6 +814,28 @@ void apply(const Ini& ini, const std::string& name, Config& config,
             config.keyboard_indicator = *value == "yes";
         } else {
             problem("[keyboard] indicator must be yes or no");
+        }
+    }
+    if (const auto value = ini.get("panel", "clock_position")) {
+        if (*value == "left") {
+            config.clock_position = ClockPosition::Left;
+        } else if (*value == "center") {
+            config.clock_position = ClockPosition::Center;
+        } else if (*value == "right") {
+            config.clock_position = ClockPosition::Right;
+        } else {
+            problem("[panel] clock_position must be left, center or right");
+        }
+    }
+    if (const auto value = ini.get("panel", "order")) {
+        config.panel_order.clear();
+        for (const std::string& item : split(*value, ';', true)) {
+            const std::string id(trim(item));
+            if (valid_plugin_id(id)) {
+                config.panel_order.push_back(id);
+            } else if (!id.empty()) {
+                problem("[panel] order has a wrong id of a plugin: " + id);
+            }
         }
     }
     if (const auto value = ini.get("panel", "applications_menu")) {

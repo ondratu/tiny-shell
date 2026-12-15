@@ -54,10 +54,11 @@ class TrayIcon : public tiny::Widget {
  *
  * The tray owns the selection `_NET_SYSTEM_TRAY_S<n>`; a program that wants
  * an icon in the panel sends `_NET_SYSTEM_TRAY_OPCODE` with the window of the
- * icon to the owner. The icons are put to the left from the other applets of
- * the panel, the newest one at the end. An icon that the program hides
- * (`_XEMBED_INFO`) takes no place, one that is destroyed or taken away by
- * somebody else is forgotten. The messages with balloon texts are ignored.
+ * icon to the owner. The icons are the group `Tray` of the panel, the one of
+ * the widgets that is the farthest from the edge, the newest one the
+ * farthest. An icon that the program hides (`_XEMBED_INFO`) takes no place,
+ * one that is destroyed or taken away by somebody else is forgotten. The
+ * messages with balloon texts are ignored.
  */
 class Tray : public tiny::Object {
   public:
