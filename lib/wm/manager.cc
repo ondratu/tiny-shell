@@ -2560,6 +2560,7 @@ void Manager::set_clock_format(const std::string& format)
         return;
     }
     wm_clock = std::make_unique<ClockLabel>(format);
+    wm_clock->set_week_start(week_start);
     wm_panel.add_applet(wm_clock.get(), PanelGroup::Clock);
     wm_clock->set_events();
     tick_clock();
@@ -2594,6 +2595,14 @@ void Manager::set_keyboard_indicator(bool enable)
 void Manager::set_clock_position(ClockPosition position)
 {
     wm_panel.set_clock_position(position);
+}
+
+void Manager::set_week_start(WeekStart start)
+{
+    week_start = start;
+    if (wm_clock) {
+        wm_clock->set_week_start(start);
+    }
 }
 
 void Manager::set_applications_menu(bool enable)

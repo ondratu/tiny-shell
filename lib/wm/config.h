@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "style.h"
+#include "wm/calendar_month.h"
 #include "wm/dock_mode.h"
 #include "wm/monitors.h"
 #include "wm/panel_layout.h"
@@ -71,6 +72,7 @@ namespace tiny::wm {
  * [panel]
  * clock_format = %A %e %B %R
  * clock_position = center
+ * week_start = monday
  * order = volume;battery;weather
  * applications_menu = yes
  * system_tray = yes
@@ -188,6 +190,9 @@ struct Config {
     std::string clock_format = "%A %e %B %R";
     //! [panel] clock_position: left, center (the default) or right
     ClockPosition clock_position = ClockPosition::Center;
+    //! [panel] week_start: monday (the default) or sunday, the first column
+    //! of the calendar that the clock opens
+    WeekStart week_start = WeekStart::Monday;
     //! [panel] order: the ids of the plugins, the one at the edge of the
     //! screen first; `tiny-settings` writes it when a plugin is switched
     std::vector<std::string> panel_order;
@@ -333,6 +338,13 @@ XftChoices clock_position_choices();
 //! Whether the text is one of `clock_position_choices()` or "center" (the same
 //! as "")
 bool valid_clock_position_choice(const std::string& text);
+
+//! The values that `[panel] week_start` can have: "" (monday, the default)
+//! and sunday
+XftChoices week_start_choices();
+
+//! Whether the text is one of `week_start_choices()` or "monday"
+bool valid_week_start_choice(const std::string& text);
 
 /**
  * @short The values that `[dock] bar` can have: "" (full, the default),

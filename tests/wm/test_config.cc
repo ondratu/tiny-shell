@@ -1642,6 +1642,33 @@ TEST(ConfigTest, the_power_commands_that_are_written_are_named)
               std::set<PowerAction>{PowerAction::Reboot});
 }
 
+TEST(ConfigTest, the_week_starts_with_monday_unless_said_otherwise)
+{
+    using tiny::wm::WeekStart;
+    EXPECT_EQ(parse_config({}).week_start, WeekStart::Monday);
+    const auto at = [](const std::string& value) {
+        return parse_config({{"a", "[panel]\nweek_start = " + value + "\n"}})
+                .week_start;
+    };
+    EXPECT_EQ(at("monday"), WeekStart::Monday);
+    EXPECT_EQ(at("sunday"), WeekStart::Sunday);
+
+    std::vector<std::string> problems;
+    const Config c =
+            parse_config({{"a", "[panel]\nweek_start = friday\n"}}, &problems);
+    EXPECT_EQ(c.week_start, WeekStart::Monday);
+    ASSERT_EQ(problems.size(), 1u);
+    EXPECT_NE(problems[0].find("week_start must be"), std::string::npos);
+}
+
+TEST(ConfigTest, the_choices_of_the_start_of_the_week)
+{
+    EXPECT_TRUE(tiny::wm::valid_week_start_choice(""));
+    EXPECT_TRUE(tiny::wm::valid_week_start_choice("monday"));
+    EXPECT_TRUE(tiny::wm::valid_week_start_choice("sunday"));
+    EXPECT_FALSE(tiny::wm::valid_week_start_choice("friday"));
+}
+
 TEST(ConfigTest, the_clock_is_in_the_center_unless_said_otherwise)
 {
     using tiny::wm::ClockPosition;

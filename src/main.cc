@@ -296,6 +296,9 @@ void apply_config(tiny::wm::Manager& manager, tiny::plugin::PluginHost& plugins,
     if (old == nullptr || old->clock_position != config.clock_position) {
         manager.set_clock_position(config.clock_position);
     }
+    if (old == nullptr || old->week_start != config.week_start) {
+        manager.set_week_start(config.week_start);
+    }
     // (a shell without Lua does not look for them)
     plugins.apply(tiny::plugin::PluginHost::available()
                           ? installed_plugins()

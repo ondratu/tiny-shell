@@ -5,6 +5,7 @@
 
 #include "wm/clock_label.h"
 
+using tiny::wm::CalendarPopup;
 using tiny::wm::ClockLabel;
 using namespace std::chrono;
 
@@ -138,4 +139,49 @@ TEST_F(ClockLabelTest, an_empty_format_makes_an_empty_clock)
     clock.update(moment);
 
     EXPECT_EQ(clock.get_text(), "");
+}
+
+TEST_F(ClockLabelTest, a_click_opens_the_calendar_under_the_clock)
+{
+    ClockLabel clock("%H:%M");
+    clock.realize(root_window(), 100, 0);
+    clock.set_events();
+    clock.map();
+    EXPECT_EQ(clock.get_calendar(), nullptr);
+
+    XEvent release = make_event(ButtonRelease);
+    release.xbutton.x = 5;
+    release.xbutton.y = 5;
+    release.xbutton.x_root = 105;
+    release.xbutton.y_root = 5;
+    send(clock, EnterNotify);
+    send(clock.get_window(), release);
+
+    ASSERT_NE(clock.get_calendar(), nullptr);
+    const XWindowAttributes at = attributes_of(*clock.get_calendar());
+    EXPECT_EQ(at.map_state, IsViewable);
+    EXPECT_GE(at.y, clock.get_height() - 5);
+    EXPECT_EQ(clock.get_calendar()->today_texts().size(), 1u);
+
+    // a click on the clock while the calendar is open does not make another
+    const CalendarPopup* open = clock.get_calendar();
+    send(clock.get_window(), release);
+    EXPECT_EQ(clock.get_calendar(), open);
+}
+
+TEST_F(ClockLabelTest, the_calendar_starts_the_week_as_the_clock_was_told)
+{
+    ClockLabel clock("%H:%M");
+    clock.realize(root_window(), 100, 0);
+    clock.set_events();
+    clock.map();
+    clock.set_week_start(tiny::wm::WeekStart::Sunday);
+
+    const XEvent release = make_event(ButtonRelease);
+    send(clock, EnterNotify);
+    send(clock.get_window(), release);
+
+    ASSERT_NE(clock.get_calendar(), nullptr);
+    const auto monday = tiny::wm::day_names(tiny::wm::WeekStart::Monday);
+    EXPECT_EQ(clock.get_calendar()->heading_texts()[0], monday[6]);
 }

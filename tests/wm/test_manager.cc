@@ -7042,6 +7042,29 @@ TEST_F(ManagerTest, the_clock_is_in_the_middle_of_the_panel_or_where_asked)
     EXPECT_NE(manager->clock_timer, 0u);
 }
 
+TEST_F(ManagerTest, the_week_start_reaches_the_calendar_of_the_clock)
+{
+    start();
+    const auto first_heading = [this] {
+        send(*manager->wm_clock, EnterNotify);
+        send(manager->wm_clock->get_window(), make_event(ButtonRelease));
+        return manager->wm_clock->get_calendar()->heading_texts()[0];
+    };
+    const auto sunday = tiny::wm::day_names(tiny::wm::WeekStart::Sunday);
+    const auto monday = tiny::wm::day_names(tiny::wm::WeekStart::Monday);
+
+    // set before the clock is made
+    manager->set_week_start(tiny::wm::WeekStart::Sunday);
+    manager->set_clock_format("%H:%M");
+    ASSERT_NE(manager->wm_clock, nullptr);
+    EXPECT_EQ(first_heading(), sunday[0]);
+
+    // set when the clock is there (the calendar is made again by a click)
+    manager->wm_clock->get_calendar()->unmap();
+    manager->set_week_start(tiny::wm::WeekStart::Monday);
+    EXPECT_EQ(first_heading(), monday[0]);
+}
+
 TEST_F(ManagerTest, the_clock_is_changed_or_removed_by_the_format)
 {
     start();
