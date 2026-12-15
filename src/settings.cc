@@ -700,6 +700,7 @@ class SettingsApp : public tiny::XftWindow {
                     v.lock_before_sleep != initial.lock_before_sleep ||
                     v.xsettings != initial.xsettings ||
                     v.hot_corner != initial.hot_corner ||
+                    v.clock_format != initial.clock_format ||
                     v.clock_position != initial.clock_position;
             for (auto& change : commands) {
                 changed.push_back(std::move(change));
