@@ -768,6 +768,7 @@ void Manager::restack_layers()
     raise_pointer_strips();
     monitor_labels.raise();
     wm_osd.raise();
+    wm_toasts.raise();
 }
 
 void Manager::raise_pointer_strips()
@@ -1358,6 +1359,7 @@ void Manager::main_loop()
             monitor_labels.raise();
             raise_pointer_strips();
             wm_osd.raise();
+            wm_toasts.raise();
         }
         if (!wait_for_event()) {
             running = false; // SIGTERM, SIGHUP or SIGINT
@@ -2459,10 +2461,11 @@ bool Manager::changes_stacking(int type, ::Window window) const
     if (type != ConfigureNotify && type != MapNotify) {
         return false;
     }
-    if (!monitor_labels.is_shown() && !wm_osd.get_maped()) {
+    if (!monitor_labels.is_shown() && !wm_osd.get_maped() &&
+        !wm_toasts.get_maped()) {
         return false;
     }
-    return !monitor_labels.owns(window) &&
+    return !monitor_labels.owns(window) && window != wm_toasts.get_window() &&
            window != wm_dock_reveal.get_window() &&
            window != wm_hot_corner.get_window() &&
            window != wm_osd.get_window();
@@ -3159,6 +3162,104 @@ void Manager::set_idle_inhibitor(std::unique_ptr<IdleInhibitor> inhibitor)
         idle_inhibitor->on_changed = [this] { update_idle_inhibit(); };
     }
     update_idle_inhibit();
+}
+
+void Manager::set_notification_center(
+        std::unique_ptr<NotificationCenter> center)
+{
+    timers.cancel(notification_timer);
+    notification_timer = 0;
+    notification_list.reset();
+    if (wm_notifications) { // the panel must not keep a pointer to it
+        wm_panel.remove(wm_notifications.get());
+        wm_notifications.reset();
+    }
+    wm_toasts.on_pick = nullptr;
+    wm_toasts.on_action = nullptr;
+    notification_center = std::move(center);
+    if (!notification_center) {
+        if (wm_toasts.get_realized()) {
+            wm_toasts.unmap();
+        }
+        return;
+    }
+    NotificationCenter* shown = notification_center.get();
+    wm_toasts.on_pick = [shown](uint32_t id) {
+        // the click is the answer of the program's default action; a
+        // notification without one is only dismissed
+        if (!shown->invoke(id, NotificationCenter::default_action)) {
+            shown->store().close(id, CloseReason::Dismissed);
+        }
+    };
+    wm_toasts.on_action = [shown](uint32_t id, const std::string& key) {
+        shown->invoke(id, key);
+    };
+    shown->on_changed = [this] {
+        if (notification_timer == 0) {
+            notification_timer =
+                    timers.after(std::chrono::milliseconds(0), [this] {
+                        notification_timer = 0;
+                        refresh_notifications();
+                    });
+        }
+    };
+    if (wm_panel.get_realized()) {
+        wm_notifications = std::make_unique<NotificationCounter>();
+        wm_notifications->on_open = [this](int middle, int bottom) {
+            open_notification_list(middle, bottom);
+        };
+        wm_panel.add_applet(wm_notifications.get(), PanelGroup::Clock, 1,
+                            "Notifications");
+        wm_notifications->set_events();
+    }
+    refresh_notifications();
+}
+
+void Manager::refresh_notifications()
+{
+    if (!notification_center) {
+        return;
+    }
+    const NotificationStore& store = notification_center->store();
+    if (wm_notifications) {
+        wm_notifications->set_count(store.count());
+        wm_panel.set_applet_shown(wm_notifications.get(), store.count() > 0);
+    }
+    if (notification_list && notification_list->get_maped() &&
+        store.count() == 0) {
+        notification_list->unmap();
+    }
+    if (!wm_toasts.get_realized()) {
+        wm_toasts.realize(root, 0, 0);
+    }
+    if (screen_locked()) {
+        // a card over the lock would tell what is in the notifications to
+        // whoever stands there; they wait in the list
+        wm_toasts.unmap();
+        return;
+    }
+    wm_toasts.update(store, work_areas.at(choice.primary));
+}
+
+void Manager::open_notification_list(int middle, int bottom)
+{
+    if (!notification_center) {
+        return;
+    }
+    if (notification_list && notification_list->get_maped()) {
+        return;
+    }
+    NotificationCenter* shown = notification_center.get();
+    // made again at every click, so it shows what is there
+    notification_list = std::make_unique<NotificationList>(
+            NotificationList::lines_of(shown->store()));
+    notification_list->on_pick = [shown](uint32_t id) {
+        shown->store().close(id, CloseReason::Dismissed);
+    };
+    notification_list->on_clear = [shown] { shown->store().clear(); };
+    notification_list->realize(root);
+    notification_list->set_events();
+    notification_list->open_under(middle, bottom);
 }
 
 bool Manager::idle_inhibited() const
