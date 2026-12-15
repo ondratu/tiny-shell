@@ -7021,7 +7021,7 @@ TEST_F(ManagerTest,
     std::filesystem::remove(marker);
 }
 
-TEST_F(ManagerTest, the_clock_is_at_the_right_end_of_the_panel)
+TEST_F(ManagerTest, the_clock_is_in_the_middle_of_the_panel_or_where_asked)
 {
     start();
 
@@ -7030,6 +7030,11 @@ TEST_F(ManagerTest, the_clock_is_at_the_right_end_of_the_panel)
     ASSERT_NE(manager->wm_clock, nullptr);
     EXPECT_EQ(manager->wm_clock->get_parent_window(),
               manager->wm_panel.get_window());
+    EXPECT_EQ(attributes_of(*manager->wm_clock).x,
+              (attributes_of(manager->wm_panel).width -
+               manager->wm_clock->get_width()) /
+                      2);
+    manager->set_clock_position(tiny::wm::ClockPosition::Right);
     EXPECT_EQ(attributes_of(*manager->wm_clock).x +
                       manager->wm_clock->get_width() + 1,
               attributes_of(manager->wm_panel).width);
@@ -8309,7 +8314,9 @@ TEST_F(ManagerTest, the_tray_takes_the_icons_of_programs_into_the_panel)
     const tiny::wm::TrayIcon* icon = manager->get_tray()->find(program.window);
     ASSERT_NE(icon, nullptr);
     EXPECT_EQ(parent_of(program.window), icon->get_window());
-    // the clock stays at the end of the panel
+    // at the right edge, the clock is in the middle
+    EXPECT_GT(attributes_of(*icon).x, attributes_of(*manager->wm_clock).x);
+    manager->set_clock_position(tiny::wm::ClockPosition::Right);
     EXPECT_LT(attributes_of(*icon).x, attributes_of(*manager->wm_clock).x);
 }
 

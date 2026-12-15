@@ -226,13 +226,17 @@ TEST(PanelApplicationsTest, the_button_can_be_taken_away_and_given_back)
     EXPECT_EQ(attributes_of(panel.get_applications_button()).map_state,
               IsUnmapped);
     tiny::Label label(60, 20);
-    panel.add_applet(&label, tiny::wm::Panel::Side::Left);
+    panel.add_applet(&label, tiny::wm::PanelGroup::Left);
     EXPECT_EQ(attributes_of(label).x, tiny::wm::shell_theme.panel_app_width);
 
     panel.set_applications_menu(true);
 
+    // the button stays next to the main menu, the applet moves
     EXPECT_EQ(attributes_of(panel.get_applications_button()).x,
-              tiny::wm::shell_theme.panel_app_width + 60);
+              tiny::wm::shell_theme.panel_app_width);
+    EXPECT_EQ(attributes_of(label).x,
+              tiny::wm::shell_theme.panel_app_width +
+                      attributes_of(panel.get_applications_button()).width);
     EXPECT_EQ(attributes_of(panel.get_applications_button()).map_state,
               IsViewable);
 }
@@ -320,7 +324,7 @@ TEST(PanelAppletTest, an_applet_at_the_left_is_after_the_main_menu_button)
     panel.realize(root_window(), 0, 0);
     tiny::Label label(60, 20);
 
-    panel.add_applet(&label, tiny::wm::Panel::Side::Left);
+    panel.add_applet(&label, tiny::wm::PanelGroup::Left);
 
     EXPECT_EQ(attributes_of(label).x, tiny::wm::shell_theme.panel_app_width);
 }
@@ -488,4 +492,206 @@ TEST(PanelTest, without_the_logo_file_the_button_shows_the_text)
     panel.realize(root_window(), 0, 0);
 
     EXPECT_EQ(attributes_of(child_at(panel.get_window(), 0, 0)).width, 200);
+}
+
+// ---- the layout of the applets ----
+
+namespace {
+
+using tiny::wm::PanelGroup;
+
+//! The right edge of an applet and the one that the panel ends at
+int right_of(const tiny::Widget& widget)
+{
+    return attributes_of(widget).x + widget.get_width();
+}
+
+//! A panel on a monitor of the given width, shown
+void show_panel(tiny::wm::Panel& panel, int width)
+{
+    panel.realize(root_window(), 0, 0);
+    panel.place({0, 0, width, 600});
+    panel.map_all();
+}
+
+} // namespace
+
+TEST(PanelLayoutAppletTest, the_order_is_by_group_and_rank_not_by_adding)
+{
+    tiny::wm::Panel panel;
+    show_panel(panel, 800);
+    tiny::Label tray(20, 20);
+    tiny::Label second(30, 20);
+    tiny::Label first(40, 20);
+    tiny::Label keyboard(50, 20);
+    tiny::Label status(60, 20);
+
+    panel.add_applet(&tray, PanelGroup::Tray);
+    panel.add_applet(&second, PanelGroup::Plugins, 2);
+    panel.add_applet(&first, PanelGroup::Plugins, 1);
+    panel.add_applet(&keyboard, PanelGroup::Keyboard);
+    panel.add_applet(&status, PanelGroup::Indicators, 7);
+
+    EXPECT_EQ(right_of(status), 799);
+    EXPECT_EQ(right_of(keyboard), attributes_of(status).x);
+    EXPECT_EQ(right_of(first), attributes_of(keyboard).x);
+    EXPECT_EQ(right_of(second), attributes_of(first).x);
+    EXPECT_EQ(right_of(tray), attributes_of(second).x);
+}
+
+TEST(PanelLayoutAppletTest, the_clock_is_in_the_middle_left_or_right)
+{
+    tiny::wm::Panel panel;
+    show_panel(panel, 800);
+    tiny::Label clock(100, 20);
+    panel.add_applet(&clock, PanelGroup::Clock);
+    EXPECT_EQ(attributes_of(clock).x, 350);
+
+    panel.set_clock_position(tiny::wm::ClockPosition::Right);
+    EXPECT_EQ(right_of(clock), 799);
+
+    panel.set_clock_position(tiny::wm::ClockPosition::Left);
+    // after the logo, a text button without the icons of the tests
+    EXPECT_EQ(attributes_of(clock).x, tiny::wm::shell_theme.panel_app_width);
+}
+
+TEST(PanelLayoutAppletTest, a_hidden_or_removed_applet_takes_no_place)
+{
+    tiny::wm::Panel panel;
+    show_panel(panel, 800);
+    tiny::Label first(40, 20);
+    tiny::Label second(30, 20);
+    panel.add_applet(&first);
+    panel.add_applet(&second);
+
+    panel.set_applet_shown(&first, false);
+
+    EXPECT_EQ(attributes_of(first).map_state, IsUnmapped);
+    EXPECT_EQ(right_of(second), 799);
+    panel.map_all(); // it stays hidden
+    EXPECT_EQ(attributes_of(first).map_state, IsUnmapped);
+
+    panel.set_applet_shown(&first, true);
+    EXPECT_EQ(attributes_of(first).map_state, IsViewable);
+    EXPECT_EQ(right_of(second), attributes_of(first).x);
+
+    panel.remove(&first);
+    EXPECT_EQ(right_of(second), 799);
+}
+
+TEST(PanelLayoutAppletTest, what_has_no_room_is_behind_a_button)
+{
+    const ShellFonts shell_fonts;
+    tiny::wm::Panel panel;
+    // room for the status, the first plugin and the icon
+    const int app = tiny::wm::shell_theme.panel_app_width;
+    show_panel(panel, app + 320);
+    tiny::Label status(100, 20);
+    tiny::Label first(150, 20);
+    tiny::Label second(150, 20);
+    tiny::Label third(150, 20);
+    tiny::Label icon(20, 20);
+    panel.add_applet(&status, PanelGroup::Indicators);
+    panel.add_applet(&first, PanelGroup::Plugins, 0, "Weather");
+    EXPECT_FALSE(panel.get_overflow_button().get_realized());
+    panel.add_applet(&second, PanelGroup::Plugins, 1, "Monitor");
+    panel.add_applet(&third, PanelGroup::Plugins, 1, "Monitor");
+    panel.add_applet(&icon, PanelGroup::Tray);
+
+    EXPECT_EQ(attributes_of(status).map_state, IsViewable);
+    EXPECT_EQ(attributes_of(first).map_state, IsViewable);
+    EXPECT_EQ(attributes_of(second).map_state, IsUnmapped);
+    EXPECT_EQ(attributes_of(third).map_state, IsUnmapped);
+    EXPECT_EQ(attributes_of(icon).map_state, IsViewable); // the tray last
+    const tiny::wm::OverflowButton& more = panel.get_overflow_button();
+    EXPECT_EQ(attributes_of(more).map_state, IsViewable);
+    EXPECT_EQ(right_of(more), attributes_of(icon).x);
+    EXPECT_EQ(more.list.get_lines(), std::vector<std::string>{"Monitor"});
+
+    panel.map_all(); // the ones without a place stay unmapped
+    EXPECT_EQ(attributes_of(second).map_state, IsUnmapped);
+
+    panel.place({0, 0, app + 140, 600}); // only the status and the button
+    EXPECT_EQ(
+            more.list.get_lines(),
+            (std::vector<std::string>{"Weather", "Monitor", "Tray icons: 1"}));
+    EXPECT_EQ(attributes_of(status).map_state, IsViewable);
+
+    panel.place({0, 0, app + 800, 600}); // a wider monitor: all of them fit
+
+    EXPECT_EQ(attributes_of(second).map_state, IsViewable);
+    EXPECT_EQ(attributes_of(icon).map_state, IsViewable);
+    EXPECT_EQ(attributes_of(more).map_state, IsUnmapped);
+    panel.map_all();
+    EXPECT_EQ(attributes_of(more).map_state, IsUnmapped);
+}
+
+TEST(PanelLayoutAppletTest, a_click_on_the_button_lists_what_is_left_out)
+{
+    const WidgetFont font;
+    const ShellFonts shell_fonts;
+    tiny::wm::Panel panel;
+    const int width = tiny::wm::shell_theme.panel_app_width + 400;
+    show_panel(panel, width);
+    tiny::Label first(300, 20);
+    tiny::Label second(300, 20);
+    panel.add_applet(&first, PanelGroup::Plugins, 0, "Weather");
+    panel.add_applet(&second, PanelGroup::Plugins, 1, "Monitor");
+    const tiny::wm::OverflowButton& more = panel.get_overflow_button();
+
+    XEvent e = make_event(ButtonRelease);
+    e.xbutton.button = Button1;
+    e.xbutton.x = 5;
+    e.xbutton.x_root = attributes_of(more).x + 5;
+    send(more.get_window(), make_event(EnterNotify));
+    send(more.get_window(), e);
+
+    const XWindowAttributes list = attributes_of(more.list);
+    EXPECT_EQ(list.map_state, IsViewable);
+    // the title and the line
+    EXPECT_EQ(children_of(more.list.get_window()).size(), 2u);
+    EXPECT_GE(list.x, 0);
+    EXPECT_LE(list.x + list.width, width);
+
+    panel.set_applet_shown(&second, false); // nothing is left out any more
+
+    EXPECT_EQ(attributes_of(more.list).map_state, IsUnmapped);
+    EXPECT_TRUE(children_of(more.list.get_window()).empty());
+}
+
+TEST(PanelLayoutAppletTest, an_applet_hears_that_it_has_no_place)
+{
+    tiny::wm::Panel panel;
+    show_panel(panel, 800);
+    tiny::Label label(40, 20);
+    int told = 0;
+
+    panel.add_applet(&label, PanelGroup::Plugins, 0, "a", [&told] { ++told; });
+    EXPECT_TRUE(panel.has_place(&label));
+    EXPECT_EQ(told, 0);
+
+    panel.set_applet_shown(&label, false);
+
+    EXPECT_FALSE(panel.has_place(&label));
+    EXPECT_EQ(told, 1);
+}
+
+TEST(PanelLayoutAppletTest, the_list_of_the_button_can_be_closed)
+{
+    const ShellFonts shell_fonts;
+    tiny::wm::Panel panel;
+    show_panel(panel, tiny::wm::shell_theme.panel_app_width + 100);
+    tiny::Label label(300, 20);
+    panel.add_applet(&label, PanelGroup::Plugins, 0, "Weather");
+    const tiny::wm::OverflowButton& more = panel.get_overflow_button();
+    XEvent e = make_event(ButtonRelease);
+    e.xbutton.button = Button1;
+    send(more.get_window(), make_event(EnterNotify));
+    send(more.get_window(), e);
+    ASSERT_EQ(attributes_of(more.list).map_state, IsViewable);
+
+    panel.restyle(); // the list too
+    panel.close_overflow_list();
+
+    EXPECT_EQ(attributes_of(more.list).map_state, IsUnmapped);
 }

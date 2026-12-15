@@ -7,8 +7,10 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <map>
 #include <set>
+#include <tuple>
 
 #include "ini.h"
 #include "text.h"
@@ -195,6 +197,7 @@ PluginInfo parse_plugin_info(const std::string& id, const std::string& dir,
     info.author = plain_text(get("author")) ? get("author") : "";
     info.url = plain_text(get("url")) ? get("url") : "";
     info.default_enabled = get("enabled") == "yes";
+    info.status = get("group") == "status";
     if (const auto api = ini.get("plugin", "api")) {
         const auto number = parse_number(*api);
         if (!number || *number < 1 || *number != static_cast<int>(*number)) {
@@ -353,6 +356,22 @@ int compare_versions(const std::string& a, const std::string& b)
         return 0;
     }
     return left < right ? -1 : 1;
+}
+
+bool nearer_to_edge(const std::string& a, const std::string& b,
+                    const std::vector<std::string>& order)
+{
+    static const std::vector<std::string> usual = {
+            "battery", "volume", "network", "bluetooth", "brightness", "theme"};
+    const auto place = [](const std::vector<std::string>& list,
+                          const std::string& id) {
+        return std::find(list.begin(), list.end(), id) - list.begin();
+    };
+    const auto key = [&](const std::string& id) {
+        return std::make_tuple(place(order, id), place(usual, id),
+                               std::cref(id));
+    };
+    return key(a) < key(b);
 }
 
 bool plugin_enabled(const PluginInfo& info, const wm::Config& config)

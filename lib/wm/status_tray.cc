@@ -218,7 +218,7 @@ void StatusTray::update(const StatusItem& item)
         icon->on_button = [this, key](const XButtonEvent& e) {
             on_button(key, e);
         };
-        panel.add_applet(icon);
+        panel.add_applet(icon, PanelGroup::Tray);
     }
     draw_icon(*icon, item);
 }

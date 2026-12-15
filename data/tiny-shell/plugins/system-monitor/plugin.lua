@@ -159,8 +159,8 @@ local function build(sample)
         widget:destroy()
     end
     widgets = {}
-    -- the first widget of the panel is the one next to the clock and the next
-    -- ones are to its left, so the last one is made first
+    -- the first widget of the plugin is the nearest to the right edge of the
+    -- panel and the next ones are to its left, so the last one is made first
     for i = #ids, 1, -1 do
         local id = ids[i]
         local network = id == "download" or id == "upload"

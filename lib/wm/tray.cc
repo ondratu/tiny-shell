@@ -207,7 +207,7 @@ void Tray::show(::Window client)
 {
     hidden.erase(client);
     icons.push_back(std::make_unique<TrayIcon>(client));
-    panel.add_applet(icons.back().get());
+    panel.add_applet(icons.back().get(), PanelGroup::Tray);
     icons.back()->embed();
 }
 

@@ -1,6 +1,9 @@
 #include "wm/shell_theme.h"
 #include "wm/panel.h"
 
+#include <algorithm>
+#include <tuple>
+
 #include "wm/dock.h"
 
 namespace tiny::wm {
@@ -221,6 +224,34 @@ void Panel::realize(::Window root, int x, int y)
     applications.set_popover_left(true);
 }
 
+void Panel::map_all()
+{
+    // Not Container::map_all(): that would map the hidden applets too
+    // NOLINTNEXTLINE(bugprone-parent-virtual-call)
+    Widget::map_all();
+    for (tiny::Widget* child : children) {
+        const auto applet = std::find_if(
+                applets.begin(), applets.end(),
+                [child](const Applet& a) { return a.widget == child; });
+        const bool out = child == &more ? !overflowing
+                                        : applet != applets.end() && !applet->x;
+        if (!out) {
+            child->map_all();
+        }
+    }
+}
+
+void Panel::remove(tiny::Widget* widget)
+{
+    applets.erase(std::remove_if(applets.begin(), applets.end(),
+                                 [widget](const Applet& a) {
+                                     return a.widget == widget;
+                                 }),
+                  applets.end());
+    tiny::Box::remove(widget);
+    arrange();
+}
+
 void Panel::set_applications_menu(bool shown)
 {
     if (!is_realized) {
@@ -237,13 +268,14 @@ void Panel::set_applications_menu(bool shown)
         return;
     }
     const bool first = !applications.get_realized();
-    push_start(&applications); // after the logo (and the left applets)
+    push_start(&applications); // after the logo
     if (first) {
         XSetWindowBorderWidth(display, applications.get_window(), 0);
     }
     if (is_maped) {
         applications.map_all();
     }
+    arrange();
 }
 
 void Panel::place(const tiny::Rect& monitor)
@@ -256,9 +288,19 @@ void Panel::place(const tiny::Rect& monitor)
     width = monitor.width;
     XMoveWindow(display, window, monitor.x, monitor.y);
     menu_applications.set_screen(monitor);
+    more.set_area(monitor.x, monitor.width);
+    arrange();
 }
 
-void Panel::add_applet(tiny::Widget* applet, Side side)
+void Panel::set_clock_position(ClockPosition position)
+{
+    clock_position = position;
+    arrange();
+}
+
+void Panel::add_applet(tiny::Widget* applet, PanelGroup group, int rank,
+                       const std::string& label,
+                       std::function<void()> on_no_place)
 {
     if (!is_realized) {
         return error("tiny::wm::Panel must be realized");
@@ -266,13 +308,95 @@ void Panel::add_applet(tiny::Widget* applet, Side side)
     if (applet == nullptr || applet->get_realized()) { // null, or added already
         return error("tiny::wm::Panel: wrong applet");
     }
-    if (side == Side::Left) {
-        push_start(applet);
-    } else {
-        push_back(applet);
+    const auto after = std::find_if(
+            applets.begin(), applets.end(), [group, rank](const Applet& a) {
+                return std::tie(group, rank) < std::tie(a.group, a.rank);
+            });
+    applets.insert(after, {applet, group, rank, label, std::move(on_no_place)});
+    add(applet);
+    arrange();
+}
+
+void Panel::set_applet_shown(const tiny::Widget* applet, bool shown)
+{
+    for (Applet& a : applets) {
+        if (a.widget == applet) {
+            a.shown = shown;
+        }
     }
-    if (is_maped) {
-        applet->map_all();
+    arrange();
+}
+
+bool Panel::has_place(const tiny::Widget* applet) const
+{
+    return std::any_of(
+            applets.begin(), applets.end(),
+            [applet](const Applet& a) { return a.widget == applet && a.x; });
+}
+
+std::vector<std::string> Panel::left_out() const
+{
+    std::vector<std::string> lines;
+    size_t tray = 0;
+    for (const Applet& a : applets) {
+        if (!a.shown || a.x) {
+            continue;
+        }
+        if (a.group == PanelGroup::Tray) {
+            ++tray;
+        } else if (!a.label.empty() &&
+                   std::find(lines.begin(), lines.end(), a.label) ==
+                           lines.end()) { // a plugin with more widgets
+            lines.push_back(a.label);
+        }
+    }
+    if (tray > 0) {
+        lines.push_back("Tray icons: " + std::to_string(tray));
+    }
+    return lines;
+}
+
+void Panel::arrange()
+{
+    if (!is_realized) {
+        return;
+    }
+    std::vector<PanelItem> items;
+    for (const Applet& a : applets) {
+        if (a.shown) {
+            items.push_back({a.group, a.widget->get_width()});
+        }
+    }
+    const PanelPlaces places = layout_panel(width, get_start_offset(), items,
+                                            clock_position, more.get_width());
+    size_t item = 0;
+    for (Applet& a : applets) {
+        a.x = a.shown ? places.x[item++] : std::nullopt;
+        if (!a.x) {
+            a.widget->unmap();
+            if (a.on_no_place) {
+                a.on_no_place();
+            }
+            continue;
+        }
+        XMoveWindow(display, a.widget->get_window(), *a.x, 0);
+        if (is_maped && !a.widget->get_maped()) {
+            a.widget->map_all();
+        }
+    }
+    overflowing = places.more_x.has_value();
+    more.list.set_lines(left_out());
+    if (!overflowing) {
+        more.list.unmap();
+        more.unmap();
+        return;
+    }
+    if (!more.get_realized()) { // made when it is needed the first time
+        add(&more);
+    }
+    XMoveWindow(display, more.get_window(), *places.more_x, 0);
+    if (is_maped && !more.get_maped()) {
+        more.map_all();
     }
 }
 

@@ -2560,7 +2560,7 @@ void Manager::set_clock_format(const std::string& format)
         return;
     }
     wm_clock = std::make_unique<ClockLabel>(format);
-    wm_panel.add_applet(wm_clock.get());
+    wm_panel.add_applet(wm_clock.get(), PanelGroup::Clock);
     wm_clock->set_events();
     tick_clock();
 }
@@ -2586,8 +2586,14 @@ void Manager::set_keyboard_indicator(bool enable)
     wm_keyboard = std::make_unique<KeyboardIndicator>();
     wm_keyboard->on_choose = [this](size_t group) { xkb->lock(group); };
     wm_keyboard->set_groups(xkb->read());
-    wm_panel.add_applet(wm_keyboard.get());
+    wm_panel.add_applet(wm_keyboard.get(), PanelGroup::Keyboard, 0,
+                        "Keyboard layout");
     wm_keyboard->set_events();
+}
+
+void Manager::set_clock_position(ClockPosition position)
+{
+    wm_panel.set_clock_position(position);
 }
 
 void Manager::set_applications_menu(bool enable)
@@ -2845,6 +2851,7 @@ void Manager::release_input()
 {
     wm_panel.menu_main.unmap();
     wm_panel.menu_applications.unmap();
+    wm_panel.close_overflow_list();
     if (status_area) {
         status_area->close_menu();
     }

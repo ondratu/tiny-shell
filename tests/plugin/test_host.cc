@@ -34,6 +34,100 @@ TEST_F(HostTest, a_plugin_that_is_not_enabled_does_not_run)
     EXPECT_TRUE(host.running().empty());
 }
 
+TEST_F(HostTest, the_widgets_are_placed_by_the_group_and_the_order)
+{
+    const std::string plugin = "tiny.panel.label{text = 'x'}";
+    tree.add("aaa", plugin);
+    tree.add("volume", plugin, "[plugin]\nenabled = yes\ngroup = status\n");
+    tree.add("battery", plugin, "[plugin]\nenabled = yes\ngroup = status\n");
+    tree.add("zzz", plugin);
+    PluginHost host(services);
+    //! The places of the widgets of the plugins that run, in the order of
+    //! `running()`: the one at the edge has the biggest x
+    const auto places = [this] {
+        std::vector<int> x;
+        for (const ::Window window : children_of(panel.get_window())) {
+            x.push_back(attributes_of(window).x);
+        }
+        return x;
+    };
+    const auto before = panel_children();
+
+    host.apply(tree.find(), config);
+
+    // the status plugins in their usual order, then the others by their ids
+    EXPECT_EQ(host.running(),
+              (std::vector<std::string>{"battery", "volume", "aaa", "zzz"}));
+    std::vector<int> x = places();
+    ASSERT_EQ(x.size(), before + 4);
+    EXPECT_TRUE(std::is_sorted(x.rbegin(),
+                               x.rend() - static_cast<std::ptrdiff_t>(before)));
+
+    config.panel_order = {"zzz", "volume"};
+    host.apply(tree.find(), config);
+
+    EXPECT_EQ(host.running(),
+              (std::vector<std::string>{"zzz", "volume", "battery", "aaa"}));
+    // the order is kept in each group: volume and battery, then zzz and aaa
+    x = places();
+    ASSERT_EQ(x.size(), before + 4);
+    const auto at = [&x, before](size_t i) { return x[before + i]; };
+    EXPECT_GT(at(1), at(2)); // volume is nearer to the edge than battery
+    EXPECT_GT(at(2), at(0)); // every status plugin is nearer than zzz
+    EXPECT_GT(at(0), at(3)); // and zzz than aaa
+}
+
+TEST_F(HostTest, a_widget_made_later_takes_the_place_of_its_plugin)
+{
+    tree.add("aaa", "tiny.after(10, function()\n"
+                    "  tiny.panel.label{text = 'late'}\n"
+                    "end)\n");
+    tree.add("zzz", "tiny.panel.label{text = 'x'}");
+    PluginHost host(services);
+    const auto before = panel_children();
+    host.apply(tree.find(), config);
+
+    ASSERT_TRUE(loop.run_until([&] { return panel_children() == before + 2; }));
+
+    const auto children = children_of(panel.get_window());
+    EXPECT_GT(attributes_of(children[before + 1]).x, // made later
+              attributes_of(children[before]).x);
+}
+
+TEST_F(HostTest, a_hidden_widget_takes_no_place)
+{
+    tree.add("aaa", "w = tiny.panel.label{text = 'x'}\n"
+                    "w:set_visible(false)\n");
+    tree.add("zzz", "tiny.panel.label{text = 'y'}");
+    PluginHost host(services);
+    const auto before = panel_children();
+    host.apply(tree.find(), config);
+
+    const auto children = children_of(panel.get_window());
+    ASSERT_EQ(children.size(), before + 2);
+    EXPECT_EQ(attributes_of(children[before]).map_state, IsUnmapped);
+    const XWindowAttributes other = attributes_of(children[before + 1]);
+    EXPECT_EQ(other.x + other.width + 1, attributes_of(panel).width);
+}
+
+TEST_F(HostTest, a_widget_without_a_place_has_no_window)
+{
+    tree.add("aaa", "local rows = {sections = {{rows = {{label = 'r'}}}}}\n"
+                    "w = tiny.panel.button{text = 'x'}\n"
+                    "w:popup(rows)\n"
+                    "tiny.log('open', w:popup_open())\n"
+                    "w:set_visible(false)\n"
+                    "tiny.log('hidden', w:popup_open())\n"
+                    "w:popup(rows)\n"
+                    "tiny.log('again', w:popup_open())\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+
+    EXPECT_TRUE(logged("open true"));
+    EXPECT_TRUE(logged("hidden false"));
+    EXPECT_TRUE(logged("again false"));
+}
+
 TEST_F(HostTest, an_error_stops_only_the_plugin_that_made_it)
 {
     tree.add("a_broken", "error('boom')");

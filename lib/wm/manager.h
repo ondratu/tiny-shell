@@ -203,28 +203,31 @@ class Manager : public tiny::Object {
                                bool follows_theme = false);
 
     /**
-     * @short Show the date and the time in the panel, at its right end.
+     * @short Show the date and the time in the panel, where
+     * `set_clock_position()` says.
      *
      * `format` is for `strftime()`; empty removes the clock. The clock is
      * updated by a timer at the start of every minute.
      */
     void set_clock_format(const std::string& format);
 
+    //! `[panel] clock_position`: the clock is in the middle of the panel (the
+    //! default), at the left or at the right
+    void set_clock_position(ClockPosition position);
+
     /**
-     * @short Show the layout of the keyboard in the panel, to the left from
-     * the clock; a click opens the menu of the layouts.
+     * @short Show the layout of the keyboard in the panel, next to the status
+     * widgets; a click opens the menu of the layouts.
      *
-     * Call it after `set_clock_format()` and before `set_system_tray()`, so
-     * that it stays next to the clock. Without XKB there is nothing to show.
+     * Without XKB there is nothing to show.
      */
     void set_keyboard_indicator(bool enable);
 
     /**
      * @short Become the system tray: the icons of the programs go to the
-     * panel, to the left from the clock.
+     * panel, the farthest of its widgets from the right edge.
      *
-     * Call it after `set_clock_format()`, so that the clock stays at the
-     * end. When another tray runs, there is no tray here (and a message).
+     * When another tray runs, there is no tray here (and a message).
      * The tray is gone when another one takes the selection.
      */
     void set_system_tray(bool enable);

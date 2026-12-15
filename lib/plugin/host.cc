@@ -87,6 +87,7 @@ struct Entry {
 struct Plugin {
     HostState* host = nullptr;
     PluginInfo info;
+    int rank = 0; //!< its place in the panel: the lower, the nearer the edge
     lua_State* L = nullptr;
     std::unique_ptr<Runner> runner;
     std::vector<std::unique_ptr<Entry>> entries;
@@ -827,7 +828,14 @@ int make_widget_impl(lua_State* L, bool button)
         raw->label = widget.get();
         raw->widget = std::move(widget);
     }
-    panel->add_applet(raw->widget.get());
+    panel->add_applet(raw->widget.get(),
+                      plugin.info.status ? wm::PanelGroup::Indicators
+                                         : wm::PanelGroup::Plugins,
+                      plugin.rank, plugin.info.name, [raw] {
+                          if (raw->popup != nullptr) {
+                              raw->popup->unmap();
+                          }
+                      });
     raw->widget->set_events();
     plugin.entries.push_back(std::move(entry));
 
@@ -879,14 +887,11 @@ int l_widget_get_text(lua_State* L)
 
 int l_widget_set_visible(lua_State* L)
 {
-    Entry* entry = check_entry(L, 1);
+    const Entry* entry = check_entry(L, 1);
     luaL_checkany(L, 2);
     if (entry->widget != nullptr) {
-        if (lua_toboolean(L, 2) != 0) {
-            entry->widget->map_all();
-        } else {
-            entry->widget->unmap();
-        }
+        self(L).host->services.panel->set_applet_shown(
+                entry->widget.get(), lua_toboolean(L, 2) != 0);
     }
     return 0;
 }
@@ -1273,8 +1278,11 @@ int l_widget_popup_impl(lua_State* L)
             call_ref(*p, raw->action_refs[static_cast<size_t>(number)], 1);
         });
     }
-    entry->popup->open(content, entry->widget->get_window(),
-                       panel->get_window());
+    // a widget that is not in the panel has nothing to open the window under
+    if (panel->has_place(entry->widget.get())) {
+        entry->popup->open(content, entry->widget->get_window(),
+                           panel->get_window());
+    }
     return 0;
 }
 
@@ -1663,12 +1671,13 @@ void shutdown(Plugin& plugin)
 }
 
 //! Start a plugin: its own state, the module `tiny` and `plugin.lua`
-std::unique_ptr<Plugin> start(HostState& host, const PluginInfo& info,
+std::unique_ptr<Plugin> start(HostState& host, const PluginInfo& info, int rank,
                               std::string& error)
 {
     auto plugin = std::make_unique<Plugin>();
     plugin->host = &host;
     plugin->info = info;
+    plugin->rank = rank;
     const auto config = host.config.plugins.find(info.id);
     if (config != host.config.plugins.end()) {
         plugin->values = config->second.values;
@@ -1752,29 +1761,35 @@ std::string PluginHost::error_of(const std::string& id) const
 }
 
 bool PluginHost::apply(const std::vector<PluginInfo>& found,
-                       const wm::Config& config, bool force_restart)
+                       const wm::Config& config)
 {
     HostState& host = impl->state;
-    std::vector<HostState::Attempt> wanted;
     std::vector<const PluginInfo*> infos;
     for (const PluginInfo& info : found) {
-        if (!plugin_enabled(info, config)) {
-            continue;
+        if (plugin_enabled(info, config)) {
+            infos.push_back(&info);
         }
-        HostState::Attempt attempt{info.id, info.dir, info.version, {}};
-        const auto it = config.plugins.find(info.id);
+    }
+    // the place in this order is the place in the panel
+    std::sort(infos.begin(), infos.end(),
+              [&config](const PluginInfo* a, const PluginInfo* b) {
+                  return nearer_to_edge(a->id, b->id, config.panel_order);
+              });
+    std::vector<HostState::Attempt> wanted;
+    for (const PluginInfo* info : infos) {
+        HostState::Attempt attempt{info->id, info->dir, info->version, {}};
+        const auto it = config.plugins.find(info->id);
         if (it != config.plugins.end()) {
             attempt.values = it->second.values;
         }
         wanted.push_back(std::move(attempt));
-        infos.push_back(&info);
     }
 
     const auto same_plugin = [](const HostState::Attempt& a,
                                 const HostState::Attempt& b) {
         return a.id == b.id && a.dir == b.dir && a.version == b.version;
     };
-    bool restart = force_restart || wanted.size() != host.attempts.size() ||
+    bool restart = wanted.size() != host.attempts.size() ||
                    !std::equal(wanted.begin(), wanted.end(),
                                host.attempts.begin(), same_plugin);
     const bool changed = host.config.raw != config.raw;
@@ -1810,9 +1825,10 @@ bool PluginHost::apply(const std::vector<PluginInfo>& found,
             }
             return true;
         }
-        for (const PluginInfo* info : infos) {
+        for (size_t rank = 0; rank < infos.size(); ++rank) {
+            const PluginInfo* const info = infos[rank];
             std::string error;
-            auto plugin = start(host, *info, error);
+            auto plugin = start(host, *info, static_cast<int>(rank), error);
             if (plugin) {
                 host.running.push_back(std::move(plugin));
             } else {

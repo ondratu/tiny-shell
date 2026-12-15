@@ -11,6 +11,7 @@
 #include "style.h"
 #include "wm/dock_mode.h"
 #include "wm/monitors.h"
+#include "wm/panel_layout.h"
 #include "wm/power.h"
 
 namespace tiny::wm {
@@ -69,6 +70,8 @@ namespace tiny::wm {
  *
  * [panel]
  * clock_format = %A %e %B %R
+ * clock_position = center
+ * order = volume;battery;weather
  * applications_menu = yes
  * system_tray = yes
  *
@@ -183,6 +186,11 @@ struct Config {
     std::string wallpaper_mode;
     //! [panel] clock_format, a `strftime()` format of the clock; "" is no clock
     std::string clock_format = "%A %e %B %R";
+    //! [panel] clock_position: left, center (the default) or right
+    ClockPosition clock_position = ClockPosition::Center;
+    //! [panel] order: the ids of the plugins, the one at the edge of the
+    //! screen first; `tiny-settings` writes it when a plugin is switched
+    std::vector<std::string> panel_order;
     //! [session] autostart: start the applications of the autostart
     //! directories with the session (yes or no)
     bool session_autostart = true;
@@ -195,8 +203,7 @@ struct Config {
     std::string keyboard_layout;
     std::string keyboard_variant;
     std::string keyboard_options;
-    //! [keyboard] indicator: the layout in use at the right end of the panel
-    //! (yes or no)
+    //! [keyboard] indicator: the layout in use in the panel (yes or no)
     bool keyboard_indicator = false;
     //! [panel] system_tray: the icons of programs in the panel (yes or no)
     bool system_tray = true;
@@ -316,6 +323,16 @@ XftChoices dock_choices();
 
 //! Whether the text is one of the values of `dock_choices()`
 bool valid_dock_choice(const std::string& text);
+
+/**
+ * @short The values that `[panel] clock_position` can have: "" (center, the
+ * default), "left" and "right", with the names a form shows.
+ */
+XftChoices clock_position_choices();
+
+//! Whether the text is one of `clock_position_choices()` or "center" (the same
+//! as "")
+bool valid_clock_position_choice(const std::string& text);
 
 /**
  * @short The values that `[dock] bar` can have: "" (full, the default),

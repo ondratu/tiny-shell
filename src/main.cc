@@ -290,29 +290,22 @@ void apply_config(tiny::wm::Manager& manager, tiny::plugin::PluginHost& plugins,
                               : std::vector<std::string>{},
                 !config.wallpaper_set);
     }
-    const bool clock_changed =
-            old == nullptr || old->clock_format != config.clock_format;
-    if (clock_changed) {
+    if (old == nullptr || old->clock_format != config.clock_format) {
         manager.set_clock_format(config.clock_format);
     }
-    // the plugins are next to the clock; the ones that start again go to the
-    // end, so what is after them is made again
+    if (old == nullptr || old->clock_position != config.clock_position) {
+        manager.set_clock_position(config.clock_position);
+    }
     // (a shell without Lua does not look for them)
-    const bool plugins_restarted =
-            plugins.apply(tiny::plugin::PluginHost::available()
-                                  ? installed_plugins()
-                                  : std::vector<tiny::plugin::PluginInfo>{},
-                          config, clock_changed) ||
-            clock_changed;
-    // next to the plugins, and the tray after it
-    const bool indicator_changed =
-            plugins_restarted || old == nullptr ||
-            old->keyboard_indicator != config.keyboard_indicator;
-    if (indicator_changed) {
+    plugins.apply(tiny::plugin::PluginHost::available()
+                          ? installed_plugins()
+                          : std::vector<tiny::plugin::PluginInfo>{},
+                  config);
+    if (old == nullptr ||
+        old->keyboard_indicator != config.keyboard_indicator) {
         manager.set_keyboard_indicator(config.keyboard_indicator);
     }
-    if (indicator_changed || old->system_tray != config.system_tray) {
-        // after the clock: it stays at the end
+    if (old == nullptr || old->system_tray != config.system_tray) {
         manager.set_system_tray(config.system_tray);
     }
     if (old == nullptr || old->applications_menu != config.applications_menu) {

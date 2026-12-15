@@ -20,8 +20,7 @@ PluginHost::PluginHost(HostServices services):
 
 PluginHost::~PluginHost() = default;
 
-bool PluginHost::apply(const std::vector<PluginInfo>&, const wm::Config& config,
-                       bool)
+bool PluginHost::apply(const std::vector<PluginInfo>&, const wm::Config& config)
 {
     // the user switched a plugin on (the ones that run by default are not
     // asked about: the shell does not even look for them without Lua)
