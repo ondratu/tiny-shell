@@ -40,7 +40,6 @@ class NotificationService : public NotificationCenter {
     ~NotificationService() override;
 
     NotificationStore& store() override { return notifications; }
-    const NotificationStore& store() const { return notifications; }
 
     /**
      * @short The user pressed the button `key` of a popup.
