@@ -325,9 +325,9 @@ std::string NotificationCounter::text_of(size_t count)
 
 void NotificationCounter::set_count(size_t count)
 {
-    const std::string text = text_of(count);
-    if (text != get_text()) {
-        set_text(text);
+    const std::string label = text_of(count);
+    if (label != get_text()) {
+        set_text(label);
     }
 }
 
