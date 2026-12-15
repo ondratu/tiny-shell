@@ -7,7 +7,8 @@ The panel, the dock, the launcher, the windows and the keys.
 The top panel has the logo (the [main menu](#the-main-menu)) and the
 [Applications](#the-menu-of-the-applications) button at the left and the
 [clock](configuration.md#the-clock) in the middle (a click on it opens a
-calendar). At the right, from the edge:
+calendar, and when there are [notifications](#notifications-of-programs) their count is
+beside it). At the right, from the edge:
 
 - the status icons of the plugins: battery, volume, network, brightness, theme;
 - the [layout of the keyboard](configuration.md#the-keyboard) (a click opens a
@@ -115,6 +116,23 @@ window can do:
 back; focusing any window brings them back too. A small message at the bottom
 of the screen says what happened. The top left corner of the screen can do the
 same: `[desktop] hot_corner = show-desktop` (Panel & Dock in `tiny-settings`).
+
+## Notifications of programs
+
+The shell shows the notifications of programs (`notify-send`, mail, chat,
+downloads): up to three cards in the top right corner, the newest on top. A
+click on a card does what the program calls the default action (it may bring
+its window up) and closes the card; a card may have buttons of its own.
+
+A card goes away by itself after a few seconds, but the notification stays in
+the list: the count `● 3` appears in the panel beside the clock. A click on it
+opens the list; a click on a line dismisses it, "Dismiss all" all of them. A
+program may keep a card on the screen until you close it (and does so for
+urgent ones). Another notification daemon (`dunst`, `mako`) that runs already
+keeps the name, and then the shell shows nothing and says so in its messages.
+
+The text is shown as plain text: the markup of programs is left out, and
+pictures and sounds that a notification may carry are ignored.
 
 ## Startup notification
 

@@ -21,7 +21,7 @@ menu), the status icons of applications (StatusNotifierItem and
 
 ## Order of work
 
-1. **`org.freedesktop.Notifications`.** Its own window, drawing and timers.
+1. **`org.freedesktop.Notifications`**: done, see below for what is left.
 2. **`org.freedesktop.Application` activation** in the launcher and the dock
    (`DBusActivatable=true`).
 3. **The D-Bus binding of the Lua plugins** (see TODO), then the network plugin
@@ -44,15 +44,21 @@ Item 2 is in todo.txt. The others wait until they are needed.
   other way.
 
 ### Notifications (`org.freedesktop.Notifications`)
-- The shell is the notification daemon: `Notify`, `CloseNotification`,
-  `GetCapabilities`, `GetServerInformation`, the signals `ActionInvoked` and
-  `NotificationClosed`. Actions (buttons), urgency, icon, expire timeout.
-- It also replaces the balloon texts of the XEmbed tray (`BEGIN_MESSAGE`):
-  modern applications do not use them.
-- A window with its own drawing and timers, so it is a big separate feature.
-- In the panel: the count of the notifications as a number next to the clock, a click on the clock opens the
-  list. It is a part of the shell, not a plugin. The click on the clock opens
-  the calendar now; the list goes beside it.
+Done: `NotificationService` (`Notify`, `CloseNotification`,
+`GetCapabilities`, `GetServerInformation`, `NotificationClosed`,
+`ActionInvoked`), the cards in the corner, the buttons of the actions, the count
+beside the clock and the list that it opens. What is left:
+- Pictures (`image-data`, `image-path`, the icon `app_icon`) and sounds; the
+  cards are plain text now.
+- The look of the settings: where the cards are, how many, how long; do not
+  disturb.
+- The `resident` hint and the `x-canonical-private-synchronous` style of
+  replacing, `category` and `desktop-entry`.
+- Links in a body (`<a href>`); the markup is dropped now.
+- It should also replace the balloon texts of the XEmbed tray
+  (`BEGIN_MESSAGE`): modern applications do not use them.
+- The list opens as a menu; a window with the body of all the lines and the age
+  of them would read better.
 
 ### Activation of applications (`org.freedesktop.Application`)
 - Applications with `DBusActivatable=true` in the desktop file are started by
