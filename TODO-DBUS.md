@@ -51,8 +51,8 @@ Item 2 is in todo.txt. The others wait until they are needed.
   modern applications do not use them.
 - A window with its own drawing and timers, so it is a big separate feature.
 - In the panel: the count of the notifications as a number next to the clock, a click on the clock opens the
-  list. It is a part of the shell, not a plugin. A calendar beside the list
-  later.
+  list. It is a part of the shell, not a plugin. The click on the clock opens
+  the calendar now; the list goes beside it.
 
 ### Activation of applications (`org.freedesktop.Application`)
 - Applications with `DBusActivatable=true` in the desktop file are started by

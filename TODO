@@ -190,7 +190,7 @@ next steps:
   the end).
 - Panel, left for later: a position that a plugin chooses itself (with a
   setting of its own or without) is not made until a plugin needs it; a plugin
-  cannot react to a click on the clock and there is no calendar; the status
+  cannot react to a click on the clock; the status
   plugins may later be put away into one status dialog.
 - Lua plugins, what is left after the first version (see
   doc/developers/plugins.md for what is there):
