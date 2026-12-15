@@ -9567,3 +9567,232 @@ TEST_F(StatusIconManagerTest, another_watcher_and_a_lost_bus_are_said)
     EXPECT_NE(said.find("session bus is gone"), std::string::npos);
     EXPECT_EQ(icons(), 0u);
 }
+
+// ---- notifications of programs ----
+
+namespace {
+
+class FakeCenter : public tiny::wm::NotificationCenter {
+  public:
+    tiny::wm::NotificationStore& store() override { return notifications; }
+
+    bool invoke(uint32_t id, const std::string& key) override
+    {
+        invoked.emplace_back(id, key);
+        return accepts;
+    }
+
+    //! A program sent a notification
+    uint32_t add(const std::string& summary,
+                 std::chrono::milliseconds time = std::chrono::milliseconds(0))
+    {
+        tiny::wm::Notification note;
+        note.sender = ":1.1";
+        note.summary = summary;
+        note.timeout = time;
+        const uint32_t id = notifications.add(note);
+        if (on_changed) {
+            on_changed();
+        }
+        return id;
+    }
+
+    tiny::wm::NotificationStore notifications;
+    std::vector<std::pair<uint32_t, std::string>> invoked;
+    bool accepts = true;
+};
+
+class NotificationManagerTest : public ManagerTest {
+  protected:
+    void start_with_center()
+    {
+        start();
+        auto made = std::make_unique<FakeCenter>();
+        center = made.get();
+        manager->set_notification_center(std::move(made));
+        settle();
+    }
+
+    //! The loop runs what was asked for "now"
+    void settle()
+    {
+        manager->get_timers().run_due(tiny::Timers::Clock::now() +
+                                      std::chrono::seconds(1));
+    }
+
+    FakeCenter* center = nullptr;
+};
+
+} // namespace
+
+TEST_F(NotificationManagerTest, without_notifications_the_panel_has_no_count)
+{
+    start_with_center();
+    ASSERT_NE(manager->get_notification_counter(), nullptr);
+    EXPECT_FALSE(
+            manager->wm_panel.has_place(manager->get_notification_counter()));
+    EXPECT_FALSE(manager->get_notification_toasts().get_maped());
+}
+
+TEST_F(NotificationManagerTest, a_notification_is_a_popup_and_is_counted)
+{
+    start_with_center();
+    const uint32_t id = center->add("Mail");
+    // many changes are one update, from the loop
+    center->add("Chat");
+    EXPECT_TRUE(manager->get_notification_toasts().shown().empty());
+    settle();
+
+    EXPECT_EQ(manager->get_notification_toasts().shown().size(), 2u);
+    EXPECT_TRUE(manager->get_notification_toasts().get_maped());
+    EXPECT_EQ(manager->get_notification_counter()->get_text(),
+              tiny::wm::NotificationCounter::text_of(2));
+    EXPECT_TRUE(
+            manager->wm_panel.has_place(manager->get_notification_counter()));
+
+    center->store().close(id, tiny::wm::CloseReason::Dismissed);
+    center->on_changed();
+    settle();
+    EXPECT_EQ(manager->get_notification_toasts().shown().size(), 1u);
+    EXPECT_EQ(manager->get_notification_counter()->get_text(),
+              tiny::wm::NotificationCounter::text_of(1));
+}
+
+TEST_F(NotificationManagerTest, a_locked_screen_shows_no_cards)
+{
+    start_with_center();
+    FakeLocker locker;
+    locker.cover();
+    ASSERT_TRUE(locker.grab());
+    center->add("secret");
+    settle();
+    EXPECT_FALSE(manager->get_notification_toasts().get_maped());
+    // but the notification is kept: the count is in the panel
+    EXPECT_EQ(center->store().count(), 1u);
+    EXPECT_TRUE(
+            manager->wm_panel.has_place(manager->get_notification_counter()));
+}
+
+TEST_F(NotificationManagerTest, the_cards_stay_over_the_windows)
+{
+    start_with_center();
+    const FakeClient& c = add_client();
+    run_loop();
+    pump_events();
+    center->add("Mail");
+    settle();
+    ASSERT_TRUE(manager->get_notification_toasts().get_maped());
+
+    XRaiseWindow(dsp(), manager->wm_windows[c.window]->frame());
+    XSync(dsp(), False);
+    run_loop();
+
+    const std::vector<::Window> order = children_of(root_window());
+    const auto card =
+            std::find(order.begin(), order.end(),
+                      manager->get_notification_toasts().get_window());
+    const auto frame = std::find(order.begin(), order.end(),
+                                 manager->wm_windows[c.window]->frame());
+    ASSERT_NE(card, order.end());
+    ASSERT_NE(frame, order.end());
+    EXPECT_GT(card, frame);
+}
+
+TEST_F(NotificationManagerTest, the_count_stays_when_the_popup_is_gone)
+{
+    start_with_center();
+    center->add("brief", std::chrono::milliseconds(1000));
+    settle();
+    center->store().expire(tiny::wm::NotificationStore::Clock::now() +
+                           std::chrono::seconds(2));
+    center->on_changed();
+    settle();
+    EXPECT_FALSE(manager->get_notification_toasts().get_maped());
+    EXPECT_TRUE(
+            manager->wm_panel.has_place(manager->get_notification_counter()));
+}
+
+TEST_F(NotificationManagerTest, a_click_on_a_card_is_the_default_action)
+{
+    start_with_center();
+    const uint32_t id = center->add("Mail");
+    settle();
+    manager->wm_toasts.on_pick(id);
+    ASSERT_EQ(center->invoked.size(), 1u);
+    EXPECT_EQ(center->invoked[0], std::make_pair(id, std::string("default")));
+}
+
+TEST_F(NotificationManagerTest, a_card_without_a_default_action_is_dismissed)
+{
+    start_with_center();
+    center->accepts = false;
+    const uint32_t id = center->add("Mail");
+    settle();
+    manager->wm_toasts.on_pick(id);
+    EXPECT_EQ(center->store().find(id), nullptr);
+}
+
+TEST_F(NotificationManagerTest, the_buttons_of_a_card_press_its_actions)
+{
+    start_with_center();
+    const uint32_t id = center->add("Mail");
+    settle();
+    manager->wm_toasts.on_action(id, "reply");
+    ASSERT_EQ(center->invoked.size(), 1u);
+    EXPECT_EQ(center->invoked[0].second, "reply");
+}
+
+TEST_F(NotificationManagerTest, the_count_opens_the_list_that_dismisses)
+{
+    start_with_center();
+    center->add("one");
+    const uint32_t two = center->add("two");
+    settle();
+    manager->wm_notifications->on_open(100, 40);
+    ASSERT_NE(manager->get_notification_list(), nullptr);
+    EXPECT_TRUE(manager->get_notification_list()->get_maped());
+    EXPECT_EQ(manager->get_notification_list()->texts().size(), 3u);
+
+    manager->notification_list->on_pick(two);
+    EXPECT_EQ(center->store().count(), 1u);
+    manager->notification_list->on_clear();
+    EXPECT_EQ(center->store().count(), 0u);
+}
+
+TEST_F(NotificationManagerTest, an_empty_list_closes_the_open_one)
+{
+    start_with_center();
+    center->add("one");
+    settle();
+    manager->wm_notifications->on_open(100, 40);
+    ASSERT_TRUE(manager->get_notification_list()->get_maped());
+    center->store().clear();
+    center->on_changed();
+    settle();
+    EXPECT_FALSE(manager->get_notification_list()->get_maped());
+}
+
+TEST_F(NotificationManagerTest, without_a_center_nothing_is_shown)
+{
+    start_with_center();
+    center->add("one");
+    settle();
+    manager->set_notification_center(nullptr);
+    EXPECT_EQ(manager->get_notification_counter(), nullptr);
+    EXPECT_FALSE(manager->get_notification_toasts().get_maped());
+    settle(); // the update that was asked for does nothing
+}
+
+TEST_F(NotificationManagerTest, a_center_that_replaces_another_is_shown)
+{
+    start_with_center();
+    center->add("one");
+    auto other = std::make_unique<FakeCenter>();
+    FakeCenter* second = other.get();
+    manager->set_notification_center(std::move(other));
+    settle();
+    EXPECT_FALSE(manager->get_notification_toasts().get_maped());
+    second->add("two");
+    settle();
+    EXPECT_EQ(manager->get_notification_toasts().shown().size(), 1u);
+}

@@ -21,6 +21,8 @@
 #include "wm/clock_label.h"
 #include "wm/keyboard_indicator.h"
 #include "wm/idle_inhibitor.h"
+#include "wm/notification_center.h"
+#include "wm/notification_view.h"
 #include "wm/idle_lock.h"
 #include "wm/idle_time.h"
 #include "wm/screen_blank.h"
@@ -112,6 +114,31 @@ class Manager : public tiny::Object {
      * again when the last of them lets go.
      */
     void set_idle_inhibitor(std::unique_ptr<IdleInhibitor> inhibitor);
+
+    /**
+     * @short The notifications of programs: their popups in the corner of the
+     * screen, and their count in the panel (next to the clock) that opens the
+     * list.
+     *
+     * The shell works without it, and a program's notification is then shown
+     * by nobody. The panel must be realized to show the count.
+     */
+    void set_notification_center(std::unique_ptr<NotificationCenter> center);
+
+    //! The popups, and the count in the panel (null without a panel); for
+    //! the tests
+    const NotificationToasts& get_notification_toasts() const
+    {
+        return wm_toasts;
+    }
+    const NotificationCounter* get_notification_counter() const
+    {
+        return wm_notifications.get();
+    }
+    const NotificationList* get_notification_list() const
+    {
+        return notification_list.get();
+    }
 
     //! The status icons, null without them
     const StatusArea* get_status_area() const { return status_area.get(); }
@@ -716,6 +743,10 @@ class Manager : public tiny::Object {
     //! Where the on-screen display goes: the work area of the monitor of the
     //! panel without the place of the dock
     tiny::Rect osd_area() const;
+    //! Show the notifications as they are now, from the loop (many changes
+    //! are one, and a click on a card is over by then)
+    void refresh_notifications();
+    void open_notification_list(int middle, int bottom);
 
     //! The areas of the monitor that has most of the frame
     Window::MonitorAreas areas_at(const tiny::Rect& frame) const;
@@ -1007,7 +1038,13 @@ class Manager : public tiny::Object {
     static constexpr std::chrono::seconds awake_interval{30};
     tiny::Timers::Id awake_timer = 0;
     std::unique_ptr<IdleInhibitor> idle_inhibitor; //!< null: none
-    bool tray_wanted = false;                      //!< `[panel] system_tray`
+    //! Before the widgets that use it
+    std::unique_ptr<NotificationCenter> notification_center; //!< null: none
+    NotificationToasts wm_toasts;
+    std::unique_ptr<NotificationCounter> wm_notifications; //!< null: no panel
+    std::unique_ptr<NotificationList> notification_list;   //!< the last one
+    tiny::Timers::Id notification_timer = 0;
+    bool tray_wanted = false; //!< `[panel] system_tray`
 };
 
 } // namespace tiny::wm
