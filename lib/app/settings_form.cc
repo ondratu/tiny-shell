@@ -111,6 +111,7 @@ constexpr SettingsForm::Field fields[] = {
         SettingsForm::Field::Xsettings,
         SettingsForm::Field::HotCorner,
         SettingsForm::Field::ClockPosition,
+        SettingsForm::Field::WeekStart,
         SettingsForm::Field::Commands};
 
 } // namespace
@@ -176,6 +177,7 @@ SettingsForm::SettingsForm(const Values& initial,
             TextField(initial.xsettings),
             TextField(initial.hot_corner),
             TextField(initial.clock_position),
+            TextField(initial.week_start),
             TextField()},
     styles_of_(std::move(styles_of)),
     all_(std::move(families)),
@@ -300,7 +302,8 @@ SettingsForm::Values SettingsForm::values() const
                  text(Field::LockBeforeSleep),
                  text(Field::Xsettings),
                  text(Field::HotCorner),
-                 text(Field::ClockPosition)};
+                 text(Field::ClockPosition),
+                 text(Field::WeekStart)};
     read_command_page(commands_, rv);
     return rv;
 }
@@ -373,9 +376,9 @@ SettingsForm::section_fields(Section section)
             Field::LauncherStyle, Field::Wallpaper, Field::WallpaperMode,
             Field::CursorTheme,   Field::CursorSize};
     static const std::vector<Field> panel = {
-            Field::Dock,          Field::ClockFormat,
-            Field::ClockPosition, Field::ApplicationsMenu,
-            Field::SystemTray,    Field::HotCorner};
+            Field::Dock,      Field::ClockFormat,      Field::ClockPosition,
+            Field::WeekStart, Field::ApplicationsMenu, Field::SystemTray,
+            Field::HotCorner};
     static const std::vector<Field> displays = {
             Field::Scale, Field::PrimaryMonitor, Field::SecondaryMonitor,
             Field::MonitorPlacement};
@@ -465,6 +468,9 @@ const char* SettingsForm::hint(Field field)
     switch (field) {
         case Field::ClockPosition:
             return "Where the clock is in the panel.";
+        case Field::WeekStart:
+            return "The first day of the week in the calendar that a click "
+                   "on the clock opens.";
         case Field::ClockFormat:
             return "A strftime format, e.g. %A %e %B %R; empty hides the "
                    "clock.";
@@ -603,7 +609,8 @@ bool SettingsForm::is_choice(Field field)
            field == Field::CursorSize || field == Field::SystemTray ||
            field == Field::ApplicationsMenu ||
            field == Field::LockBeforeSleep || field == Field::Xsettings ||
-           field == Field::HotCorner || field == Field::ClockPosition;
+           field == Field::HotCorner || field == Field::ClockPosition ||
+           field == Field::WeekStart;
 }
 
 //! Open the list that the focused field opens
@@ -768,6 +775,9 @@ wm::XftChoices SettingsForm::choices_of(Field field)
     if (field == Field::ClockPosition) {
         return wm::clock_position_choices();
     }
+    if (field == Field::WeekStart) {
+        return wm::week_start_choices();
+    }
     if (field == Field::KeyboardSwitch) {
         return wm::keyboard_switch_choices();
     }
@@ -878,6 +888,10 @@ std::string SettingsForm::problem(Field field) const
                            : "Choose one of the values that are offered.";
         case Field::ClockPosition:
             return wm::valid_clock_position_choice(value)
+                           ? ""
+                           : "Choose one of the values that are offered.";
+        case Field::WeekStart:
+            return wm::valid_week_start_choice(value)
                            ? ""
                            : "Choose one of the values that are offered.";
         case Field::DockBar:
@@ -1025,7 +1039,8 @@ SettingsForm::Values SettingsForm::clean_values() const
                  clean(v.lock_before_sleep),
                  clean(v.xsettings),
                  clean(v.hot_corner),
-                 clean(v.clock_position)};
+                 clean(v.clock_position),
+                 clean(v.week_start)};
     for (const auto member : {&Values::lock_command, &Values::reboot_command,
                               &Values::poweroff_command, &Values::suspend_item,
                               &Values::suspend_command, &Values::hibernate_item,
@@ -2153,7 +2168,8 @@ bool SettingsForm::act(size_t target, int x, int y)
         case LockBeforeSleepField:
         case XsettingsField:
         case HotCornerField:
-        case ClockPositionField: {
+        case ClockPositionField:
+        case WeekStartField: {
             focus_ = fields[target - FontField];
             if (is_choice(focus_)) {
                 // the left half goes back, the right half goes on

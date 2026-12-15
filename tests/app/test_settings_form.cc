@@ -1343,7 +1343,7 @@ TEST(SettingsFormSectionTest, every_field_is_in_one_section)
             ++count;
         }
     }
-    EXPECT_EQ(count, 42u);
+    EXPECT_EQ(count, 43u);
 }
 
 TEST(SettingsFormSectionTest, the_sections_go_from_the_look_to_the_system)
@@ -3329,8 +3329,9 @@ TEST(SettingsFormSwitchTest, every_switch_is_in_its_section)
     using Section = SettingsForm::Section;
     EXPECT_EQ(SettingsForm::section_fields(Section::PanelDock),
               (std::vector<Field>{Field::Dock, Field::ClockFormat,
-                                  Field::ClockPosition, Field::ApplicationsMenu,
-                                  Field::SystemTray, Field::HotCorner}));
+                                  Field::ClockPosition, Field::WeekStart,
+                                  Field::ApplicationsMenu, Field::SystemTray,
+                                  Field::HotCorner}));
     EXPECT_EQ(SettingsForm::section_of(Field::LockBeforeSleep),
               Section::Security);
     EXPECT_EQ(SettingsForm::section_of(Field::Xsettings),
@@ -3750,5 +3751,29 @@ TEST(SettingsFormClockTest, the_clock_is_in_the_center_left_or_right)
     initial.clock_position = "top";
     EXPECT_NE(SettingsForm(initial, families, SettingsForm::Metrics())
                       .problem(Field::ClockPosition),
+              "");
+}
+
+TEST(SettingsFormClockTest, the_week_starts_with_monday_or_sunday)
+{
+    SettingsForm form(V("Gamma", "xterm -e", "1"), families,
+                      SettingsForm::Metrics());
+
+    EXPECT_EQ(SettingsForm::section_of(Field::WeekStart),
+              SettingsForm::Section::PanelDock);
+    EXPECT_TRUE(SettingsForm::is_choice(Field::WeekStart));
+    EXPECT_STRNE(SettingsForm::hint(Field::WeekStart), "");
+    EXPECT_EQ(form.values().week_start, "");
+    EXPECT_EQ(form.problem(Field::WeekStart), "");
+
+    SettingsForm::Values initial = V("Gamma", "xterm -e", "1");
+    initial.week_start = " sunday ";
+    EXPECT_EQ(SettingsForm(initial, families, SettingsForm::Metrics())
+                      .clean_values()
+                      .week_start,
+              "sunday");
+    initial.week_start = "friday";
+    EXPECT_NE(SettingsForm(initial, families, SettingsForm::Metrics())
+                      .problem(Field::WeekStart),
               "");
 }

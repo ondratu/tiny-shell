@@ -204,6 +204,18 @@ bool valid_clock_position_choice(const std::string& text)
     return text == "center" || has_choice(clock_position_choices(), text);
 }
 
+XftChoices week_start_choices()
+{
+    static constexpr XftChoice choices[] = {{"", "Monday"},
+                                            {"sunday", "Sunday"}};
+    return {std::begin(choices), std::end(choices)};
+}
+
+bool valid_week_start_choice(const std::string& text)
+{
+    return text == "monday" || has_choice(week_start_choices(), text);
+}
+
 XftChoices dock_bar_choices()
 {
     static constexpr XftChoice bars[] = {
@@ -825,6 +837,15 @@ void apply(const Ini& ini, const std::string& name, Config& config,
             config.clock_position = ClockPosition::Right;
         } else {
             problem("[panel] clock_position must be left, center or right");
+        }
+    }
+    if (const auto value = ini.get("panel", "week_start")) {
+        if (*value == "monday") {
+            config.week_start = WeekStart::Monday;
+        } else if (*value == "sunday") {
+            config.week_start = WeekStart::Sunday;
+        } else {
+            problem("[panel] week_start must be monday or sunday");
         }
     }
     if (const auto value = ini.get("panel", "order")) {

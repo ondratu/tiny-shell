@@ -152,6 +152,12 @@ std::string clock_position_value(tiny::wm::ClockPosition position)
     return "";
 }
 
+//! The value of a form for the first day of the week ("" is Monday)
+std::string week_start_value(tiny::wm::WeekStart start)
+{
+    return start == tiny::wm::WeekStart::Sunday ? "sunday" : "";
+}
+
 //! The keyboard that the form starts from: the one of the settings or, when
 //! they have none, the one that the X server has now
 tiny::wm::KeyboardNames start_keyboard(::Display* display,
@@ -226,7 +232,8 @@ class SettingsApp : public tiny::XftWindow {
                  config.lock_before_sleep ? "yes" : "no",
                  config.xsettings ? "yes" : "no",
                  config.hot_corner,
-                 clock_position_value(config.clock_position)},
+                 clock_position_value(config.clock_position),
+                 week_start_value(config.week_start)},
                 config)),
         form(initial, std::move(families), metrics, tiny::xdg::font_styles),
         ui_family(config.font),
@@ -563,6 +570,11 @@ class SettingsApp : public tiny::XftWindow {
                                            ? "center"
                                            : v.clock_position});
             }
+            if (v.week_start != initial.week_start) {
+                changed.push_back(
+                        {"panel", "week_start",
+                         v.week_start.empty() ? "monday" : v.week_start});
+            }
             if (v.dock != initial.dock) {
                 // the first choice, "", is auto-hide
                 changed.push_back(
@@ -701,7 +713,8 @@ class SettingsApp : public tiny::XftWindow {
                     v.xsettings != initial.xsettings ||
                     v.hot_corner != initial.hot_corner ||
                     v.clock_format != initial.clock_format ||
-                    v.clock_position != initial.clock_position;
+                    v.clock_position != initial.clock_position ||
+                    v.week_start != initial.week_start;
             for (auto& change : commands) {
                 changed.push_back(std::move(change));
             }
@@ -1368,6 +1381,7 @@ class SettingsApp : public tiny::XftWindow {
                     {SettingsForm::Field::Xsettings, "App theme"},
                     {SettingsForm::Field::HotCorner, "Top left corner"},
                     {SettingsForm::Field::ClockPosition, "Clock at"},
+                    {SettingsForm::Field::WeekStart, "Week starts"},
                     {SettingsForm::Field::Commands, "Commands"}};
         for (const auto& row : rows) {
             if (SettingsForm::section_of(row.id) != form.section()) {

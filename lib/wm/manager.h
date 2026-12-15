@@ -215,6 +215,10 @@ class Manager : public tiny::Object {
     //! default), at the left or at the right
     void set_clock_position(ClockPosition position);
 
+    //! `[panel] week_start`: the first column of the calendar that a click on
+    //! the clock opens
+    void set_week_start(WeekStart start);
+
     /**
      * @short Show the layout of the keyboard in the panel, next to the status
      * widgets; a click opens the menu of the layouts.
@@ -841,6 +845,7 @@ class Manager : public tiny::Object {
     SymbolicIcons wm_icons{display, root, xdg::default_data_dirs()};
     Panel wm_panel;
     std::unique_ptr<ClockLabel> wm_clock; //!< null: no clock
+    WeekStart week_start = WeekStart::Monday;
     tiny::Timers::Id clock_timer = 0;
     std::unique_ptr<XkbGroups> xkb; //!< the layouts of the keyboard
     std::unique_ptr<KeyboardIndicator> wm_keyboard; //!< null: not shown
