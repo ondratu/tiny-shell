@@ -99,7 +99,7 @@ TEST(PluginListTest, only_what_changed_is_written)
     after[0].values[0] = "b";
     after[1].values[1] = "7";
     const auto changes = plugin_changes(before, after);
-    ASSERT_EQ(changes.size(), 3u);
+    ASSERT_EQ(changes.size(), 4u); // and the order of the panel
     EXPECT_EQ(changes[0].section, "plugin.a");
     EXPECT_EQ(changes[0].key, "enabled");
     EXPECT_EQ(changes[0].value, "no");
@@ -108,6 +108,10 @@ TEST(PluginListTest, only_what_changed_is_written)
     EXPECT_EQ(changes[2].section, "plugin.b");
     EXPECT_EQ(changes[2].key, "days");
     EXPECT_EQ(changes[2].value, "7");
+
+    EXPECT_EQ(changes[3].section, "panel");
+    EXPECT_EQ(changes[3].key, "order");
+    EXPECT_EQ(changes[3].value, "b");
 
     after[0].enabled = true;
     EXPECT_EQ(plugin_changes(before, after).size(), 2u); // not "yes" again
@@ -178,4 +182,35 @@ TEST(PluginListTest, a_directory_that_can_not_be_deleted_is_an_error)
     EXPECT_FALSE(remove_plugin_directory(dir.path.string(), "locked", &error));
     EXPECT_NE(error.find("can't remove"), std::string::npos);
     fs::permissions(dir.path / "locked" / "inner", fs::perms::owner_all);
+}
+
+TEST(PluginListTest, a_plugin_that_is_switched_on_goes_to_the_end_of_the_order)
+{
+    Config config;
+    config.plugins["battery"].enabled = false;
+    const auto before = plugin_rows({make_info("battery", Origin::System),
+                                     make_info("network", Origin::System),
+                                     make_info("volume", Origin::System),
+                                     make_info("weather", Origin::System)},
+                                    config);
+    const auto order_after = [&before](const std::vector<bool>& enabled,
+                                       const std::vector<std::string>& order) {
+        auto after = before;
+        for (size_t i = 0; i < after.size(); ++i) {
+            after[i].enabled = enabled[i];
+        }
+        const auto changes = plugin_changes(before, after, order);
+        return changes.empty() ? std::string() : changes.back().value;
+    };
+
+    // the usual order, the one switched on is the last
+    EXPECT_EQ(order_after({true, true, true, true}, {}),
+              "volume;network;weather;battery");
+    // the order that the user has is kept, also for one that is listed
+    EXPECT_EQ(order_after({true, true, true, true},
+                          {"battery", "weather", "volume"}),
+              "weather;volume;network;battery");
+    // one that is switched off leaves it
+    EXPECT_EQ(order_after({false, true, false, true}, {"volume", "weather"}),
+              "weather;network");
 }

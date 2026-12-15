@@ -31,10 +31,16 @@ plugin_rows(const std::vector<plugin::PluginInfo>& found,
  * Only what differs: `[plugin.<id>] enabled` when the plugin was switched and
  * the keys of the settings that have another value. A plugin that is to be
  * removed is not written.
+ *
+ * When a plugin was switched, `[panel] order` is written too: the plugins
+ * that run, in the order they have in the panel by `order` (the one of the
+ * configuration), and the ones that were switched on after them, so they are
+ * the farthest from the edge of the screen.
  */
 std::vector<wm::IniValue>
 plugin_changes(const std::vector<SettingsForm::PluginRow>& before,
-               const std::vector<SettingsForm::PluginRow>& after);
+               const std::vector<SettingsForm::PluginRow>& after,
+               const std::vector<std::string>& order = {});
 
 /**
  * @short Delete the directory `<user_dir>/<id>` of a plugin of the user.
