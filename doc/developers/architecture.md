@@ -91,16 +91,30 @@
   values is refused.
 - What is built on it: `Logind` (`lib/wm/logind.*`), `ScreenSaverService`
   (`lib/wm/screen_saver_service.*`, the `org.freedesktop.ScreenSaver` that
-  keeps the display on, no X) and the status icons:
+  keeps the display on, no X), `NotificationService`
+  (`lib/wm/notification_service.*`, the `org.freedesktop.Notifications` that
+  programs send their notifications to; it is a part of the shell and not a
+  process of its own) and the status icons:
   `StatusNotifier` (the watcher and the properties of the items, no X),
   `DbusMenu` (the protocol of their menus, no X), `StatusTray` and `TrayMenu`
   (what is in the panel).
 - What a program sends is bounded: the number of items, the sizes of their
   pictures, the entries and the depth of a menu. A file that an item names is
   read only when it is a regular file, so a pipe can't stop the loop.
-- The manager knows three interfaces only, `PowerControl` (logind),
-  `StatusArea` (the status icons) and `IdleInhibitor` (programs that keep the
-  display on). The two services of the session bus share one connection.
+- The notifications are in three layers, so what matters is tested without X
+  and without a bus: `notification.*` (the sizes that a program can't go over,
+  its text made safe to draw: markup, control characters and bytes that are no
+  UTF-8 are dropped), `NotificationStore` (the numbers, the popups and their
+  times, the limits that keep a program that sends too many from filling the
+  memory or pushing the others out) and `NotificationService` (the bus: what is
+  wrong is an error to the caller and a program is never trusted with a number
+  or a size). `notification_view.*` draws the cards, the list and the count.
+  A program is told only what concerns its notifications, with a signal to it
+  alone.
+- The manager knows four interfaces only, `PowerControl` (logind),
+  `StatusArea` (the status icons), `IdleInhibitor` (programs that keep the
+  display on) and `NotificationCenter` (the store of the notifications and the
+  answer of the user). The services of the session bus share one connection.
   `src/main.cc` makes what is behind them in a build with D-Bus, so the linker
   leaves all of it out of a build with `DBUS=no`.
 - `lib/wm/` includes no header of libdbus. The tests of it use the bus of

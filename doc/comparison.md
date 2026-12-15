@@ -57,7 +57,7 @@ work only with its compositor turned on.
 | XSETTINGS for GTK and Qt programs | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ | ✓ |
 | System tray of the XEMBED protocol | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ | ✗ |
 | StatusNotifierItem tray (modern applications) | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ |
-| Notifications of D-Bus | ◔ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ |
+| Notifications of D-Bus | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ |
 | Several monitors with RandR | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Scaling for high-DPI screens | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ |
 | Wayland session | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ |

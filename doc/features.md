@@ -14,7 +14,8 @@ comparison with other window managers is in the [comparison](comparison.md).
 - **Panel:** the [main menu](usage.md#the-main-menu), the
   [menu of the applications](usage.md#the-menu-of-the-applications), the
   [system tray](configuration.md#the-system-tray) with the status icons of
-  applications, the keyboard layout and the clock.
+  applications, the keyboard layout, the clock with its calendar and the
+  [notifications](usage.md#notifications-of-programs) of programs.
 - **Dock:** one icon for each application with a dot for each window, the
   favorites, hiding under windows; see
   [the dock](usage.md#the-dock-and-the-favorite-applications).
