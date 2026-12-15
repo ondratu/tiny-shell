@@ -25,6 +25,12 @@ A dark panel and dock over the light style:
 
 ![The menu of the applications](static/screenshots/applications.png)
 
+## The calendar
+
+A click on the clock opens it.
+
+![The calendar that the clock opens](static/screenshots/calendar.png)
+
 ## The window switcher
 
 Alt+Tab shows an icon and the name of every running application.

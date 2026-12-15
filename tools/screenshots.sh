@@ -253,6 +253,11 @@ xdotool mousemove 60 135
 sleep 1
 shoot applications
 xdotool key Escape
+# the calendar: a click on the clock (in the middle of the panel)
+xdotool mousemove 720 14 click 1
+sleep 1
+crop calendar 340x375+550+0
+xdotool key Escape
 finish
 
 # The light theme with a dark panel and a dark dock, as they are set

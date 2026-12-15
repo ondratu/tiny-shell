@@ -6,7 +6,8 @@ The panel, the dock, the launcher, the windows and the keys.
 
 The top panel has the logo (the [main menu](#the-main-menu)) and the
 [Applications](#the-menu-of-the-applications) button at the left and the
-[clock](configuration.md#the-clock) in the middle. At the right, from the edge:
+[clock](configuration.md#the-clock) in the middle (a click on it opens a
+calendar). At the right, from the edge:
 
 - the status icons of the plugins: battery, volume, network, brightness, theme;
 - the [layout of the keyboard](configuration.md#the-keyboard) (a click opens a

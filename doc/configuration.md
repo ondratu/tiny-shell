@@ -101,6 +101,8 @@ indicator = no
 clock_format = %A %e %B %R
 # center, left or right
 clock_position = center
+# monday or sunday: the first column of the calendar
+week_start = monday
 style = auto
 # The Applications button
 applications_menu = yes
@@ -197,6 +199,11 @@ the months follow the language of the session (`LANG`). The default `%A %e %B
 
 `[panel] clock_position` is `center` (the default), `left` (after the
 Applications button) or `right` (at the edge of the screen).
+
+A click on the clock opens a calendar: the name and the date of today, the
+month with arrows to the previous and the next one, and the days in the columns
+of the week, today marked. `[panel] week_start` is `monday` (the default) or
+`sunday`; `tiny-settings` has it as "Week starts".
 
 ## The order of the plugins
 
