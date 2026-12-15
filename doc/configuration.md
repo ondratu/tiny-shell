@@ -99,6 +99,8 @@ indicator = no
 [panel]
 # A strftime() format; empty: no clock
 clock_format = %A %e %B %R
+# center, left or right
+clock_position = center
 style = auto
 # The Applications button
 applications_menu = yes
@@ -193,6 +195,17 @@ key clashes with Alt+Shift+Tab; Caps Lock or Win+Space is better.
 the months follow the language of the session (`LANG`). The default `%A %e %B
 %R` shows `Thursday 5 November 15:33`. An empty format hides the clock.
 
+`[panel] clock_position` is `center` (the default), `left` (after the
+Applications button) or `right` (at the edge of the screen).
+
+## The order of the plugins
+
+`[panel] order` is a list of ids of plugins, the one nearest to the right edge
+first, for example `order = volume;battery;weather`; `tiny-settings` writes it
+when a plugin is switched. Plugins that are not listed follow: battery, volume,
+network, brightness and theme in this order, then the others by their ids. The
+status icons stay together whatever the order says.
+
 ## Settings for GTK and Qt (XSETTINGS)
 
 The shell tells GTK and Qt programs the dark or the light theme, the font, the
@@ -207,7 +220,7 @@ build with libXcursor.
 ## The system tray
 
 The panel shows the icons of programs (the old XEMBED tray protocol), left of
-the clock. `[panel] system_tray = no` turns the tray off, for example when
+the plugins. `[panel] system_tray = no` turns the tray off, for example when
 another tray (`stalonetray`) runs.
 
 ### Status icons of applications

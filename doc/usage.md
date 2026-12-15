@@ -4,12 +4,21 @@ The panel, the dock, the launcher, the windows and the keys.
 
 ## The panel
 
-The top panel has the logo (the [main menu](#the-main-menu)), the
-[Applications](#the-menu-of-the-applications) button, the
-[system tray](configuration.md#the-system-tray) with the
-[status icons of applications](configuration.md#status-icons-of-applications),
-the [layout of the keyboard](configuration.md#the-keyboard) (a click opens a
-menu of the layouts) and the [clock](configuration.md#the-clock).
+The top panel has the logo (the [main menu](#the-main-menu)) and the
+[Applications](#the-menu-of-the-applications) button at the left and the
+[clock](configuration.md#the-clock) in the middle. At the right, from the edge:
+
+- the status icons of the plugins: battery, volume, network, brightness, theme;
+- the [layout of the keyboard](configuration.md#the-keyboard) (a click opens a
+  menu of the layouts);
+- the other [plugins](plugins.md);
+- the [system tray](configuration.md#the-system-tray) with the
+  [status icons of applications](configuration.md#status-icons-of-applications).
+
+A plugin that you switch on goes to the end of its part, farthest from the
+edge; to move one, switch it off, save, and switch it on again. When the panel
+is full, some plugins and then icons of programs are left out; the button `»`
+lists them.
 
 ## Keyboard shortcuts
 

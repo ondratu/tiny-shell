@@ -13,7 +13,7 @@ what was left out on purpose, with the reason, is in
 
 ## Should: what people expect from a desktop
 
-- More in the configuration file: key bindings, panel layout
+- More in the configuration file: key bindings
 - No flicker: double buffered drawing of the panel and the dock
 - The activation of applications over D-Bus (`DBusActivatable`)
 
