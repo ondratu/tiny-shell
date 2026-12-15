@@ -13,6 +13,9 @@ Plugins add small things to the panel. They are written in
 | [Theme](#the-theme) | a button that switches the dark and the light colors | no |
 | [Weather](#the-weather) | the weather and the forecast | no, it needs a town |
 
+Where they are in the panel, and in which order, is described in
+[The panel](usage.md#the-panel).
+
 They work on Linux, FreeBSD, OpenBSD and NetBSD. How to write your own is in
 [Writing plugins](developers/plugins.md).
 

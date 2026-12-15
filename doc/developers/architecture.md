@@ -33,6 +33,10 @@
   registered by name in the `ActionRegistry` of the manager ("logout",
   "run-dialog", "theme-toggle"); do not connect a new menu item to a private
   handler of the manager. A plugin gets a panel slot from `Panel::add_applet()`.
+- **The panel places its widgets.** A widget has a group and a rank, not a
+  position: `layout_panel()` (`lib/wm/panel_layout.*`, no X) says where each
+  one is and which ones have no room. Hide a widget with
+  `Panel::set_applet_shown()`, do not unmap it: the panel would not know.
 - **Plugins are isolated and optional.** A plugin is Lua code with a Lua state of
   its own; the module `tiny` is the only way it reaches the shell
   (`lib/plugin/host.cc`), and every function of it either returns at once or

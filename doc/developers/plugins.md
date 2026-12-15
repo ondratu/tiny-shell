@@ -38,6 +38,8 @@ url = https://example.org/weather
 api = 1
 ; does it run before the user chooses? (default no)
 enabled = no
+; `status`: its widgets are with the status icons at the edge of the panel
+;group = status
 ; the settings, in the order of the dialog
 settings = location;units
 
@@ -166,7 +168,7 @@ local button = tiny.panel.button{
 | `w:set_text(text)` | changes the text |
 | `w:text()` | the text now |
 | `w:set_icon(name, under)` | changes the icons; `nil` for none. Only for a widget that was made with an `icon` (it may be `""`), because only then the widget has room for it; else it is an error |
-| `w:set_visible(bool)` | hides and shows it; a hidden widget leaves its place empty, so create a widget only when there is something to show |
+| `w:set_visible(bool)` | hides and shows it; a hidden widget takes no place, the others move |
 | `w:on_click(fn)` | replaces the function of the click (a button only) |
 | `w:on_scroll(fn)` | replaces the function of the wheel; `nil` removes it (a button only) |
 | `w:popup(window)` | opens a window under the widget, see Windows below |
@@ -174,12 +176,20 @@ local button = tiny.panel.button{
 | `w:close_popup()` | closes it |
 | `w:destroy()` | takes it out of the panel; also from its own click |
 
-The widgets are added at the right of the panel, next to the clock, in the order
-of the ids of the plugins and of the calls: the first one is next to the clock
-and the next ones are placed to its left (a plugin that makes several widgets
-makes the one that should be the leftmost last). They follow the theme. A plugin can
-make widgets when it runs and later, from a timer or a program that ended. When
-there is no panel the plugins are not started.
+The widgets are at the right of the panel. Those of the plugins with
+`group = status` are at the edge, then the layout of the keyboard, then the
+widgets of the other plugins. In each of the two groups the plugins are in the
+order of `[panel] order`, and the ones that are not listed follow (battery,
+volume, network, bluetooth, brightness, theme, then by their ids). The widgets
+of one plugin are in the order of the calls: the first one is the nearest to the
+edge (a plugin that makes several widgets makes the one that should be the
+leftmost last). It does not matter when a widget is made. When the panel is full,
+the widgets of the other plugins are left out, the last one first; status
+widgets always stay.
+
+They follow the theme. A plugin can make widgets when it runs and later, from a
+timer or a program that ended. When there is no panel the plugins are not
+started.
 
 ### Icons
 
@@ -372,10 +382,10 @@ user changes something calls `tiny.on_config(fn)`:
   shell changed (so also when the theme changed). It is also called for keys
   that are not yours; compare what you care about.
 - **Without it** the plugin is stopped and started again when one of its own
-  settings changes. Its widgets go to the end of the panel then.
+  settings changes. Its widgets keep their place in the panel.
 
-When a plugin is switched on or off, or a new one is installed, every plugin is
-stopped and started again, so the widgets stay in the order of the ids.
+When a plugin is switched on or off, a new one is installed or `[panel] order`
+changes, every plugin is stopped and started again.
 
 ### Errors and limits
 
