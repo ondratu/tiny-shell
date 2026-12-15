@@ -110,6 +110,7 @@ constexpr SettingsForm::Field fields[] = {
         SettingsForm::Field::LockBeforeSleep,
         SettingsForm::Field::Xsettings,
         SettingsForm::Field::HotCorner,
+        SettingsForm::Field::ClockPosition,
         SettingsForm::Field::Commands};
 
 } // namespace
@@ -174,6 +175,7 @@ SettingsForm::SettingsForm(const Values& initial,
             TextField(initial.lock_before_sleep),
             TextField(initial.xsettings),
             TextField(initial.hot_corner),
+            TextField(initial.clock_position),
             TextField()},
     styles_of_(std::move(styles_of)),
     all_(std::move(families)),
@@ -297,7 +299,8 @@ SettingsForm::Values SettingsForm::values() const
                  text(Field::ApplicationsMenu),
                  text(Field::LockBeforeSleep),
                  text(Field::Xsettings),
-                 text(Field::HotCorner)};
+                 text(Field::HotCorner),
+                 text(Field::ClockPosition)};
     read_command_page(commands_, rv);
     return rv;
 }
@@ -370,8 +373,9 @@ SettingsForm::section_fields(Section section)
             Field::LauncherStyle, Field::Wallpaper, Field::WallpaperMode,
             Field::CursorTheme,   Field::CursorSize};
     static const std::vector<Field> panel = {
-            Field::Dock, Field::ClockFormat, Field::ApplicationsMenu,
-            Field::SystemTray, Field::HotCorner};
+            Field::Dock,          Field::ClockFormat,
+            Field::ClockPosition, Field::ApplicationsMenu,
+            Field::SystemTray,    Field::HotCorner};
     static const std::vector<Field> displays = {
             Field::Scale, Field::PrimaryMonitor, Field::SecondaryMonitor,
             Field::MonitorPlacement};
@@ -459,6 +463,8 @@ void SettingsForm::step_section(Key pressed)
 const char* SettingsForm::hint(Field field)
 {
     switch (field) {
+        case Field::ClockPosition:
+            return "Where the clock is in the panel.";
         case Field::ClockFormat:
             return "A strftime format, e.g. %A %e %B %R; empty hides the "
                    "clock.";
@@ -547,8 +553,8 @@ const char* SettingsForm::note(Field field)
             return "The keys that switch to the next layout; it needs two "
                    "layouts.";
         case Field::KeyboardIndicator:
-            return "The layout in use at the right end of the panel; a click "
-                   "on it opens a menu of the layouts.";
+            return "The layout in use is in the panel; a click on it opens a "
+                   "menu of the layouts.";
         case Field::KeyboardShortcuts:
             return "The keys of the shell and what they do (not editable).";
         case Field::Plugins:
@@ -597,7 +603,7 @@ bool SettingsForm::is_choice(Field field)
            field == Field::CursorSize || field == Field::SystemTray ||
            field == Field::ApplicationsMenu ||
            field == Field::LockBeforeSleep || field == Field::Xsettings ||
-           field == Field::HotCorner;
+           field == Field::HotCorner || field == Field::ClockPosition;
 }
 
 //! Open the list that the focused field opens
@@ -759,6 +765,9 @@ wm::XftChoices SettingsForm::choices_of(Field field)
     if (field == Field::HotCorner) {
         return wm::hot_corner_choices();
     }
+    if (field == Field::ClockPosition) {
+        return wm::clock_position_choices();
+    }
     if (field == Field::KeyboardSwitch) {
         return wm::keyboard_switch_choices();
     }
@@ -865,6 +874,10 @@ std::string SettingsForm::problem(Field field) const
                            : "Choose one of the values that are offered.";
         case Field::HotCorner:
             return wm::valid_hot_corner_choice(value)
+                           ? ""
+                           : "Choose one of the values that are offered.";
+        case Field::ClockPosition:
+            return wm::valid_clock_position_choice(value)
                            ? ""
                            : "Choose one of the values that are offered.";
         case Field::DockBar:
@@ -1011,7 +1024,8 @@ SettingsForm::Values SettingsForm::clean_values() const
                  clean(v.applications_menu),
                  clean(v.lock_before_sleep),
                  clean(v.xsettings),
-                 clean(v.hot_corner)};
+                 clean(v.hot_corner),
+                 clean(v.clock_position)};
     for (const auto member : {&Values::lock_command, &Values::reboot_command,
                               &Values::poweroff_command, &Values::suspend_item,
                               &Values::suspend_command, &Values::hibernate_item,
@@ -2138,7 +2152,8 @@ bool SettingsForm::act(size_t target, int x, int y)
         case ApplicationsMenuField:
         case LockBeforeSleepField:
         case XsettingsField:
-        case HotCornerField: {
+        case HotCornerField:
+        case ClockPositionField: {
             focus_ = fields[target - FontField];
             if (is_choice(focus_)) {
                 // the left half goes back, the right half goes on

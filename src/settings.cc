@@ -138,6 +138,20 @@ std::string look_value(tiny::Look look)
     return look == tiny::Look::Auto ? "" : tiny::look_name(look);
 }
 
+//! The value of a form for the place of the clock ("" is the center)
+std::string clock_position_value(tiny::wm::ClockPosition position)
+{
+    switch (position) {
+        case tiny::wm::ClockPosition::Left:
+            return "left";
+        case tiny::wm::ClockPosition::Right:
+            return "right";
+        case tiny::wm::ClockPosition::Center:
+            break;
+    }
+    return "";
+}
+
 //! The keyboard that the form starts from: the one of the settings or, when
 //! they have none, the one that the X server has now
 tiny::wm::KeyboardNames start_keyboard(::Display* display,
@@ -211,7 +225,8 @@ class SettingsApp : public tiny::XftWindow {
                  config.applications_menu ? "yes" : "no",
                  config.lock_before_sleep ? "yes" : "no",
                  config.xsettings ? "yes" : "no",
-                 config.hot_corner},
+                 config.hot_corner,
+                 clock_position_value(config.clock_position)},
                 config)),
         form(initial, std::move(families), metrics, tiny::xdg::font_styles),
         ui_family(config.font),
@@ -407,6 +422,7 @@ class SettingsApp : public tiny::XftWindow {
                 getenv("XDG_DATA_HOME"), getenv("XDG_DATA_DIRS"),
                 getenv("HOME"));
         plugin_user_dir = dirs.user;
+        plugin_order = config.panel_order;
         plugins_initial = tiny::app::plugin_rows(
                 tiny::plugin::find_plugins(dirs), config);
         form.set_plugins(plugins_initial);
@@ -415,8 +431,8 @@ class SettingsApp : public tiny::XftWindow {
     //! What the user did in the list of the plugins, for the file
     void plugin_values(std::vector<tiny::wm::IniValue>& changed)
     {
-        for (auto& change :
-             tiny::app::plugin_changes(plugins_initial, form.plugins())) {
+        for (auto& change : tiny::app::plugin_changes(
+                     plugins_initial, form.plugins(), plugin_order)) {
             changed.push_back(std::move(change));
             plugins_changed = true;
         }
@@ -540,6 +556,12 @@ class SettingsApp : public tiny::XftWindow {
             }
             if (v.clock_format != initial.clock_format) {
                 changed.push_back({"panel", "clock_format", v.clock_format});
+            }
+            if (v.clock_position != initial.clock_position) {
+                changed.push_back({"panel", "clock_position",
+                                   v.clock_position.empty()
+                                           ? "center"
+                                           : v.clock_position});
             }
             if (v.dock != initial.dock) {
                 // the first choice, "", is auto-hide
@@ -677,7 +699,8 @@ class SettingsApp : public tiny::XftWindow {
                     v.applications_menu != initial.applications_menu ||
                     v.lock_before_sleep != initial.lock_before_sleep ||
                     v.xsettings != initial.xsettings ||
-                    v.hot_corner != initial.hot_corner;
+                    v.hot_corner != initial.hot_corner ||
+                    v.clock_position != initial.clock_position;
             for (auto& change : commands) {
                 changed.push_back(std::move(change));
             }
@@ -1343,6 +1366,7 @@ class SettingsApp : public tiny::XftWindow {
                     {SettingsForm::Field::LockBeforeSleep, "Sleep lock"},
                     {SettingsForm::Field::Xsettings, "App theme"},
                     {SettingsForm::Field::HotCorner, "Top left corner"},
+                    {SettingsForm::Field::ClockPosition, "Clock at"},
                     {SettingsForm::Field::Commands, "Commands"}};
         for (const auto& row : rows) {
             if (SettingsForm::section_of(row.id) != form.section()) {
@@ -1497,6 +1521,7 @@ class SettingsApp : public tiny::XftWindow {
     std::string plugin_user_dir;   //!< where the plugins of the user are
     //! The plugins as the files say now
     std::vector<SettingsForm::PluginRow> plugins_initial;
+    std::vector<std::string> plugin_order; //!< `[panel] order`
     SettingsForm form;
     std::string ui_family; //!< the family of `ui_font`
     XftFont* ui_font = nullptr;

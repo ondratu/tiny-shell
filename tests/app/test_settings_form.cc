@@ -1343,7 +1343,7 @@ TEST(SettingsFormSectionTest, every_field_is_in_one_section)
             ++count;
         }
     }
-    EXPECT_EQ(count, 41u);
+    EXPECT_EQ(count, 42u);
 }
 
 TEST(SettingsFormSectionTest, the_sections_go_from_the_look_to_the_system)
@@ -3329,8 +3329,8 @@ TEST(SettingsFormSwitchTest, every_switch_is_in_its_section)
     using Section = SettingsForm::Section;
     EXPECT_EQ(SettingsForm::section_fields(Section::PanelDock),
               (std::vector<Field>{Field::Dock, Field::ClockFormat,
-                                  Field::ApplicationsMenu, Field::SystemTray,
-                                  Field::HotCorner}));
+                                  Field::ClockPosition, Field::ApplicationsMenu,
+                                  Field::SystemTray, Field::HotCorner}));
     EXPECT_EQ(SettingsForm::section_of(Field::LockBeforeSleep),
               Section::Security);
     EXPECT_EQ(SettingsForm::section_of(Field::Xsettings),
@@ -3727,4 +3727,28 @@ TEST(SettingsFormPluginsTest, a_long_origin_does_not_push_the_name_out)
     EXPECT_EQ(SettingsForm::plugin_origin_width(300, 290, 200), 100);
     EXPECT_EQ(SettingsForm::plugin_origin_width(300, 290, 50), 50);
     EXPECT_EQ(SettingsForm::plugin_origin_width(-5, 100, 50), 0);
+}
+
+TEST(SettingsFormClockTest, the_clock_is_in_the_center_left_or_right)
+{
+    SettingsForm form(V("Gamma", "xterm -e", "1"), families,
+                      SettingsForm::Metrics());
+
+    EXPECT_EQ(SettingsForm::section_of(Field::ClockPosition),
+              SettingsForm::Section::PanelDock);
+    EXPECT_TRUE(SettingsForm::is_choice(Field::ClockPosition));
+    EXPECT_STRNE(SettingsForm::hint(Field::ClockPosition), "");
+    EXPECT_EQ(form.values().clock_position, "");
+    EXPECT_EQ(form.problem(Field::ClockPosition), "");
+
+    SettingsForm::Values initial = V("Gamma", "xterm -e", "1");
+    initial.clock_position = " left ";
+    EXPECT_EQ(SettingsForm(initial, families, SettingsForm::Metrics())
+                      .clean_values()
+                      .clock_position,
+              "left");
+    initial.clock_position = "top";
+    EXPECT_NE(SettingsForm(initial, families, SettingsForm::Metrics())
+                      .problem(Field::ClockPosition),
+              "");
 }

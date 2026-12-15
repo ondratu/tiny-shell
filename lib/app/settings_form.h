@@ -102,7 +102,8 @@ class SettingsForm {
         LockBeforeSleep,   //!< a choice: yes or no, a closed lid locks
         Xsettings,         //!< a choice: yes or no, GTK and Qt get the theme
         HotCorner, //!< a choice: what the top left corner of the screen does
-        Commands   //!< opens the page of the commands of the main menu
+        ClockPosition, //!< a choice: the clock is in the center, left or right
+        Commands       //!< opens the page of the commands of the main menu
     };
 
     //! What has the keyboard in the list of fonts
@@ -193,6 +194,8 @@ class SettingsForm {
         std::string xsettings = "yes";
         //! `[desktop] hot_corner`: "" is nothing, then "show-desktop"
         std::string hot_corner{};
+        //! `[panel] clock_position`: "" is the center, then left and right
+        std::string clock_position{};
         //! `[commands]`: "" is automatic (the key is not written); the items
         //! of Suspend and Hibernate are "" or "off" (see `command_page()`)
         std::string lock_command{};
@@ -685,6 +688,7 @@ class SettingsForm {
         LockBeforeSleepField,
         XsettingsField,
         HotCornerField,
+        ClockPositionField,
         CommandsField,
         ChooseButton,
         CancelButton,
@@ -769,7 +773,7 @@ class SettingsForm {
     bool key_in_view(Key pressed); //!< a row, the gap and the note
     int controls_top() const;
 
-    std::array<TextField, 42> fields_;
+    std::array<TextField, 43> fields_;
     //! value and label of the monitors, Auto first
     std::vector<std::string> cursor_themes_;
     std::vector<std::pair<std::string, std::string>> monitor_options_ = {

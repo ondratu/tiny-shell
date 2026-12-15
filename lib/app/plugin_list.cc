@@ -1,8 +1,45 @@
 #include "app/plugin_list.h"
 
+#include <algorithm>
 #include <filesystem>
 
 namespace tiny::app {
+
+namespace {
+
+//! The value of `[panel] order` after the user switched the plugins
+std::string new_order(const std::vector<SettingsForm::PluginRow>& before,
+                      const std::vector<SettingsForm::PluginRow>& after,
+                      const std::vector<std::string>& order)
+{
+    std::vector<std::string> kept;
+    std::vector<std::string> added;
+    for (size_t i = 0; i < before.size() && i < after.size(); ++i) {
+        const SettingsForm::PluginRow& now = after[i];
+        if (before[i].id != now.id || now.remove || !now.enabled) {
+            continue;
+        }
+        (before[i].enabled ? kept : added).push_back(now.id);
+    }
+    const auto nearer = [&order](const std::string& a, const std::string& b) {
+        return plugin::nearer_to_edge(a, b, order);
+    };
+    std::sort(kept.begin(), kept.end(), nearer);
+    // one that was off and is in the order still (a file edited by hand) goes
+    // to the end too
+    std::sort(added.begin(), added.end(),
+              [](const std::string& a, const std::string& b) {
+                  return plugin::nearer_to_edge(a, b, {});
+              });
+    kept.insert(kept.end(), added.begin(), added.end());
+    std::string value;
+    for (const std::string& id : kept) {
+        value += value.empty() ? id : ";" + id;
+    }
+    return value;
+}
+
+} // namespace
 
 std::vector<SettingsForm::PluginRow>
 plugin_rows(const std::vector<plugin::PluginInfo>& found,
@@ -36,9 +73,11 @@ plugin_rows(const std::vector<plugin::PluginInfo>& found,
 
 std::vector<wm::IniValue>
 plugin_changes(const std::vector<SettingsForm::PluginRow>& before,
-               const std::vector<SettingsForm::PluginRow>& after)
+               const std::vector<SettingsForm::PluginRow>& after,
+               const std::vector<std::string>& order)
 {
     std::vector<wm::IniValue> changes;
+    bool switched = false;
     for (size_t i = 0; i < before.size() && i < after.size(); ++i) {
         const SettingsForm::PluginRow& was = before[i];
         const SettingsForm::PluginRow& now = after[i];
@@ -48,6 +87,7 @@ plugin_changes(const std::vector<SettingsForm::PluginRow>& before,
         const std::string section = "plugin." + now.id;
         if (now.enabled != was.enabled) {
             changes.push_back({section, "enabled", now.enabled ? "yes" : "no"});
+            switched = true;
         }
         for (size_t s = 0; s < now.specs.size() && s < now.values.size() &&
                            s < was.values.size();
@@ -56,6 +96,9 @@ plugin_changes(const std::vector<SettingsForm::PluginRow>& before,
                 changes.push_back({section, now.specs[s].key, now.values[s]});
             }
         }
+    }
+    if (switched) {
+        changes.push_back({"panel", "order", new_order(before, after, order)});
     }
     return changes;
 }
