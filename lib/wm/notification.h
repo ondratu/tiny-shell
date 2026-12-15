@@ -1,0 +1,73 @@
+#pragma once
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace tiny::wm {
+
+//! The urgency of the specification (the hint `urgency`)
+enum class Urgency : uint8_t { Low = 0, Normal = 1, Critical = 2 };
+
+//! Why a notification was closed, the numbers of `NotificationClosed`
+enum class CloseReason : uint32_t {
+    Expired = 1,
+    Dismissed = 2, //!< by the user
+    Closed = 3,    //!< by the program, `CloseNotification`
+    Undefined = 4
+};
+
+//! The sizes that a program can't go over; what is longer is cut
+namespace notification_limit {
+constexpr size_t app_name = 64;
+constexpr size_t summary = 160;
+constexpr size_t body = 1024;
+constexpr size_t icon = 256;
+constexpr size_t action_key = 64;
+constexpr size_t action_label = 64;
+constexpr size_t actions = 4; //!< pairs of a key and a label
+//! The longest time a notification stays on the screen
+constexpr std::chrono::milliseconds longest{std::chrono::minutes(10)};
+} // namespace notification_limit
+
+//! A button of a notification
+struct NotificationAction {
+    std::string key;
+    std::string label;
+};
+
+//! What a program asked to show; every text is already safe to draw
+struct Notification {
+    uint32_t id = 0;
+    std::string sender; //!< the unique name on the bus
+    std::string app_name;
+    std::string icon; //!< a name or a path, may be empty
+    std::string summary;
+    std::string body; //!< plain text
+    std::vector<NotificationAction> actions;
+    Urgency urgency = Urgency::Normal;
+    //! How long the popup stays, 0 for as long as the user does not close it
+    std::chrono::milliseconds timeout{0};
+    //! Not kept in the list of the notifications after the popup is gone
+    bool transient = false;
+};
+
+/**
+ * @short A text of a program made safe to draw.
+ *
+ * Markup of the specification (`<b> <i> <u> <a> <img>`) is dropped with its
+ * entities decoded, the control characters (but a new line) and the bytes that
+ * are no UTF-8 are removed, and what is over `limit` bytes is cut between two
+ * characters. `single_line` makes a new line a space.
+ */
+std::string clean_text(std::string_view text, size_t limit, bool markup = false,
+                       bool single_line = false);
+
+//! The time of a notification, from the `expire_timeout` of `Notify` (in
+//! milliseconds) and the urgency: -1 is the choice of the server, 0 never
+std::chrono::milliseconds notification_timeout(int64_t asked, Urgency urgency);
+
+} // namespace tiny::wm
