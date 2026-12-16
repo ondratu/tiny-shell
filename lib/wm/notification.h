@@ -7,6 +7,8 @@
 #include <string_view>
 #include <vector>
 
+#include "image/image.h"
+
 namespace tiny::wm {
 
 //! The urgency of the specification (the hint `urgency`)
@@ -30,6 +32,9 @@ constexpr size_t desktop_entry = 64;
 constexpr size_t action_key = 64;
 constexpr size_t action_label = 64;
 constexpr size_t actions = 4; //!< pairs of a key and a label
+//! The longest side of a picture of a program (`image-data`); a bigger one is
+//! no picture
+constexpr int image_side = 128;
 //! The longest time a notification stays on the screen
 constexpr std::chrono::milliseconds longest{std::chrono::minutes(10)};
 } // namespace notification_limit
@@ -45,7 +50,10 @@ struct Notification {
     uint32_t id = 0;
     std::string sender; //!< the unique name on the bus
     std::string app_name;
-    std::string icon; //!< a name or a path, may be empty
+    //! The name of a theme icon (a path is not used), may be empty
+    std::string icon;
+    //! The picture of the program (the hint `image-data`), empty without one
+    image::Image image;
     //! The desktop file of the program (the hint `desktop-entry`) without
     //! `.desktop`, may be empty
     std::string desktop_entry;

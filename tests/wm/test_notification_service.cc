@@ -183,6 +183,70 @@ TEST_F(NotificationServiceTest, the_desktop_file_of_the_program_is_kept)
     EXPECT_EQ(entry(wrong)->notification.desktop_entry, "");
 }
 
+namespace {
+
+//! The hint `image-data`: `(iiibiiay)`
+Value image_data(int width, int height, int rowstride, bool alpha, int bits,
+                 int channels, const std::string& data)
+{
+    return Value::structure({Value::int32(width), Value::int32(height),
+                             Value::int32(rowstride), Value::boolean(alpha),
+                             Value::int32(bits), Value::int32(channels),
+                             Value::bytes(data)});
+}
+
+} // namespace
+
+TEST_F(NotificationServiceTest, the_picture_of_the_program_is_kept)
+{
+    const uint32_t id = notify(
+            args("p", "", 0, -1,
+                 {{"image-data",
+                   image_data(2, 1, 6, false, 8, 3,
+                              std::string("\xFF\x00\x00\x00\xFF\x00", 6))}}));
+    ASSERT_NE(id, 0u);
+    const auto& picture = entry(id)->notification.image;
+    ASSERT_TRUE(picture.valid());
+    EXPECT_EQ(picture.width, 2);
+    EXPECT_EQ(picture.at(0, 0), 0xFFFF0000u);
+    EXPECT_EQ(picture.at(1, 0), 0xFF00FF00u);
+}
+
+TEST_F(NotificationServiceTest, a_bad_picture_does_not_stop_the_notification)
+{
+    // the data are shorter than the size says
+    const uint32_t short_data = notify(args(
+            "p", "", 0, -1,
+            {{"image-data", image_data(100, 100, 400, true, 8, 4, "abc")}}));
+    ASSERT_NE(short_data, 0u);
+    EXPECT_FALSE(entry(short_data)->notification.image.valid());
+    // the picture that is too big is not read
+    const uint32_t big =
+            notify(args("p", "", 0, -1,
+                        {{"image-data", image_data(129, 1, 516, true, 8, 4,
+                                                   std::string(516, 'a'))}}));
+    ASSERT_NE(big, 0u);
+    EXPECT_FALSE(entry(big)->notification.image.valid());
+    // not a structure of the right members
+    const uint32_t wrong = notify(
+            args("p", "", 0, -1,
+                 {{"image-data", Value::structure({Value::string("x")})}}));
+    ASSERT_NE(wrong, 0u);
+    EXPECT_FALSE(entry(wrong)->notification.image.valid());
+}
+
+TEST_F(NotificationServiceTest, a_file_of_a_picture_is_never_read)
+{
+    // `image-path` could name any file of the user
+    const uint32_t id =
+            notify(args("p", "", 0, -1,
+                        {{"image-path", Value::string("/etc/passwd")},
+                         {"image_path", Value::string("/etc/passwd")}}));
+    ASSERT_NE(id, 0u);
+    EXPECT_FALSE(entry(id)->notification.image.valid());
+    EXPECT_EQ(entry(id)->notification.icon, "dialog-information");
+}
+
 TEST_F(NotificationServiceTest, hints_of_a_wrong_type_are_ignored)
 {
     const uint32_t id =
@@ -478,8 +542,8 @@ TEST_F(NotificationServiceTest, it_says_what_it_can_and_who_it_is)
     for (const Value& item : capabilities->arg(0).items()) {
         names.push_back(item.as_string());
     }
-    EXPECT_EQ(names,
-              (std::vector<std::string>{"actions", "body", "persistence"}));
+    EXPECT_EQ(names, (std::vector<std::string>{"actions", "body", "icon-static",
+                                               "persistence"}));
 
     const auto info =
             daemon.call(":1.20", path, interface, "GetServerInformation");

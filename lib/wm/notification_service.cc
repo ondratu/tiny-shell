@@ -1,9 +1,11 @@
 #include "wm/notification_service.h"
 
 #include <algorithm>
+#include <climits>
 #include <utility>
 
 #include "object.h"
+#include "wm/notification_picture.h"
 
 namespace tiny::wm {
 
@@ -98,6 +100,34 @@ std::string desktop_entry_of(const Value& hints)
             hint.as_string(), notification_limit::desktop_entry, false, true);
     name = std::string(without_desktop_suffix(name));
     return name.find('/') == std::string::npos ? name : std::string();
+}
+
+//! The hint `image-data` is `(iiibiiay)`; a picture that is wrong is none
+image::Image image_of(const Value& hints)
+{
+    const Value& hint = hints.lookup("image-data");
+    if (hint.type() != '(' || hint.items().size() != 7) {
+        return {};
+    }
+    const Value& data = hint.at(6);
+    const bool right_types = is_integer(hint.at(0)) && is_integer(hint.at(1)) &&
+                             is_integer(hint.at(2)) &&
+                             hint.at(3).type() == 'b' &&
+                             is_integer(hint.at(4)) && is_integer(hint.at(5)) &&
+                             data.type() == 'a' && data.element() == "y";
+    if (!right_types) {
+        return {};
+    }
+    // a number out of `int` is no picture
+    const auto number = [&hint](size_t index) {
+        const long long value = hint.at(index).as_int();
+        return value < INT_MIN || value > INT_MAX ? -1
+                                                  : static_cast<int>(value);
+    };
+    auto picture = notification_image_data(number(0), number(1), number(2),
+                                           hint.at(3).as_bool(), number(4),
+                                           number(5), data.as_bytes());
+    return picture ? std::move(*picture) : image::Image();
 }
 
 std::vector<NotificationAction> actions_of(const Value& list)
@@ -242,7 +272,8 @@ Message NotificationService::on_call(const Message& call)
         }
         if (call.member == "GetCapabilities") {
             return Message::reply_to(
-                    call, {Value::strings({"actions", "body", "persistence"})});
+                    call, {Value::strings({"actions", "body", "icon-static",
+                                           "persistence"})});
         }
         if (call.member == "GetServerInformation") {
             return Message::reply_to(call, {Value::string("tiny-shell"),
@@ -279,6 +310,7 @@ Message NotificationService::notify(const Message& call)
                               notification_limit::summary, false, true);
     note.body =
             clean_text(call.arg(4).as_string(), notification_limit::body, true);
+    note.image = image_of(call.arg(6));
     note.actions = actions_of(call.arg(5));
     note.urgency = urgency_of(call.arg(6));
     const Value& transient = call.arg(6).lookup("transient");
