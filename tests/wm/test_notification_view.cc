@@ -222,8 +222,8 @@ TEST_F(NotificationViewTest, a_card_names_the_program_and_can_be_closed)
 
     std::vector<uint32_t> picked;
     std::vector<uint32_t> closed;
-    toasts.on_pick = [&](uint32_t n) { picked.push_back(n); };
-    toasts.on_close = [&](uint32_t n) { closed.push_back(n); };
+    toasts.on_pick = [&](uint32_t got) { picked.push_back(got); };
+    toasts.on_close = [&](uint32_t got) { closed.push_back(got); };
     click(*toasts.close_button(0));
     // the cross is no click on the card
     EXPECT_EQ(closed, (std::vector<uint32_t>{id}));
