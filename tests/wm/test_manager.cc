@@ -7048,7 +7048,7 @@ TEST_F(ManagerTest, the_week_start_reaches_the_calendar_of_the_clock)
     const auto first_heading = [this] {
         send(*manager->wm_clock, EnterNotify);
         send(manager->wm_clock->get_window(), make_event(ButtonRelease));
-        return manager->wm_clock->get_calendar()->heading_texts()[0];
+        return manager->notification_dialog->calendar().heading_texts()[0];
     };
     const auto sunday = tiny::wm::day_names(tiny::wm::WeekStart::Sunday);
     const auto monday = tiny::wm::day_names(tiny::wm::WeekStart::Monday);
@@ -7059,10 +7059,28 @@ TEST_F(ManagerTest, the_week_start_reaches_the_calendar_of_the_clock)
     ASSERT_NE(manager->wm_clock, nullptr);
     EXPECT_EQ(first_heading(), sunday[0]);
 
-    // set when the clock is there (the calendar is made again by a click)
-    manager->wm_clock->get_calendar()->unmap();
+    // set when the clock is there (the dialog is made again by a click)
+    manager->notification_dialog->unmap();
     manager->set_week_start(tiny::wm::WeekStart::Monday);
     EXPECT_EQ(first_heading(), monday[0]);
+}
+
+TEST_F(ManagerTest, a_click_on_the_clock_opens_the_dialog_under_it)
+{
+    start();
+    manager->set_clock_format("%H:%M");
+    ASSERT_NE(manager->wm_clock, nullptr);
+    EXPECT_EQ(manager->get_notification_dialog(), nullptr);
+
+    send(*manager->wm_clock, EnterNotify);
+    send(manager->wm_clock->get_window(), make_event(ButtonRelease));
+
+    ASSERT_NE(manager->get_notification_dialog(), nullptr);
+    EXPECT_TRUE(manager->get_notification_dialog()->get_maped());
+    EXPECT_EQ(manager->get_notification_dialog()->list(), nullptr);
+    EXPECT_EQ(
+            manager->get_notification_dialog()->calendar().today_texts().size(),
+            1u);
 }
 
 TEST_F(ManagerTest, the_clock_is_changed_or_removed_by_the_format)
@@ -9719,6 +9737,22 @@ TEST_F(NotificationManagerTest, a_locked_screen_shows_no_cards)
             manager->wm_panel.has_place(manager->get_notification_counter()));
 }
 
+TEST_F(NotificationManagerTest, a_locked_screen_shows_no_cards_in_the_dialog)
+{
+    start_with_center();
+    center->add("secret");
+    settle();
+    FakeLocker locker;
+    locker.cover();
+    ASSERT_TRUE(locker.grab());
+
+    manager->wm_notifications->on_open(100, 40);
+
+    ASSERT_NE(manager->get_notification_dialog(), nullptr);
+    EXPECT_EQ(manager->get_notification_dialog()->list(), nullptr);
+    EXPECT_EQ(center->store().count(), 1u);
+}
+
 TEST_F(NotificationManagerTest, the_cards_stay_over_the_windows)
 {
     start_with_center();
@@ -9989,14 +10023,14 @@ TEST_F(NotificationManagerTest, the_count_opens_the_list_that_dismisses)
     const uint32_t two = center->add("two");
     settle();
     manager->wm_notifications->on_open(100, 40);
-    ASSERT_NE(manager->get_notification_list(), nullptr);
-    EXPECT_TRUE(manager->get_notification_list()->get_maped());
-    EXPECT_EQ(manager->get_notification_list()->size(), 2u);
+    ASSERT_NE(manager->get_notification_dialog(), nullptr);
+    EXPECT_TRUE(manager->get_notification_dialog()->get_maped());
+    EXPECT_EQ(manager->get_notification_dialog()->list()->size(), 2u);
 
-    manager->notification_list->on_pick(two);
+    manager->notification_dialog->on_pick(two);
     EXPECT_EQ(center->store().count(), 1u);
     EXPECT_EQ(center->invoked.size(), 1u); // the program is asked first
-    manager->notification_list->on_clear();
+    manager->notification_dialog->on_clear();
     EXPECT_EQ(center->store().count(), 0u);
 }
 
@@ -10007,30 +10041,30 @@ TEST_F(NotificationManagerTest, the_cross_in_the_list_dismisses_one_card)
     const uint32_t two = center->add("two");
     settle();
     manager->wm_notifications->on_open(100, 40);
-    ASSERT_NE(manager->get_notification_list(), nullptr);
-    ASSERT_EQ(manager->get_notification_list()->size(), 2u);
+    ASSERT_NE(manager->get_notification_dialog(), nullptr);
+    ASSERT_EQ(manager->get_notification_dialog()->list()->size(), 2u);
 
-    manager->notification_list->on_close(two);
+    manager->notification_dialog->on_close(two);
     EXPECT_EQ(center->store().find(two), nullptr);
     settle();
 
-    ASSERT_NE(manager->get_notification_list(), nullptr);
-    EXPECT_TRUE(manager->get_notification_list()->get_maped());
-    EXPECT_EQ(manager->get_notification_list()->size(), 1u);
+    ASSERT_NE(manager->get_notification_dialog(), nullptr);
+    EXPECT_TRUE(manager->get_notification_dialog()->get_maped());
+    EXPECT_EQ(manager->get_notification_dialog()->list()->size(), 1u);
     EXPECT_EQ(center->store().count(), 1u);
 }
 
-TEST_F(NotificationManagerTest, the_cross_does_not_open_a_closed_list_again)
+TEST_F(NotificationManagerTest, the_cross_does_not_open_a_closed_dialog_again)
 {
     start_with_center();
     center->add("one");
     const uint32_t two = center->add("two");
     settle();
     manager->wm_notifications->on_open(100, 40);
-    manager->notification_list->on_close(two);
-    manager->notification_list->unmap(); // the user closed it meanwhile
+    manager->notification_dialog->on_close(two);
+    manager->notification_dialog->unmap(); // the user closed it meanwhile
     settle();
-    EXPECT_FALSE(manager->get_notification_list()->get_maped());
+    EXPECT_FALSE(manager->get_notification_dialog()->get_maped());
 }
 
 TEST_F(NotificationManagerTest, a_button_in_the_list_presses_the_action)
@@ -10039,23 +10073,24 @@ TEST_F(NotificationManagerTest, a_button_in_the_list_presses_the_action)
     const uint32_t id = center->add("Mail");
     settle();
     manager->wm_notifications->on_open(100, 40);
-    manager->notification_list->on_action(id, "reply");
+    manager->notification_dialog->on_action(id, "reply");
     ASSERT_EQ(center->invoked.size(), 1u);
     EXPECT_EQ(center->invoked[0].second, "reply");
 }
 
-TEST_F(NotificationManagerTest, the_cross_of_the_last_card_closes_the_list)
+TEST_F(NotificationManagerTest, the_cross_of_the_last_card_leaves_the_calendar)
 {
     start_with_center();
     const uint32_t one = center->add("one");
     settle();
     manager->wm_notifications->on_open(100, 40);
-    ASSERT_TRUE(manager->get_notification_list()->get_maped());
+    ASSERT_TRUE(manager->get_notification_dialog()->get_maped());
 
-    manager->notification_list->on_close(one);
+    manager->notification_dialog->on_close(one);
     settle();
 
-    EXPECT_FALSE(manager->get_notification_list()->get_maped());
+    EXPECT_TRUE(manager->get_notification_dialog()->get_maped());
+    EXPECT_EQ(manager->get_notification_dialog()->list(), nullptr);
 }
 
 TEST_F(NotificationManagerTest, the_list_shows_the_pictures_of_a_program)
@@ -10064,8 +10099,8 @@ TEST_F(NotificationManagerTest, the_list_shows_the_pictures_of_a_program)
     center->add_with_picture();
     settle();
     manager->wm_notifications->on_open(100, 40);
-    ASSERT_NE(manager->get_notification_list(), nullptr);
-    EXPECT_NE(manager->get_notification_list()->image(0), nullptr);
+    ASSERT_NE(manager->get_notification_dialog(), nullptr);
+    EXPECT_NE(manager->get_notification_dialog()->list()->image(0), nullptr);
 }
 
 TEST_F(NotificationManagerTest, a_click_in_the_list_does_what_a_click_on_a_card)
@@ -10083,11 +10118,11 @@ TEST_F(NotificationManagerTest, a_click_in_the_list_does_what_a_click_on_a_card)
                            std::chrono::hours(1));
     settle();
     manager->wm_notifications->on_open(100, 40);
-    ASSERT_NE(manager->get_notification_list(), nullptr);
+    ASSERT_NE(manager->get_notification_dialog(), nullptr);
     ASSERT_NE(manager->active, manager->wm_windows[mail.window]);
     ASSERT_EQ(manager->active, manager->wm_windows[other.window]);
 
-    manager->notification_list->on_pick(id);
+    manager->notification_dialog->on_pick(id);
 
     EXPECT_EQ(manager->active, manager->wm_windows[mail.window]);
     ASSERT_EQ(center->invoked.size(), 1u);
@@ -10159,17 +10194,18 @@ TEST_F(NotificationManagerTest, a_program_without_a_desktop_file_is_not_started)
     EXPECT_TRUE(launched.empty());
 }
 
-TEST_F(NotificationManagerTest, an_empty_list_closes_the_open_one)
+TEST_F(NotificationManagerTest, an_empty_list_leaves_the_calendar_open)
 {
     start_with_center();
     center->add("one");
     settle();
     manager->wm_notifications->on_open(100, 40);
-    ASSERT_TRUE(manager->get_notification_list()->get_maped());
+    ASSERT_TRUE(manager->get_notification_dialog()->get_maped());
     center->store().clear();
     center->on_changed();
     settle();
-    EXPECT_FALSE(manager->get_notification_list()->get_maped());
+    EXPECT_TRUE(manager->get_notification_dialog()->get_maped());
+    EXPECT_EQ(manager->get_notification_dialog()->list(), nullptr);
 }
 
 TEST_F(NotificationManagerTest, without_a_center_nothing_is_shown)

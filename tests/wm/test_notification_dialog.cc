@@ -1,0 +1,158 @@
+#include "wm_helpers.h"
+#include "wm/shell_theme.h"
+
+#include "wm/notification_dialog.h"
+
+using tiny::wm::CalendarDate;
+using tiny::wm::Notification;
+using tiny::wm::NotificationDialog;
+using tiny::wm::NotificationListView;
+using tiny::wm::WeekStart;
+
+namespace {
+
+const CalendarDate today{2026, 12, 15};
+
+//! A click on a button
+void click(const tiny::Widget& button)
+{
+    send(button.get_window(),
+         make_event(EnterNotify)); // a click counts only on hover
+    send(button.get_window(), make_event(ButtonRelease));
+}
+
+int x_of(const tiny::Widget& widget)
+{
+    return attributes_of(widget).x;
+}
+
+Notification note(uint32_t id, const std::string& summary)
+{
+    Notification n;
+    n.id = id;
+    n.summary = summary;
+    return n;
+}
+
+class NotificationDialogTest : public ::testing::Test {
+  protected:
+    const WidgetFont font;
+    const ShellFonts shell_fonts;
+};
+
+} // namespace
+
+TEST_F(NotificationDialogTest, without_notifications_it_is_only_the_calendar)
+{
+    NotificationDialog dialog(today, WeekStart::Monday, {});
+    dialog.realize(root_window());
+
+    EXPECT_EQ(dialog.list(), nullptr);
+    EXPECT_EQ(dialog.calendar().month_text(), "December 2026");
+    EXPECT_EQ(dialog.get_width(), dialog.calendar().width());
+    EXPECT_LT(x_of(*dialog.calendar().previous_button()),
+              dialog.calendar().width());
+}
+
+TEST_F(NotificationDialogTest, the_notifications_are_left_of_the_calendar)
+{
+    NotificationDialog dialog(today, WeekStart::Monday,
+                              {note(2, "two"), note(1, "one")});
+    dialog.realize(root_window());
+
+    ASSERT_NE(dialog.list(), nullptr);
+    ASSERT_EQ(dialog.list()->size(), 2u);
+    EXPECT_EQ(x_of(*dialog.list()->header(0)), 0);
+    EXPECT_GE(x_of(*dialog.calendar().previous_button()),
+              NotificationListView::width());
+    EXPECT_GE(dialog.get_width(),
+              NotificationListView::width() + dialog.calendar().width());
+    EXPECT_EQ(dialog.calendar().day_texts().size(), 42u);
+}
+
+TEST_F(NotificationDialogTest, it_is_as_high_as_the_higher_of_the_two)
+{
+    NotificationDialog calendar_only(today, WeekStart::Monday, {});
+    calendar_only.realize(root_window());
+    std::vector<Notification> many;
+    for (uint32_t i = 1; i <= 8; ++i) {
+        many.push_back(note(i, "n" + std::to_string(i)));
+    }
+    NotificationDialog tall(today, WeekStart::Monday, many);
+    tall.realize(root_window());
+
+    EXPECT_GT(tall.get_height(), calendar_only.get_height());
+    EXPECT_GE(tall.get_height(),
+              attributes_of(*tall.list()->clear_button()).y +
+                      attributes_of(*tall.list()->clear_button()).height);
+}
+
+TEST_F(NotificationDialogTest, a_card_that_does_not_fit_the_room_is_left_out)
+{
+    std::vector<Notification> many;
+    for (uint32_t i = 1; i <= 8; ++i) {
+        many.push_back(note(i, "n" + std::to_string(i)));
+    }
+    NotificationDialog dialog(today, WeekStart::Monday, many);
+    dialog.set_room(4 * tiny::wm::shell_theme.popup_item_height);
+    dialog.realize(root_window());
+
+    ASSERT_NE(dialog.list(), nullptr);
+    EXPECT_LT(dialog.list()->size(), 8u);
+    EXPECT_GE(dialog.list()->size(), 1u);
+}
+
+TEST_F(NotificationDialogTest, a_pick_an_action_or_the_clear_line_close_it)
+{
+    uint32_t picked = 0;
+    std::string action;
+    bool cleared = false;
+    NotificationDialog dialog(today, WeekStart::Monday, {note(7, "seven")});
+    dialog.on_pick = [&](uint32_t id) { picked = id; };
+    dialog.on_action = [&](uint32_t id, const std::string& key) {
+        picked = id;
+        action = key;
+    };
+    dialog.on_clear = [&] { cleared = true; };
+    dialog.realize(root_window());
+
+    dialog.open_under(300, 30);
+    click(*dialog.list()->header(0));
+    EXPECT_EQ(picked, 7u);
+    EXPECT_EQ(attributes_of(dialog).map_state, IsUnmapped);
+
+    dialog.open_under(300, 30);
+    click(*dialog.list()->clear_button());
+    EXPECT_TRUE(cleared);
+    EXPECT_EQ(attributes_of(dialog).map_state, IsUnmapped);
+}
+
+TEST_F(NotificationDialogTest, the_cross_of_a_card_keeps_it_open)
+{
+    uint32_t closed = 0;
+    NotificationDialog dialog(today, WeekStart::Monday, {note(7, "seven")});
+    dialog.on_close = [&](uint32_t id) { closed = id; };
+    dialog.realize(root_window());
+    dialog.open_under(300, 30);
+
+    click(*dialog.list()->close_button(0));
+
+    EXPECT_EQ(closed, 7u);
+    EXPECT_EQ(attributes_of(dialog).map_state, IsViewable);
+}
+
+TEST_F(NotificationDialogTest, it_opens_under_a_button_and_stays_on_the_screen)
+{
+    NotificationDialog dialog(today, WeekStart::Monday, {note(1, "one")});
+    dialog.realize(root_window());
+    const int screen = XDisplayWidth(tiny::get_display(), 0);
+
+    dialog.open_under(screen + 100, 30);
+
+    const XWindowAttributes at = attributes_of(dialog);
+    EXPECT_EQ(at.map_state, IsViewable);
+    EXPECT_EQ(at.x + at.width + 2 * at.border_width, screen);
+    dialog.unmap();
+    dialog.open_under(-50, 30);
+    EXPECT_EQ(attributes_of(dialog).x, 0);
+}

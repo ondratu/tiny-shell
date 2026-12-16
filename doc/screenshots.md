@@ -27,7 +27,7 @@ A dark panel and dock over the light style:
 
 ## The calendar
 
-A click on the clock opens it.
+A click on the clock opens it, with the notifications at its left.
 
 ![The calendar that the clock opens](static/screenshots/calendar.png)
 

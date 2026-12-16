@@ -2,11 +2,10 @@
 
 #include <chrono>
 #include <ctime>
-#include <memory>
+#include <functional>
 #include <string>
 
 #include "button.h"
-#include "wm/calendar.h"
 
 namespace tiny::wm {
 
@@ -18,7 +17,7 @@ namespace tiny::wm {
  * `setlocale(LC_TIME, "")`). The width is fixed at the widest text that the
  * format makes in a year, so the clock does not move the other widgets. The
  * clock shows minutes: `update()` is called at the start of every minute. A
- * click opens the calendar under it.
+ * click tells where the dialog with the calendar opens.
  */
 class ClockLabel : public tiny::LabelButton {
   public:
@@ -30,12 +29,9 @@ class ClockLabel : public tiny::LabelButton {
 
     void set_events(long mask = 0) override;
 
-    //! The first column of the calendar; it counts from the next click
-    void set_week_start(WeekStart start) { week_start = start; }
-
-    //! The calendar that a click opened (null before the first one); it is
-    //! made again at every click
-    CalendarPopup* get_calendar() const { return calendar.get(); }
+    //! The middle and the bottom of the clock in the root window, from the
+    //! click
+    std::function<void(int middle, int bottom)> on_open;
 
     //! Show the time `now` (nothing is drawn when the text is the same)
     void update(Clock::time_point now = Clock::now());
@@ -48,11 +44,9 @@ class ClockLabel : public tiny::LabelButton {
     until_next_minute(Clock::time_point now = Clock::now());
 
   private:
-    void open_calendar(const XEvent& e);
+    void clicked(const XEvent& e);
 
     std::string format;
-    WeekStart week_start = WeekStart::Monday;
-    std::unique_ptr<CalendarPopup> calendar;
 };
 
 } // namespace tiny::wm

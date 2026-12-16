@@ -96,78 +96,74 @@ void DayLabel::mark(bool today, bool dimmed)
     restyle();
 }
 
-CalendarPopup::CalendarPopup(const CalendarDate& today_arg,
-                             WeekStart start_arg):
-    tiny::Popover(measure(today_arg, start_arg).inner +
-                          2 * shell_theme.menu_padding,
-                  /* set by realize() */ 1),
+CalendarView::CalendarView(tiny::Container& host_arg,
+                           const CalendarDate& today_arg, WeekStart start_arg):
+    host(host_arg),
     today(today_arg),
     shown{today_arg.year, today_arg.month, 1},
     start(start_arg)
+{}
+
+CalendarView::~CalendarView() = default;
+
+int CalendarView::width_of(const CalendarDate& today, WeekStart start)
 {
-    name = "wm_calendar";
-    set_style_override(&shell_theme.panel_widgets);
+    return measure(today, start).inner + 2 * shell_theme.menu_padding;
 }
 
-CalendarPopup::~CalendarPopup() = default;
-
-void CalendarPopup::realize(::Window parent_arg, int x, int y)
+int CalendarView::build(int left, int top)
 {
-    if (is_realized) {
-        return;
-    }
-    tiny::Popover::realize(parent_arg, x, y);
-
     const int line = shell_theme.popup_item_height;
     const int pad = shell_theme.menu_padding;
     const auto [cell, inner] = measure(today, start);
     const int grid = pad + (inner - 7 * cell) / 2; //!< the left of the grid
-    int top = pad / 2;
+    const int first = top;
+    top += pad / 2;
 
     weekday = std::make_unique<tiny::Label>(inner, line,
                                             format_date("%A", today));
-    add(weekday.get(), pad, top);
+    host.add(weekday.get(), left + pad, top);
     top += line;
     date = std::make_unique<tiny::Label>(
             inner, line * 3 / 2, trimmed(format_date("%e %B %Y", today)));
     date->set_font_scale(date_scale);
-    add(date.get(), pad, top);
+    host.add(date.get(), left + pad, top);
     top += line * 3 / 2 + pad;
 
     previous = std::make_unique<tiny::LabelButton>(cell, line, "\xE2\x80\xB9");
     previous->set_border(0);
     previous->on_click.connect([this](const XEvent&) { step_month(-1); });
-    add(previous.get(), grid, top);
+    host.add(previous.get(), left + grid, top);
     month = std::make_unique<tiny::Label>(5 * cell, line);
     month->set_align(tiny::Label::Align::Center);
-    add(month.get(), grid + cell, top);
+    host.add(month.get(), left + grid + cell, top);
     next = std::make_unique<tiny::LabelButton>(cell, line, "\xE2\x80\xBA");
     next->set_border(0);
     next->on_click.connect([this](const XEvent&) { step_month(1); });
-    add(next.get(), grid + 6 * cell, top);
+    host.add(next.get(), left + grid + 6 * cell, top);
     top += line;
 
     int column = 0;
     for (const std::string& day : day_names(start)) {
         headings.push_back(std::make_unique<tiny::Label>(cell, line, day));
         headings.back()->set_align(tiny::Label::Align::Center);
-        add(headings.back().get(), grid + column++ * cell, top);
+        host.add(headings.back().get(), left + grid + column++ * cell, top);
     }
     top += line;
 
     for (size_t i = 0; i < CalendarMonth::weeks * 7; ++i) {
         days.push_back(std::make_unique<DayLabel>(cell, line));
-        add(days.back().get(), grid + static_cast<int>(i % 7) * cell,
-            top + static_cast<int>(i / 7) * line);
+        host.add(days.back().get(),
+                 left + grid + static_cast<int>(i % 7) * cell,
+                 top + static_cast<int>(i / 7) * line);
     }
     top += static_cast<int>(CalendarMonth::weeks) * line + pad / 2;
-    resize(width, top);
-    height = top; // the server tells it later
 
     fill_grid();
+    return top - first;
 }
 
-void CalendarPopup::fill_grid()
+void CalendarView::fill_grid()
 {
     month->set_text(format_date("%OB %Y", shown));
     const CalendarMonth grid =
@@ -181,44 +177,35 @@ void CalendarPopup::fill_grid()
     }
 }
 
-void CalendarPopup::step_month(int delta)
+void CalendarView::step_month(int delta)
 {
     shown = shift_month(shown.year, shown.month, delta);
-    if (is_realized) {
+    if (month) {
         fill_grid();
     }
 }
 
-void CalendarPopup::open_under(int middle, int top)
-{
-    const int screen = XDisplayWidth(display, XDefaultScreen(display));
-    const int half = get_width() / 2;
-    const int whole = get_width() + 2 * get_border();
-    const int left = std::clamp(middle - half, 0, std::max(0, screen - whole));
-    popup(left + half, top - get_border()); // popup() centers on x
-}
-
-int CalendarPopup::column_width() const
+int CalendarView::column_width() const
 {
     return measure(today, start).cell;
 }
 
-std::string CalendarPopup::weekday_text() const
+std::string CalendarView::weekday_text() const
 {
     return weekday ? weekday->get_text() : "";
 }
 
-std::string CalendarPopup::date_text() const
+std::string CalendarView::date_text() const
 {
     return date ? date->get_text() : "";
 }
 
-std::string CalendarPopup::month_text() const
+std::string CalendarView::month_text() const
 {
     return month ? month->get_text() : "";
 }
 
-std::vector<std::string> CalendarPopup::heading_texts() const
+std::vector<std::string> CalendarView::heading_texts() const
 {
     std::vector<std::string> rv;
     rv.reserve(headings.size());
@@ -228,7 +215,7 @@ std::vector<std::string> CalendarPopup::heading_texts() const
     return rv;
 }
 
-std::vector<std::string> CalendarPopup::day_texts() const
+std::vector<std::string> CalendarView::day_texts() const
 {
     std::vector<std::string> rv;
     rv.reserve(days.size());
@@ -238,7 +225,7 @@ std::vector<std::string> CalendarPopup::day_texts() const
     return rv;
 }
 
-std::vector<std::string> CalendarPopup::today_texts() const
+std::vector<std::string> CalendarView::today_texts() const
 {
     std::vector<std::string> rv;
     for (size_t i = 0; i < days.size(); ++i) {

@@ -22,6 +22,7 @@
 #include "wm/keyboard_indicator.h"
 #include "wm/idle_inhibitor.h"
 #include "wm/notification_center.h"
+#include "wm/notification_dialog.h"
 #include "wm/notification_view.h"
 #include "wm/idle_lock.h"
 #include "wm/idle_time.h"
@@ -135,9 +136,11 @@ class Manager : public tiny::Object {
     {
         return wm_notifications.get();
     }
-    const NotificationList* get_notification_list() const
+    //! The dialog with the notifications and the calendar (null before the
+    //! first opening)
+    const NotificationDialog* get_notification_dialog() const
     {
-        return notification_list.get();
+        return notification_dialog.get();
     }
 
     //! The status icons, null without them
@@ -754,7 +757,9 @@ class Manager : public tiny::Object {
     //! Show the notifications as they are now, from the loop (many changes
     //! are one, and a click on a card is over by then)
     void refresh_notifications();
-    void open_notification_list(int middle, int bottom);
+    //! The dialog with the notifications and the calendar under the middle of
+    //! the clock or of the count
+    void open_notification_dialog(int middle, int bottom);
 
     //! The areas of the monitor that has most of the frame
     Window::MonitorAreas areas_at(const tiny::Rect& frame) const;
@@ -1064,10 +1069,12 @@ class Manager : public tiny::Object {
     NotificationToasts wm_toasts;
     //! The icons of the cards, read at the first one
     std::unique_ptr<xdg::IconTheme> notification_icons;
-    std::unique_ptr<NotificationCounter> wm_notifications; //!< null: no panel
-    std::unique_ptr<NotificationList> notification_list;   //!< the last one
+    std::unique_ptr<NotificationCounter> wm_notifications;   //!< null: no panel
+    std::unique_ptr<NotificationDialog> notification_dialog; //!< the last one
     tiny::Timers::Id notification_timer = 0;
-    tiny::Timers::Id notification_list_timer = 0; //!< the list made again
+    tiny::Timers::Id notification_dialog_timer = 0; //!< made again
+    int dialog_middle = 0; //!< where the dialog opened, to open it again
+    int dialog_bottom = 0;
     //! The names of the program that may raise its windows after a click on
     //! its notification, until `permit_timer`
     std::vector<std::string> activation_permit;
