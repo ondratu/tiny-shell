@@ -430,6 +430,10 @@ class Manager : public tiny::Object {
      */
     std::string begin_startup(const xdg::Application& app);
 
+    //! A new id of a startup (see `begin_startup`), with the last time of the
+    //! user; the program a window is shown for uses it to take the focus
+    std::string make_startup_id();
+
     //! A window came: the application it belongs to has started
     void note_started(::Window child);
 
@@ -437,6 +441,10 @@ class Manager : public tiny::Object {
     void check_startup();
 
   public:
+    //! Start the program of a desktop file id (the tests replace it)
+    std::function<bool(const std::string&)> launch_application =
+            [this](const std::string& id) { return wm_launcher.launch(id); };
+
     /**
      * Make the cursors again, after a change of the cursor theme: the one of the
      * root window, the arrow and the busy one. The cursors on the frames of
@@ -765,7 +773,14 @@ class Manager : public tiny::Object {
     //! Bring the window of the program of a notification back and let the
     //! program raise its own windows for a while; false when it has none.
     bool raise_application(const Notification& note);
-    //! A click on a card: the window, the program, or the end of the card
+    /**
+     * @short A click on a notification (a card or the list), of any age.
+     *
+     * The window of the program comes back, or the program is started when it
+     * has no window and no default action to do it itself; then the program
+     * is told the default action, with a token to show its window. Without
+     * the program being asked (it is gone meanwhile) it is only dismissed.
+     */
     void pick_notification(NotificationCenter& center, uint32_t id);
     bool is_permitted(const Window* window) const;
 

@@ -52,6 +52,10 @@ constexpr const char* introspection =
         "   <arg name=\"id\" type=\"u\"/>\n"
         "   <arg name=\"action_key\" type=\"s\"/>\n"
         "  </signal>\n"
+        "  <signal name=\"ActivationToken\">\n"
+        "   <arg name=\"id\" type=\"u\"/>\n"
+        "   <arg name=\"activation_token\" type=\"s\"/>\n"
+        "  </signal>\n"
         " </interface>\n"
         "</node>\n";
 
@@ -197,10 +201,11 @@ void NotificationService::schedule()
     });
 }
 
-bool NotificationService::invoke(uint32_t id, const std::string& key)
+bool NotificationService::invoke(uint32_t id, const std::string& key,
+                                 const std::string& token)
 {
     const NotificationStore::Entry* entry = notifications.find(id);
-    if (entry == nullptr || !entry->popup) {
+    if (entry == nullptr) {
         return false;
     }
     const auto& actions = entry->notification.actions;
@@ -211,6 +216,10 @@ bool NotificationService::invoke(uint32_t id, const std::string& key)
                                    });
     if (!known) {
         return false;
+    }
+    if (!token.empty()) {
+        tell(entry->notification.sender, "ActivationToken",
+             {Value::uint32(id), Value::string(token)});
     }
     tell(entry->notification.sender, "ActionInvoked",
          {Value::uint32(id), Value::string(key)});

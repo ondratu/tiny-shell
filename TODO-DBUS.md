@@ -46,8 +46,8 @@ Item 2 is in todo.txt. The others wait until they are needed.
 ### Notifications (`org.freedesktop.Notifications`)
 Done: `NotificationService` (`Notify`, `CloseNotification`,
 `GetCapabilities`, `GetServerInformation`, `NotificationClosed`,
-`ActionInvoked`), the cards in the corner, the buttons of the actions, the count
-beside the clock and the list that it opens. What is left:
+`ActionInvoked`, `ActivationToken`), the cards in the corner, the buttons of
+the actions, the count beside the clock and the list that it opens. What is left:
 - Pictures (`image-data`, `image-path`, the icon `app_icon`) and sounds; the
   cards are plain text now.
 - The look of the settings: where the cards are, how many, how long; do not

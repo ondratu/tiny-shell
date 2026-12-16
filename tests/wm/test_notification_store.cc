@@ -132,13 +132,10 @@ TEST_F(NotificationStoreTest, a_popup_ends_with_its_time_and_stays_in_the_list)
     store.expire(t0 + milliseconds(3000));
     ASSERT_NE(store.find(a), nullptr);
     EXPECT_FALSE(store.find(a)->popup);
-    ASSERT_EQ(closed.size(), 1u);
-    EXPECT_EQ(closed[0].first, a);
-    EXPECT_EQ(closed[0].second, CloseReason::Expired);
-
-    // told once
+    // the program is not told: the notification is still there for the user
+    EXPECT_TRUE(closed.empty());
     store.expire(t0 + milliseconds(9000));
-    EXPECT_EQ(closed.size(), 1u);
+    EXPECT_TRUE(closed.empty());
 }
 
 TEST_F(NotificationStoreTest, a_notification_without_a_time_stays_a_popup)
@@ -187,13 +184,14 @@ TEST_F(NotificationStoreTest, closing_a_popup_tells_the_program_why)
     EXPECT_EQ(closed.size(), 1u);
 }
 
-TEST_F(NotificationStoreTest, dismissing_one_from_the_list_is_quiet)
+TEST_F(NotificationStoreTest, dismissing_one_from_the_list_tells_the_program)
 {
     const uint32_t a = store.add(note(":1.1", "a", milliseconds(1000)), 0, t0);
     store.expire(t0 + milliseconds(1000));
-    closed.clear();
+    ASSERT_TRUE(closed.empty());
     EXPECT_TRUE(store.close(a, CloseReason::Dismissed));
-    EXPECT_TRUE(closed.empty()); // it was told when the popup ended
+    ASSERT_EQ(closed.size(), 1u);
+    EXPECT_EQ(closed[0], std::make_pair(a, CloseReason::Dismissed));
     EXPECT_EQ(store.count(), 0u);
 }
 
@@ -207,15 +205,14 @@ TEST_F(NotificationStoreTest, a_program_closes_only_its_own)
     EXPECT_FALSE(store.close(0, CloseReason::Closed));
 }
 
-TEST_F(NotificationStoreTest, clearing_ends_all_popups_and_empties_the_list)
+TEST_F(NotificationStoreTest, clearing_tells_the_programs_and_empties_the_list)
 {
     store.add(note(":1.1", "a"), 0, t0);
     store.add(note(":1.1", "b", milliseconds(1000)), 0, t0);
     store.expire(t0 + milliseconds(1000)); // b is in the list only
-    closed.clear();
     store.clear();
     EXPECT_EQ(store.count(), 0u);
-    ASSERT_EQ(closed.size(), 1u); // only the popup of a
+    ASSERT_EQ(closed.size(), 2u); // also the one that is not a popup now
     EXPECT_EQ(closed[0].second, CloseReason::Dismissed);
     const int before = changes;
     store.clear(); // nothing to do, nothing to tell

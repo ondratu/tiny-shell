@@ -17,16 +17,16 @@ namespace tiny::wm {
  * Desktop Notifications Specification that programs (and `notify-send`) use.
  *
  * `Notify`, `CloseNotification`, `GetCapabilities` and `GetServerInformation`,
- * and the signals `NotificationClosed` and `ActionInvoked`, which go only to
- * the program of the notification. What a program sends is cut to sizes of
- * `notification_limit` and drawn as plain text (the markup of a body is
+ * and the signals `NotificationClosed`, `ActivationToken` and `ActionInvoked`,
+ * which go only to the program of the notification. What a program sends is
+ * cut to sizes of `notification_limit` and drawn as plain text (the markup of a body is
  * dropped), so the service takes what a careless program sends and what a
  * hostile one does without harm. Images (`image-data`, sounds, and the other
  * hints that are not known) are ignored; what it can't do is not in
  * `GetCapabilities`.
  *
  * The notifications are in `store()`, which the display reads and changes
- * (dismiss), and `invoke()` is the button of a popup. Without the name
+ * (dismiss), and `invoke()` is the button of a notification. Without the name
  * (another notification daemon runs) a message says so and nothing is shown.
  */
 class NotificationService : public NotificationCenter {
@@ -42,12 +42,15 @@ class NotificationService : public NotificationCenter {
     NotificationStore& store() override { return notifications; }
 
     /**
-     * @short The user pressed the button `key` of a popup.
+     * @short The user pressed the button `key` of a notification, also of one
+     * whose popup is gone.
      *
-     * The program gets `ActionInvoked`, and the notification is closed. False
-     * when the popup (or the key) is not there.
+     * The program gets `ActivationToken` (when there is a `token`), then
+     * `ActionInvoked`, and the notification is closed. False when the
+     * notification (or the key) is not there.
      */
-    bool invoke(uint32_t id, const std::string& key) override;
+    bool invoke(uint32_t id, const std::string& key,
+                const std::string& token) override;
 
     //! The time of the popups; the tests move it
     std::function<NotificationStore::Clock::time_point()> now = [] {
