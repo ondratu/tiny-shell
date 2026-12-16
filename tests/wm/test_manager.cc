@@ -236,7 +236,7 @@ TEST_F(ManagerTest, the_actions_of_the_shell_are_registered_by_name)
          {"about", "settings", "terminal", "force-quit", "restart", "shutdown",
           "logout", "lock", "applications", "launcher", "run-dialog",
           "next-window", "prev-window", "show-desktop", "theme-dark",
-          "theme-light", "theme-toggle"}) {
+          "theme-light", "theme-toggle", "notifications"}) {
         EXPECT_NE(std::find(names.begin(), names.end(), name), names.end())
                 << name;
     }
@@ -9812,6 +9812,38 @@ TEST_F(NotificationManagerTest,
     ASSERT_NE(manager->get_notification_dialog(), nullptr);
     ASSERT_NE(manager->get_notification_dialog()->list(), nullptr);
     EXPECT_EQ(manager->get_notification_dialog()->list()->size(), 1u);
+}
+
+TEST_F(NotificationManagerTest, the_action_opens_and_closes_the_dialog)
+{
+    start_with_center();
+    center->add("one");
+    settle();
+    // the count is not in the panel, the action does not need it
+    manager->set_notification_count(tiny::wm::NotificationCount::Hidden);
+
+    ASSERT_TRUE(manager->get_actions().run("notifications"));
+    ASSERT_NE(manager->get_notification_dialog(), nullptr);
+    EXPECT_TRUE(manager->get_notification_dialog()->get_maped());
+    ASSERT_NE(manager->get_notification_dialog()->list(), nullptr);
+
+    // the same key closes it
+    manager->get_actions().run("notifications");
+    EXPECT_FALSE(manager->get_notification_dialog()->get_maped());
+    manager->get_actions().run("notifications");
+    EXPECT_TRUE(manager->get_notification_dialog()->get_maped());
+}
+
+TEST_F(ManagerTest,
+       the_notifications_action_opens_the_calendar_without_a_center)
+{
+    start();
+
+    manager->get_actions().run("notifications");
+
+    ASSERT_NE(manager->get_notification_dialog(), nullptr);
+    EXPECT_TRUE(manager->get_notification_dialog()->get_maped());
+    EXPECT_EQ(manager->get_notification_dialog()->list(), nullptr);
 }
 
 TEST_F(NotificationManagerTest, the_popups_do_not_lie_over_the_open_dialog)
