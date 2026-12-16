@@ -7,7 +7,8 @@ The panel, the dock, the launcher, the windows and the keys.
 The top panel has the logo (the [main menu](#the-main-menu)) and the
 [Applications](#the-menu-of-the-applications) button at the left and the
 [clock](configuration.md#the-clock) in the middle (a click on it opens a
-dialog with the calendar and the [notifications](#notifications-of-programs);
+dialog under the middle of the panel with the calendar and the
+[notifications](#notifications-of-programs);
 when there are any, their count is beside it). At the right, from the edge:
 
 - the status icons of the plugins: battery, volume, network, brightness, theme;
@@ -120,7 +121,7 @@ same: `[desktop] hot_corner = show-desktop` (Panel & Dock in `tiny-settings`).
 ## Notifications of programs
 
 The shell shows the notifications of programs (`notify-send`, mail, chat,
-downloads): up to three cards in the top right corner, the newest on top. A
+downloads): up to three cards in the middle under the panel, the newest on top. A
 card has the icon and the name of the program, a cross that dismisses the
 notification, the summary in bold and the first line of
 the text. A picture that the program sends, or its icon, is at the left. A

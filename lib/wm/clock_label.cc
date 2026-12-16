@@ -54,12 +54,10 @@ void ClockLabel::set_events(long mask)
     tiny::LabelButton::set_events(mask);
 }
 
-void ClockLabel::clicked(const XEvent& e)
+void ClockLabel::clicked(const XEvent&) const
 {
     if (on_open) {
-        // under the clock, wherever in it the click was
-        on_open(e.xbutton.x_root - e.xbutton.x + width / 2,
-                e.xbutton.y_root - e.xbutton.y + height);
+        on_open();
     }
 }
 

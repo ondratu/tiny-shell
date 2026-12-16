@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "button.h"
+#include "label.h"
 #include "container.h"
 #include "wm/notification_picture.h"
 #include "wm/notification_store.h"
@@ -103,6 +104,7 @@ class NotificationCards {
         std::unique_ptr<StatusIcon> image;
         std::unique_ptr<CardLine> summary;
         std::unique_ptr<CardLine> body;
+        std::unique_ptr<tiny::Label> button_row; //!< behind the buttons
         std::vector<std::unique_ptr<tiny::LabelButton>> buttons;
 
         void set_hover(bool over) const;
@@ -114,8 +116,8 @@ class NotificationCards {
 };
 
 /**
- * @short The popups of the notifications: a few cards in the top right corner
- * of the work area, the newest at the top.
+ * @short The popups of the notifications: a few cards at the top of the work
+ * area, in its middle, the newest at the top.
  *
  * A card has a row with the small icon and the name of the program and a
  * button that closes the notification, then the summary (bold) and the first
@@ -292,6 +294,7 @@ class NotificationListView {
     tiny::Container& host;
     std::vector<Notification> notes;
     NotificationCards cards;
+    std::unique_ptr<tiny::Label> footer; //!< behind the button
     std::unique_ptr<tiny::LabelButton> clear_line;
 };
 
@@ -311,12 +314,11 @@ class NotificationCounter : public tiny::LabelButton {
     //! The text for `count` notifications
     static std::string text_of(size_t count);
 
-    //! The middle and the bottom of the button in the root window, from the
-    //! click
-    std::function<void(int middle, int bottom)> on_open;
+    //! A click on the count
+    std::function<void()> on_open;
 
   private:
-    void clicked(const XEvent& e);
+    void clicked(const XEvent&) const;
 };
 
 } // namespace tiny::wm

@@ -758,8 +758,8 @@ class Manager : public tiny::Object {
     //! are one, and a click on a card is over by then)
     void refresh_notifications();
     //! The dialog with the notifications and the calendar under the middle of
-    //! the clock or of the count
-    void open_notification_dialog(int middle, int bottom);
+    //! the panel
+    void open_notification_dialog();
 
     //! The areas of the monitor that has most of the frame
     Window::MonitorAreas areas_at(const tiny::Rect& frame) const;
@@ -1073,8 +1073,6 @@ class Manager : public tiny::Object {
     std::unique_ptr<NotificationDialog> notification_dialog; //!< the last one
     tiny::Timers::Id notification_timer = 0;
     tiny::Timers::Id notification_dialog_timer = 0; //!< made again
-    int dialog_middle = 0; //!< where the dialog opened, to open it again
-    int dialog_bottom = 0;
     //! The names of the program that may raise its windows after a click on
     //! its notification, until `permit_timer`
     std::vector<std::string> activation_permit;
