@@ -9991,13 +9991,81 @@ TEST_F(NotificationManagerTest, the_count_opens_the_list_that_dismisses)
     manager->wm_notifications->on_open(100, 40);
     ASSERT_NE(manager->get_notification_list(), nullptr);
     EXPECT_TRUE(manager->get_notification_list()->get_maped());
-    EXPECT_EQ(manager->get_notification_list()->texts().size(), 3u);
+    EXPECT_EQ(manager->get_notification_list()->size(), 2u);
 
     manager->notification_list->on_pick(two);
     EXPECT_EQ(center->store().count(), 1u);
     EXPECT_EQ(center->invoked.size(), 1u); // the program is asked first
     manager->notification_list->on_clear();
     EXPECT_EQ(center->store().count(), 0u);
+}
+
+TEST_F(NotificationManagerTest, the_cross_in_the_list_dismisses_one_card)
+{
+    start_with_center();
+    center->add("one");
+    const uint32_t two = center->add("two");
+    settle();
+    manager->wm_notifications->on_open(100, 40);
+    ASSERT_NE(manager->get_notification_list(), nullptr);
+    ASSERT_EQ(manager->get_notification_list()->size(), 2u);
+
+    manager->notification_list->on_close(two);
+    EXPECT_EQ(center->store().find(two), nullptr);
+    settle();
+
+    ASSERT_NE(manager->get_notification_list(), nullptr);
+    EXPECT_TRUE(manager->get_notification_list()->get_maped());
+    EXPECT_EQ(manager->get_notification_list()->size(), 1u);
+    EXPECT_EQ(center->store().count(), 1u);
+}
+
+TEST_F(NotificationManagerTest, the_cross_does_not_open_a_closed_list_again)
+{
+    start_with_center();
+    center->add("one");
+    const uint32_t two = center->add("two");
+    settle();
+    manager->wm_notifications->on_open(100, 40);
+    manager->notification_list->on_close(two);
+    manager->notification_list->unmap(); // the user closed it meanwhile
+    settle();
+    EXPECT_FALSE(manager->get_notification_list()->get_maped());
+}
+
+TEST_F(NotificationManagerTest, a_button_in_the_list_presses_the_action)
+{
+    start_with_center();
+    const uint32_t id = center->add("Mail");
+    settle();
+    manager->wm_notifications->on_open(100, 40);
+    manager->notification_list->on_action(id, "reply");
+    ASSERT_EQ(center->invoked.size(), 1u);
+    EXPECT_EQ(center->invoked[0].second, "reply");
+}
+
+TEST_F(NotificationManagerTest, the_cross_of_the_last_card_closes_the_list)
+{
+    start_with_center();
+    const uint32_t one = center->add("one");
+    settle();
+    manager->wm_notifications->on_open(100, 40);
+    ASSERT_TRUE(manager->get_notification_list()->get_maped());
+
+    manager->notification_list->on_close(one);
+    settle();
+
+    EXPECT_FALSE(manager->get_notification_list()->get_maped());
+}
+
+TEST_F(NotificationManagerTest, the_list_shows_the_pictures_of_a_program)
+{
+    start_with_center();
+    center->add_with_picture();
+    settle();
+    manager->wm_notifications->on_open(100, 40);
+    ASSERT_NE(manager->get_notification_list(), nullptr);
+    EXPECT_NE(manager->get_notification_list()->image(0), nullptr);
 }
 
 TEST_F(NotificationManagerTest, a_click_in_the_list_does_what_a_click_on_a_card)

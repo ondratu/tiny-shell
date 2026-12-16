@@ -77,17 +77,6 @@ TEST(NotificationText, the_first_line_is_trimmed)
     EXPECT_EQ(tiny::wm::first_line(""), "");
 }
 
-TEST(NotificationText, a_line_has_the_summary_and_the_start_of_the_body)
-{
-    EXPECT_EQ(tiny::wm::notification_line(note("Mail", "2 new\nmore")),
-              "Mail \xE2\x80\x94 2 new");
-    EXPECT_EQ(tiny::wm::notification_line(note("Mail")), "Mail");
-    EXPECT_EQ(tiny::wm::notification_line(note("", "only body")), "only body");
-    Notification nothing = note("");
-    nothing.app_name = "app";
-    EXPECT_EQ(tiny::wm::notification_line(nothing), "app");
-}
-
 TEST_F(NotificationViewTest, the_popups_are_cards_in_the_top_right_corner)
 {
     NotificationToasts toasts;
@@ -383,45 +372,134 @@ TEST_F(NotificationViewTest, the_parts_of_a_card_that_is_not_there_are_null)
 
 TEST_F(NotificationViewTest, the_list_has_the_newest_first_and_a_limit)
 {
-    for (size_t i = 0; i < NotificationList::max_lines + 5; ++i) {
+    for (size_t i = 0; i < NotificationList::max_cards + 5; ++i) {
         store.add(note("n" + std::to_string(i)));
     }
-    const auto lines = NotificationList::lines_of(store);
-    ASSERT_EQ(lines.size(), NotificationList::max_lines);
-    EXPECT_EQ(lines[0].text,
-              "n" + std::to_string(NotificationList::max_lines + 4));
-    EXPECT_EQ(lines[0].id, store.entries().back().notification.id);
+    const auto notes = NotificationList::notes_of(store);
+    ASSERT_EQ(notes.size(), NotificationList::max_cards);
+    EXPECT_EQ(notes[0].summary,
+              "n" + std::to_string(NotificationList::max_cards + 4));
+    EXPECT_EQ(notes[0].id, store.entries().back().notification.id);
 }
 
-TEST_F(NotificationViewTest, a_click_in_the_list_dismisses_one_or_all)
+TEST_F(NotificationViewTest, the_list_has_the_same_cards_as_the_popups)
+{
+    Notification mail = note("Subject", "Text");
+    mail.app_name = "Mail";
+    store.add(mail);
+    NotificationList list(NotificationList::notes_of(store));
+    list.realize(root_window());
+    list.set_events();
+    ASSERT_NE(list.header(0), nullptr);
+    EXPECT_EQ(list.header(0)->get_text(), "Mail");
+    ASSERT_NE(list.close_button(0), nullptr);
+    ASSERT_NE(list.title(0), nullptr);
+    EXPECT_EQ(list.title(0)->get_text(), "Subject");
+    EXPECT_EQ(&list.title(0)->get_style(), &tiny::wm::shell_theme.panel_title);
+    ASSERT_NE(list.body(0), nullptr);
+    EXPECT_EQ(list.body(0)->get_text(), "Text");
+    EXPECT_EQ(list.header(1), nullptr);
+}
+
+TEST_F(NotificationViewTest, the_list_shows_the_pictures_of_its_cards)
+{
+    store.add(note("Subject"));
+    NotificationList list(NotificationList::notes_of(store));
+    int asked = 0;
+    list.pictures = [&](const Notification&, int, int) {
+        ++asked;
+        tiny::wm::NotificationPictures pictures;
+        pictures.image = tiny::image::Image{1, 1, {0xFFFF0000}};
+        return pictures;
+    };
+    list.realize(root_window());
+    list.set_events();
+    EXPECT_EQ(asked, 1);
+    EXPECT_NE(list.image(0), nullptr);
+}
+
+TEST_F(NotificationViewTest, a_click_in_the_list_picks_a_card_or_closes_it)
 {
     store.add(note("one"));
     const uint32_t two = store.add(note("two", "text"));
-    NotificationList list(NotificationList::lines_of(store));
+    NotificationList list(NotificationList::notes_of(store));
     list.realize(root_window());
     list.set_events();
-    EXPECT_EQ(list.texts(),
-              (Strings{"two \xE2\x80\x94 text", "one", "Dismiss all"}));
 
     std::vector<uint32_t> picked;
-    int cleared = 0;
+    std::vector<uint32_t> closed;
     list.on_pick = [&](uint32_t id) { picked.push_back(id); };
-    list.on_clear = [&] { ++cleared; };
-    click(*list.button(0));
+    list.on_close = [&](uint32_t id) { closed.push_back(id); };
+    click(*list.close_button(0));
+    EXPECT_EQ(closed, (std::vector<uint32_t>{two}));
+    EXPECT_TRUE(picked.empty());
+    click(*list.title(0));
     EXPECT_EQ(picked, (std::vector<uint32_t>{two}));
-    EXPECT_EQ(cleared, 0);
     EXPECT_FALSE(list.get_maped());
-    click(*list.button(2));
+}
+
+TEST_F(NotificationViewTest, a_button_of_a_card_in_the_list_presses_its_action)
+{
+    const uint32_t id = store.add(note("one", "", {{"reply", "Reply"}}));
+    NotificationList list(NotificationList::notes_of(store));
+    list.realize(root_window());
+    list.set_events();
+    std::vector<std::string> pressed;
+    list.on_action = [&](uint32_t got_id, const std::string& key) {
+        EXPECT_EQ(got_id, id);
+        pressed.push_back(key);
+    };
+    ASSERT_NE(list.action_button(0, 0), nullptr);
+    click(*list.action_button(0, 0));
+    EXPECT_EQ(pressed, (Strings{"reply"}));
+    EXPECT_FALSE(list.get_maped());
+}
+
+TEST_F(NotificationViewTest, the_list_has_a_line_that_dismisses_all)
+{
+    store.add(note("one"));
+    NotificationList list(NotificationList::notes_of(store));
+    list.realize(root_window());
+    list.set_events();
+    int cleared = 0;
+    list.on_clear = [&] { ++cleared; };
+    ASSERT_NE(list.clear_button(), nullptr);
+    EXPECT_EQ(list.clear_button()->get_text(), "Dismiss all");
+    click(*list.clear_button());
     EXPECT_EQ(cleared, 1);
-    EXPECT_EQ(list.button(3), nullptr);
+}
+
+TEST_F(NotificationViewTest, the_list_has_only_the_cards_that_fit_the_room)
+{
+    for (size_t i = 0; i < 6; ++i) {
+        store.add(note("n" + std::to_string(i), "text"));
+    }
+    const int one =
+            tiny::wm::NotificationCards::most_height_of(note("n", "text"));
+    NotificationList list(NotificationList::notes_of(store));
+    list.set_room(3 * one);
+    list.realize(root_window());
+    EXPECT_GE(list.size(), 1u);
+    EXPECT_LT(list.size(), 4u);
+    EXPECT_LE(list.get_height(), 3 * one);
+}
+
+TEST_F(NotificationViewTest, the_list_has_the_first_card_even_without_room)
+{
+    store.add(note("one", "text"));
+    store.add(note("two", "text"));
+    NotificationList list(NotificationList::notes_of(store));
+    list.set_room(1);
+    list.realize(root_window());
+    EXPECT_EQ(list.size(), 1u);
 }
 
 TEST_F(NotificationViewTest, a_long_line_is_shortened_to_the_list)
 {
     store.add(note(std::string(1000, 'x')));
-    NotificationList list(NotificationList::lines_of(store));
+    NotificationList list(NotificationList::notes_of(store));
     list.realize(root_window());
-    EXPECT_LT(list.texts()[0].size(), 200u);
+    EXPECT_LT(list.title(0)->get_text().size(), 200u);
 }
 
 TEST_F(NotificationViewTest, the_counter_shows_the_number)

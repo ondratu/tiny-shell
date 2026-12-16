@@ -3175,6 +3175,8 @@ void Manager::set_notification_center(
 {
     timers.cancel(notification_timer);
     notification_timer = 0;
+    timers.cancel(notification_list_timer);
+    notification_list_timer = 0;
     notification_list.reset();
     if (wm_notifications) { // the panel must not keep a pointer to it
         wm_panel.remove(wm_notifications.get());
@@ -3272,13 +3274,35 @@ void Manager::open_notification_list(int middle, int bottom)
         return;
     }
     NotificationCenter* shown = notification_center.get();
+    if (shown->store().count() == 0) {
+        return;
+    }
     // made again at every click, so it shows what is there
     notification_list = std::make_unique<NotificationList>(
-            NotificationList::lines_of(shown->store()));
+            NotificationList::notes_of(shown->store()));
     notification_list->on_pick = [this, shown](uint32_t id) {
         pick_notification(*shown, id);
     };
+    notification_list->on_action = wm_toasts.on_action;
+    notification_list->pictures = wm_toasts.pictures;
     notification_list->on_clear = [shown] { shown->store().clear(); };
+    // the cross: the card goes, the list is made again without it, but not
+    // from its own click
+    notification_list->on_close = [this, shown, middle, bottom](uint32_t id) {
+        shown->store().close(id, CloseReason::Dismissed);
+        timers.cancel(notification_list_timer);
+        notification_list_timer = timers.after(
+                std::chrono::milliseconds(0), [this, middle, bottom] {
+                    notification_list_timer = 0;
+                    if (notification_list && notification_list->get_maped()) {
+                        notification_list->unmap();
+                        open_notification_list(middle, bottom);
+                    }
+                });
+    };
+    // the cards under the panel, within the work area of the monitor
+    const tiny::Rect& area = work_areas.at(choice.primary);
+    notification_list->set_room(area.y + area.height - bottom);
     notification_list->realize(root);
     notification_list->set_events();
     notification_list->open_under(middle, bottom);

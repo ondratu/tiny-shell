@@ -18,10 +18,6 @@ namespace tiny::wm {
 //! The first line of a text, without the blanks around it
 std::string first_line(const std::string& text);
 
-//! What the list shows of a notification: the summary and the first line of
-//! the body after a dash
-std::string notification_line(const Notification& note);
-
 //! A line of text of a card that its card can draw as hovered
 class CardLine : public tiny::LabelButton {
   public:
@@ -29,6 +25,86 @@ class CardLine : public tiny::LabelButton {
 
     void set_hover(bool over);
     bool is_hovered() const { return is_hover; }
+};
+
+/**
+ * @short The cards of notifications in a container, one under another: the
+ * row with the small icon and the name of the program and a cross, the summary
+ * (bold) and the first line of the body with the picture at their left, and
+ * the buttons of the actions (but `default`, which is the click on the card).
+ * The popups and the list use it, so a notification looks the same in both.
+ * `clear()` and `add()` must not be called from a click on a card.
+ */
+class NotificationCards {
+  public:
+    //! The container must outlive the cards, and be realized when they are
+    //! added
+    explicit NotificationCards(tiny::Container& host);
+    ~NotificationCards();
+
+    NotificationCards(const NotificationCards&) = delete;
+    NotificationCards& operator=(const NotificationCards&) = delete;
+
+    //! The card of a notification was clicked
+    std::function<void(uint32_t id)> on_pick;
+    //! A button of an action was pressed
+    std::function<void(uint32_t id, const std::string& key)> on_action;
+    //! The cross of a card was pressed
+    std::function<void(uint32_t id)> on_close;
+    //! The pictures of a notification in the sides that the card has; without
+    //! it the cards have none
+    std::function<NotificationPictures(const Notification&, int image_side,
+                                       int app_side)>
+            pictures;
+
+    //! Add the card of `note` `wide` pixels wide with its top at `first`;
+    //! returns its height
+    int add(const Notification& note, int first, int wide);
+
+    //! The most height that `add` can use for `note`: what it has with a
+    //! picture, whatever the pictures are
+    static int most_height_of(const Notification& note);
+
+    //! Take all the cards away
+    void clear();
+
+    size_t size() const { return cards.size(); }
+
+    //! The texts of the buttons of the actions of the cards
+    std::vector<std::string> action_texts() const;
+
+    //! How many parts of the card (the name, the text, the pictures) are
+    //! drawn as the pointer is over them: all or none, the card is one
+    //! thing; the cross and the buttons of actions are not of that
+    size_t hovered_parts(size_t card) const;
+
+    //! The parts of the card number `card` (0 is the first added), null when
+    //! the card has none
+    const tiny::LabelButton* header(size_t card) const;
+    const tiny::LabelButton* close_button(size_t card) const;
+    const tiny::LabelButton* title(size_t card) const;
+    const tiny::LabelButton* body(size_t card) const;
+    const tiny::LabelButton* action_button(size_t card, size_t index) const;
+    const StatusIcon* image(size_t card) const;
+    const StatusIcon* app_icon(size_t card) const;
+
+  private:
+    struct Card {
+        uint32_t id = 0;
+        std::unique_ptr<CardLine> header;
+        std::unique_ptr<tiny::LabelButton> close;
+        std::unique_ptr<StatusIcon> app_icon;
+        std::unique_ptr<StatusIcon> image;
+        std::unique_ptr<CardLine> summary;
+        std::unique_ptr<CardLine> body;
+        std::vector<std::unique_ptr<tiny::LabelButton>> buttons;
+
+        void set_hover(bool over) const;
+        size_t hovered() const;
+    };
+
+    tiny::Container& host;
+    std::vector<Card> cards;
 };
 
 /**
@@ -86,61 +162,62 @@ class NotificationToasts : public tiny::Container {
     //! The place of the window, for the tests
     const tiny::Rect& placed() const { return placement; }
 
-    //! How many parts of the card (the name, the text, the pictures) are
-    //! drawn as the pointer is over them: all or none, the card is one
-    //! thing; the cross and the buttons of actions are not of that
-    size_t hovered_parts(size_t card) const;
+    //! How many parts of the card are drawn as the pointer is over them; see
+    //! `NotificationCards`
+    size_t hovered_parts(size_t card) const
+    {
+        return cards.hovered_parts(card);
+    }
 
     //! The parts of the card number `card` (0 is the newest), for the tests;
     //! null when the card has none
-    const tiny::LabelButton* header(size_t card) const;
-    const tiny::LabelButton* close_button(size_t card) const;
-    const tiny::LabelButton* title(size_t card) const;
-    const tiny::LabelButton* body(size_t card) const;
-    const tiny::LabelButton* action_button(size_t card, size_t index) const;
-    const StatusIcon* image(size_t card) const;
-    const StatusIcon* app_icon(size_t card) const;
+    const tiny::LabelButton* header(size_t card) const
+    {
+        return cards.header(card);
+    }
+    const tiny::LabelButton* close_button(size_t card) const
+    {
+        return cards.close_button(card);
+    }
+    const tiny::LabelButton* title(size_t card) const
+    {
+        return cards.title(card);
+    }
+    const tiny::LabelButton* body(size_t card) const
+    {
+        return cards.body(card);
+    }
+    const tiny::LabelButton* action_button(size_t card, size_t index) const
+    {
+        return cards.action_button(card, index);
+    }
+    const StatusIcon* image(size_t card) const { return cards.image(card); }
+    const StatusIcon* app_icon(size_t card) const
+    {
+        return cards.app_icon(card);
+    }
 
   private:
-    struct Card {
-        uint32_t id = 0;
-        std::unique_ptr<CardLine> header;
-        std::unique_ptr<tiny::LabelButton> close;
-        std::unique_ptr<StatusIcon> app_icon;
-        std::unique_ptr<StatusIcon> image;
-        std::unique_ptr<CardLine> summary;
-        std::unique_ptr<CardLine> body;
-        std::vector<std::unique_ptr<tiny::LabelButton>> buttons;
-
-        void set_hover(bool over) const;
-        size_t hovered() const;
-    };
-
-    void clear();
-
-    std::vector<Card> cards;
+    NotificationCards cards;
     std::vector<uint32_t> ids;
     tiny::Rect placement{0, 0, 0, 0};
 };
 
 /**
  * @short The list of all the notifications that a click on the count opens:
- * a line for each (the newest first), a click on it dismisses it, and a line
- * that dismisses all of them.
+ * a card for each (the newest first) as the popups have, as many as fit the
+ * screen, and a line that dismisses all of them. A click on a card picks it,
+ * the cross dismisses it.
  */
 class NotificationList : public tiny::Popover {
   public:
-    static constexpr size_t max_lines = 12;
+    //! The most of the newest notifications in the list
+    static constexpr size_t max_cards = 12;
 
-    struct Line {
-        uint32_t id = 0;
-        std::string text;
-    };
+    //! The newest notifications of `store`
+    static std::vector<Notification> notes_of(const NotificationStore& store);
 
-    //! The lines of the newest notifications of `store`
-    static std::vector<Line> lines_of(const NotificationStore& store);
-
-    explicit NotificationList(std::vector<Line> lines);
+    explicit NotificationList(std::vector<Notification> notes);
     ~NotificationList() override;
 
     void realize(::Window parent, int x = 0, int y = 0) override;
@@ -148,21 +225,62 @@ class NotificationList : public tiny::Popover {
     //! Open it under the middle of a button, within the screen
     void open_under(int middle, int top);
 
-    //! A line was clicked
+    //! The height of the room for the list (the cards that do not fit are
+    //! left out); before `realize`. The default is the screen.
+    void set_room(int height) { room = height; }
+
+    //! A card was clicked
     std::function<void(uint32_t id)> on_pick;
+
+    //! A button of an action of a card was pressed
+    std::function<void(uint32_t id, const std::string& key)> on_action;
+
+    //! The cross of a card was pressed; the list stays as it is
+    std::function<void(uint32_t id)> on_close;
 
     //! The line "Dismiss all" was clicked
     std::function<void()> on_clear;
 
-    //! The texts of the lines, the last is the one that clears
-    std::vector<std::string> texts() const;
+    //! The pictures of the cards, as of the popups
+    std::function<NotificationPictures(const Notification&, int image_side,
+                                       int app_side)>
+            pictures;
 
-    //! The button of the line `index`, for the tests (null when there is none)
-    const tiny::LabelButton* button(size_t index) const;
+    //! The parts of the card number `card` (0 is the newest), for the tests;
+    //! null when the card has none
+    const tiny::LabelButton* header(size_t card) const
+    {
+        return cards.header(card);
+    }
+    const tiny::LabelButton* close_button(size_t card) const
+    {
+        return cards.close_button(card);
+    }
+    const tiny::LabelButton* title(size_t card) const
+    {
+        return cards.title(card);
+    }
+    const tiny::LabelButton* body(size_t card) const
+    {
+        return cards.body(card);
+    }
+    const tiny::LabelButton* action_button(size_t card, size_t index) const
+    {
+        return cards.action_button(card, index);
+    }
+    const StatusIcon* image(size_t card) const { return cards.image(card); }
+
+    //! How many cards the list has
+    size_t size() const { return cards.size(); }
+
+    //! The line that dismisses all, for the tests
+    const tiny::LabelButton* clear_button() const { return clear_line.get(); }
 
   private:
-    std::vector<Line> lines;
-    std::vector<std::unique_ptr<tiny::LabelButton>> buttons;
+    std::vector<Notification> notes;
+    NotificationCards cards;
+    std::unique_ptr<tiny::LabelButton> clear_line;
+    int room = 0;
 };
 
 /**

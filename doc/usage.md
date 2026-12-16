@@ -122,7 +122,7 @@ same: `[desktop] hot_corner = show-desktop` (Panel & Dock in `tiny-settings`).
 The shell shows the notifications of programs (`notify-send`, mail, chat,
 downloads): up to three cards in the top right corner, the newest on top. A
 card has the icon and the name of the program, a cross that dismisses the
-notification (also from the list), the summary in bold and the first line of
+notification, the summary in bold and the first line of
 the text. A picture that the program sends, or its icon, is at the left. A
 click on a card brings back the window of the program (also a minimized one),
 tells the program (its default action, so a browser can choose the tab) and
@@ -131,9 +131,10 @@ the desktop file or the name it sends.
 
 A card goes away by itself after a few seconds, but the notification stays in
 the list, and the program is not told that it ended: the count `● 3` appears
-in the panel beside the clock. A click on it opens the list. A click on a line
-does the same as a click on the card, even after hours, and starts the program
-when it is not running; "Dismiss all" dismisses everything. A
+in the panel beside the clock. A click on it opens the list of the cards as
+they were: the newest 12, as many as fit the screen. A click on a card does the same as a
+click on the popup, even after hours, and starts the program when it is not
+running; the cross dismisses it; "Dismiss all" dismisses everything. A
 program may keep a card on the screen until you close it (and does so for
 urgent ones). Another notification daemon (`dunst`, `mako`) that runs already
 keeps the name, and then the shell shows nothing and says so in its messages.
