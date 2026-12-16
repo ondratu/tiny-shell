@@ -9597,6 +9597,23 @@ class FakeCenter : public tiny::wm::NotificationCenter {
         return id;
     }
 
+    //! A notification of a program
+    uint32_t add_of(const std::string& app_name,
+                    const std::string& desktop_entry = "")
+    {
+        tiny::wm::Notification note;
+        note.sender = ":1.1";
+        note.summary = "Hello";
+        note.app_name = app_name;
+        note.desktop_entry = desktop_entry;
+        note.timeout = std::chrono::milliseconds(0);
+        const uint32_t id = notifications.add(note);
+        if (on_changed) {
+            on_changed();
+        }
+        return id;
+    }
+
     tiny::wm::NotificationStore notifications;
     std::vector<std::pair<uint32_t, std::string>> invoked;
     bool accepts = true;
@@ -9720,6 +9737,172 @@ TEST_F(NotificationManagerTest, a_click_on_a_card_is_the_default_action)
     manager->wm_toasts.on_pick(id);
     ASSERT_EQ(center->invoked.size(), 1u);
     EXPECT_EQ(center->invoked[0], std::make_pair(id, std::string("default")));
+}
+
+TEST_F(NotificationManagerTest, a_click_brings_back_the_window_of_the_program)
+{
+    start_with_center();
+    FakeClient& mail = add_client();
+    mail.set_class("mail", "Mail");
+    const FakeClient& other = add_client();
+    run_loop();
+    pump_events();
+    manager->wm_windows[mail.window]->minimize();
+    ASSERT_EQ(manager->active, manager->wm_windows[other.window]);
+
+    const uint32_t id = center->add_of("Mail");
+    settle();
+    manager->wm_toasts.on_pick(id);
+
+    EXPECT_FALSE(manager->wm_windows[mail.window]->get_minimized());
+    EXPECT_EQ(manager->active, manager->wm_windows[mail.window]);
+    // the program is asked after the window is back
+    ASSERT_EQ(center->invoked.size(), 1u);
+    EXPECT_EQ(center->invoked[0], std::make_pair(id, std::string("default")));
+}
+
+TEST_F(NotificationManagerTest, the_program_is_found_by_its_desktop_file)
+{
+    start_with_center();
+    FakeClient& mail = add_client();
+    mail.set_class("mail", "Mail");
+    const FakeClient& other = add_client();
+    run_loop();
+    pump_events();
+    manager->wm_windows[mail.window]->set_app_id("org.example.mail.desktop");
+
+    center->on_changed();
+    manager->wm_toasts.on_pick(center->add_of("x", "org.example.mail"));
+
+    EXPECT_EQ(manager->active, manager->wm_windows[mail.window]);
+    EXPECT_NE(manager->active, manager->wm_windows[other.window]);
+}
+
+TEST_F(NotificationManagerTest, the_program_is_found_by_its_name_alone)
+{
+    start_with_center();
+    FakeClient& mail = add_client();
+    mail.set_class("mail", "Mail");
+    add_client();
+    run_loop();
+    pump_events();
+
+    manager->wm_toasts.on_pick(center->add_of("mail"));
+
+    EXPECT_EQ(manager->active, manager->wm_windows[mail.window]);
+}
+
+TEST_F(NotificationManagerTest, only_the_window_used_last_comes_to_the_front)
+{
+    start_with_center();
+    FakeClient& old_one = add_client();
+    old_one.set_class("mail", "Mail");
+    FakeClient& newer = add_client();
+    newer.set_class("mail", "Mail");
+    const FakeClient& other = add_client();
+    run_loop();
+    pump_events();
+
+    manager->wm_toasts.on_pick(center->add_of("Mail"));
+
+    EXPECT_EQ(manager->active, manager->wm_windows[newer.window]);
+    EXPECT_FALSE(manager->wm_windows[old_one.window]->get_minimized());
+    EXPECT_FALSE(manager->wm_windows[other.window]->get_minimized());
+}
+
+TEST_F(NotificationManagerTest, a_program_without_a_window_changes_no_window)
+{
+    start_with_center();
+    const FakeClient& other = add_client();
+    run_loop();
+    pump_events();
+
+    const uint32_t id = center->add_of("Mail");
+    manager->wm_toasts.on_pick(id);
+
+    EXPECT_EQ(manager->active, manager->wm_windows[other.window]);
+    ASSERT_EQ(center->invoked.size(), 1u);
+}
+
+TEST_F(NotificationManagerTest,
+       a_card_without_an_action_still_brings_the_window)
+{
+    start_with_center();
+    center->accepts = false;
+    FakeClient& mail = add_client();
+    mail.set_class("mail", "Mail");
+    const FakeClient& other = add_client();
+    run_loop();
+    pump_events();
+    ASSERT_EQ(manager->active, manager->wm_windows[other.window]);
+
+    const uint32_t id = center->add_of("Mail");
+    manager->wm_toasts.on_pick(id);
+
+    EXPECT_EQ(manager->active, manager->wm_windows[mail.window]);
+    EXPECT_EQ(center->store().find(id), nullptr);
+}
+
+TEST_F(NotificationManagerTest,
+       the_program_may_raise_its_own_window_for_a_while)
+{
+    start_with_center();
+    FakeClient& first = add_client(false);
+    first.set_class("mail", "Mail");
+    first.set_user_time(5000);
+    FakeClient& second = add_client(false);
+    second.set_class("mail", "Mail");
+    second.set_user_time(5500);
+    FakeClient& other = add_client(false);
+    other.set_user_time(6000);
+    first.map();
+    second.map();
+    other.map();
+    run_loop();
+    pump_events();
+
+    manager->wm_toasts.on_pick(center->add_of("Mail"));
+    ASSERT_EQ(manager->active, manager->wm_windows[second.window]);
+
+    // the time of the request is older than the last action of the user
+    request(other.window, dsp()._NET_ACTIVE_WINDOW, 1, 4000);
+    run_loop();
+    pump_events();
+    EXPECT_NE(manager->active, manager->wm_windows[other.window]);
+    EXPECT_TRUE(manager->wm_windows[other.window]->demands_attention());
+
+    request(first.window, dsp()._NET_ACTIVE_WINDOW, 1, 4000);
+    run_loop();
+    pump_events();
+    EXPECT_EQ(manager->active, manager->wm_windows[first.window]);
+}
+
+TEST_F(NotificationManagerTest, the_leave_to_raise_a_window_ends)
+{
+    start_with_center();
+    FakeClient& first = add_client(false);
+    first.set_class("mail", "Mail");
+    first.set_user_time(5000);
+    FakeClient& second = add_client(false);
+    second.set_class("mail", "Mail");
+    second.set_user_time(5500);
+    FakeClient& other = add_client(false);
+    other.set_user_time(6000);
+    first.map();
+    second.map();
+    other.map();
+    run_loop();
+    pump_events();
+
+    manager->wm_toasts.on_pick(center->add_of("Mail"));
+    manager->get_timers().run_due(tiny::Timers::Clock::now() +
+                                  std::chrono::seconds(10));
+
+    request(first.window, dsp()._NET_ACTIVE_WINDOW, 1, 4000);
+    run_loop();
+    pump_events();
+    EXPECT_EQ(manager->active, manager->wm_windows[second.window]);
+    EXPECT_TRUE(manager->wm_windows[first.window]->demands_attention());
 }
 
 TEST_F(NotificationManagerTest, a_card_without_a_default_action_is_dismissed)

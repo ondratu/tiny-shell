@@ -6,7 +6,9 @@
 
 using std::chrono::milliseconds;
 using tiny::wm::clean_text;
+using tiny::wm::Notification;
 using tiny::wm::notification_timeout;
+using tiny::wm::of_application;
 using tiny::wm::Urgency;
 
 TEST(CleanText, plain_text_stays)
@@ -142,4 +144,49 @@ TEST(NotificationTimeout, nonsense_is_limited)
               std::chrono::minutes(10));
     EXPECT_EQ(notification_timeout(1, Urgency::Normal), milliseconds(1000));
     EXPECT_EQ(notification_timeout(500, Urgency::Normal), milliseconds(1000));
+}
+
+TEST(OfApplication, the_name_is_the_id_of_the_desktop_file_without_a_suffix)
+{
+    EXPECT_TRUE(of_application("firefox", "firefox.desktop", "", ""));
+    EXPECT_TRUE(of_application("firefox.desktop", "firefox.desktop", "", ""));
+    EXPECT_FALSE(of_application("fire", "firefox.desktop", "", ""));
+    EXPECT_FALSE(of_application("firefox", "chromium.desktop", "", ""));
+}
+
+TEST(OfApplication, the_class_of_the_window_is_the_other_way)
+{
+    EXPECT_TRUE(of_application("Firefox", "", "firefox", "Navigator"));
+    EXPECT_TRUE(of_application("navigator", "", "firefox", "Navigator"));
+    EXPECT_TRUE(of_application("firefox", "", "Firefox", "Navigator"));
+    EXPECT_FALSE(of_application("web", "", "firefox", "Navigator"));
+}
+
+TEST(OfApplication, nothing_is_no_application)
+{
+    EXPECT_FALSE(of_application("", "", "", ""));
+    EXPECT_FALSE(of_application("", "a.desktop", "a", "a"));
+    EXPECT_FALSE(of_application(".desktop", "mail.desktop", "", ""));
+}
+
+TEST(NotificationApplication, the_entry_and_then_the_name_of_the_program)
+{
+    Notification note;
+    EXPECT_TRUE(note.application_names().empty());
+    note.app_name = "Firefox";
+    EXPECT_EQ(note.application_names(), (std::vector<std::string>{"Firefox"}));
+    note.desktop_entry = "org.mozilla.firefox";
+    EXPECT_EQ(note.application_names(),
+              (std::vector<std::string>{"org.mozilla.firefox", "Firefox"}));
+}
+
+TEST(NotificationApplication, a_window_is_of_any_of_the_names)
+{
+    Notification note;
+    note.app_name = "Firefox";
+    note.desktop_entry = "org.mozilla.firefox";
+    EXPECT_TRUE(note.is_of_application("org.mozilla.firefox.desktop", "", ""));
+    EXPECT_TRUE(note.is_of_application("", "firefox", "Navigator"));
+    EXPECT_FALSE(note.is_of_application("chromium.desktop", "chromium", "x"));
+    EXPECT_FALSE(Notification().is_of_application("a.desktop", "a", "a"));
 }

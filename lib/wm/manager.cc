@@ -3184,12 +3184,8 @@ void Manager::set_notification_center(
         return;
     }
     NotificationCenter* shown = notification_center.get();
-    wm_toasts.on_pick = [shown](uint32_t id) {
-        // the click is the answer of the program's default action; a
-        // notification without one is only dismissed
-        if (!shown->invoke(id, NotificationCenter::default_action)) {
-            shown->store().close(id, CloseReason::Dismissed);
-        }
+    wm_toasts.on_pick = [this, shown](uint32_t id) {
+        pick_notification(*shown, id);
     };
     wm_toasts.on_action = [shown](uint32_t id, const std::string& key) {
         shown->invoke(id, key);
@@ -4022,12 +4018,65 @@ bool Manager::may_take_focus(const Window* window) const
 
 bool Manager::may_activate(const Window* window, unsigned long time) const
 {
+    if (is_permitted(window)) {
+        return true; // the user has just clicked on its notification
+    }
     if (!active || active->get_minimized() || window == active ||
         parent_of(window) == active) {
         return true; // nothing to steal
     }
     // an application has to tell the time of the action of the user
     return takes_focus(true, time, has_user_time, last_user_time);
+}
+
+bool Manager::is_permitted(const Window* window) const
+{
+    return std::any_of(activation_permit.begin(), activation_permit.end(),
+                       [window](const std::string& name) {
+                           return of_application(
+                                   name, window->get_app_id(),
+                                   window->get_wm_class(),
+                                   window->get_wm_class_instance());
+                       });
+}
+
+bool Manager::raise_application(const Notification& note)
+{
+    const std::vector<Window*> windows = recent_windows();
+    const auto at = std::find_if(
+            windows.begin(), windows.end(), [&note](const Window* window) {
+                return note.is_of_application(window->get_app_id(),
+                                              window->get_wm_class(),
+                                              window->get_wm_class_instance());
+            });
+    Window* const found = at == windows.end() ? nullptr : *at;
+    if (found == nullptr) {
+        return false;
+    }
+    // the program does not know the time of the click, so its own request
+    // would look old; it is the shell that tells that the user wants it
+    constexpr std::chrono::seconds permit_time{2};
+    timers.cancel(permit_timer);
+    activation_permit = note.application_names();
+    permit_timer = timers.after(permit_time, [this] {
+        permit_timer = 0;
+        activation_permit.clear();
+    });
+    focus_window(found);
+    return true;
+}
+
+void Manager::pick_notification(NotificationCenter& center, uint32_t id)
+{
+    // the window comes back before the program is asked, so the program
+    // finds it where the user looks
+    if (const auto* entry = center.store().find(id)) {
+        raise_application(entry->notification);
+    }
+    // without a default action a click only ends the card
+    if (!center.invoke(id, NotificationCenter::default_action)) {
+        center.store().close(id, CloseReason::Dismissed);
+    }
 }
 
 void Manager::on_window_user_time(const Window* window)

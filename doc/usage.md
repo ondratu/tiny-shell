@@ -121,8 +121,10 @@ same: `[desktop] hot_corner = show-desktop` (Panel & Dock in `tiny-settings`).
 
 The shell shows the notifications of programs (`notify-send`, mail, chat,
 downloads): up to three cards in the top right corner, the newest on top. A
-click on a card does what the program calls the default action (it may bring
-its window up) and closes the card; a card may have buttons of its own.
+click on a card brings back the window of the program (also a minimized one),
+tells the program (its default action, so a browser can choose the tab) and
+closes the card; a card may have buttons of its own. The program is found by
+the desktop file or the name it sends.
 
 A card goes away by itself after a few seconds, but the notification stays in
 the list: the count `● 3` appears in the panel beside the clock. A click on it
