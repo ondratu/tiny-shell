@@ -40,13 +40,6 @@ std::unique_ptr<CardLine> make_line(int width, int height,
     return line;
 }
 
-//! A line of the list: as high as an item of a menu
-std::unique_ptr<tiny::LabelButton> make_line(int width, const std::string& text)
-{
-    return make_line(width, shell_theme.popup_item_height, text,
-                     shell_theme.menu_padding);
-}
-
 //! The row with the name of the program and the cross
 int header_height()
 {
@@ -127,10 +120,10 @@ size_t NotificationCards::Card::hovered() const
 {
     size_t rv = 0;
     for (const CardLine* line : {header.get(), summary.get(), body.get()}) {
-        rv += line != nullptr && line->is_hovered() ? 1 : 0;
+        rv += line != nullptr && line->is_hovered() ? 1U : 0U;
     }
     for (const StatusIcon* icon : {app_icon.get(), image.get()}) {
-        rv += icon != nullptr && icon->is_hovered() ? 1 : 0;
+        rv += icon != nullptr && icon->is_hovered() ? 1U : 0U;
     }
     return rv;
 }

@@ -34,7 +34,7 @@ class NotificationDialog : public tiny::Popover {
 
     //! The height of the room for the notifications (the cards that do not
     //! fit are left out); before `realize`. The default is the screen.
-    void set_room(int height) { room = height; }
+    void set_room(int room_height) { room = room_height; }
 
     //! A card was clicked
     std::function<void(uint32_t id)> on_pick;
