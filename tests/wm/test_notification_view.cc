@@ -95,7 +95,7 @@ TEST(NotificationText, the_first_line_is_trimmed)
     EXPECT_EQ(tiny::wm::first_line(""), "");
 }
 
-TEST_F(NotificationViewTest, the_popups_are_cards_in_the_top_right_corner)
+TEST_F(NotificationViewTest, the_popups_are_cards_in_the_middle_under_the_panel)
 {
     NotificationToasts toasts;
     toasts.realize(root_window());
@@ -111,7 +111,8 @@ TEST_F(NotificationViewTest, the_popups_are_cards_in_the_top_right_corner)
     EXPECT_GT(at.height, 0);
     EXPECT_GE(at.y, area.y);
     EXPECT_LE(at.x + at.width, area.x + area.width);
-    EXPECT_GT(at.x, area.width / 2);
+    // in the middle of the work area, not at its side
+    EXPECT_LE(std::abs((at.x + at.width / 2) - (area.x + area.width / 2)), 1);
 }
 
 TEST_F(NotificationViewTest, only_a_few_cards_are_shown_and_only_popups)
@@ -558,6 +559,26 @@ TEST_F(NotificationViewTest, a_long_line_is_shortened_to_the_list)
     EXPECT_LT(list.title(0)->get_text().size(), 200u);
 }
 
+TEST_F(NotificationViewTest, a_button_of_an_action_is_not_as_wide_as_the_card)
+{
+    store.add(note("one", "text", {{"reply", "Reply"}, {"mute", "Mute"}}));
+    NotificationToasts toasts;
+    toasts.realize(root_window());
+    toasts.update(store, area);
+
+    const tiny::LabelButton* reply = toasts.action_button(0, 0);
+    const tiny::LabelButton* mute = toasts.action_button(0, 1);
+    ASSERT_NE(reply, nullptr);
+    ASSERT_NE(mute, nullptr);
+    const int wide = toasts.placed().width;
+    EXPECT_LT(attributes_of(*reply).width, wide / 2);
+    EXPECT_LT(x_of(*reply), x_of(*mute)); // in the order, not overlapping
+    EXPECT_LE(x_of(*reply) + attributes_of(*reply).width, x_of(*mute));
+    // at the right edge of the card
+    EXPECT_LE(wide - (x_of(*mute) + attributes_of(*mute).width),
+              tiny::wm::shell_theme.menu_padding);
+}
+
 TEST_F(NotificationViewTest, the_counter_shows_the_number)
 {
     EXPECT_EQ(NotificationCounter::text_of(3), "\xE2\x97\x8F 3");
@@ -570,13 +591,26 @@ TEST_F(NotificationViewTest, the_counter_shows_the_number)
     EXPECT_EQ(counter.get_text(), "\xE2\x97\x8F 7");
 }
 
+TEST_F(NotificationViewTest, the_counter_is_as_wide_as_its_text)
+{
+    NotificationCounter counter;
+    counter.realize(root_window(), 0, 0);
+    counter.set_count(7);
+    const int one = counter.get_width();
+    counter.set_count(42);
+
+    EXPECT_EQ(counter.get_width(),
+              counter.text_width() + 2 * counter.get_padding());
+    EXPECT_GT(counter.get_width(), one);
+}
+
 TEST_F(NotificationViewTest, a_click_on_the_counter_asks_for_the_list)
 {
     NotificationCounter counter;
     counter.realize(root_window(), 0, 0);
     counter.set_events();
     int opened = 0;
-    counter.on_open = [&](int, int) { ++opened; };
+    counter.on_open = [&] { ++opened; };
     click(counter);
     EXPECT_EQ(opened, 1);
 }
@@ -595,7 +629,14 @@ TEST_F(NotificationViewTest, the_list_view_puts_the_cards_where_the_host_says)
     EXPECT_GT(height, 0);
     EXPECT_EQ(x_of(*view.header(0)), 300);
     EXPECT_GE(span_of(*view.header(0)).first, 20);
-    EXPECT_EQ(x_of(*view.clear_button()), 300);
+    // the button is in the middle of the list, not over the whole row
+    EXPECT_GT(x_of(*view.clear_button()), 300);
+    EXPECT_LT(attributes_of(*view.clear_button()).width,
+              NotificationListView::width());
+    EXPECT_LE(std::abs((x_of(*view.clear_button()) +
+                        attributes_of(*view.clear_button()).width / 2) -
+                       (300 + NotificationListView::width() / 2)),
+              1);
     EXPECT_LE(x_of(*view.close_button(0)), 300 + NotificationListView::width());
 }
 

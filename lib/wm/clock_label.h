@@ -17,7 +17,7 @@ namespace tiny::wm {
  * `setlocale(LC_TIME, "")`). The width is fixed at the widest text that the
  * format makes in a year, so the clock does not move the other widgets. The
  * clock shows minutes: `update()` is called at the start of every minute. A
- * click tells where the dialog with the calendar opens.
+ * click opens the dialog with the calendar.
  */
 class ClockLabel : public tiny::LabelButton {
   public:
@@ -29,9 +29,8 @@ class ClockLabel : public tiny::LabelButton {
 
     void set_events(long mask = 0) override;
 
-    //! The middle and the bottom of the clock in the root window, from the
-    //! click
-    std::function<void(int middle, int bottom)> on_open;
+    //! A click on the clock
+    std::function<void()> on_open;
 
     //! Show the time `now` (nothing is drawn when the text is the same)
     void update(Clock::time_point now = Clock::now());
@@ -44,7 +43,7 @@ class ClockLabel : public tiny::LabelButton {
     until_next_minute(Clock::time_point now = Clock::now());
 
   private:
-    void clicked(const XEvent& e);
+    void clicked(const XEvent&) const;
 
     std::string format;
 };

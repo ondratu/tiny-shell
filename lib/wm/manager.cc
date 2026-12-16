@@ -2569,9 +2569,7 @@ void Manager::set_clock_format(const std::string& format)
         return;
     }
     wm_clock = std::make_unique<ClockLabel>(format);
-    wm_clock->on_open = [this](int middle, int bottom) {
-        open_notification_dialog(middle, bottom);
-    };
+    wm_clock->on_open = [this] { open_notification_dialog(); };
     wm_panel.add_applet(wm_clock.get(), PanelGroup::Clock);
     wm_clock->set_events();
     tick_clock();
@@ -3228,9 +3226,7 @@ void Manager::set_notification_center(
     };
     if (wm_panel.get_realized()) {
         wm_notifications = std::make_unique<NotificationCounter>();
-        wm_notifications->on_open = [this](int middle, int bottom) {
-            open_notification_dialog(middle, bottom);
-        };
+        wm_notifications->on_open = [this] { open_notification_dialog(); };
         wm_panel.add_applet(wm_notifications.get(), PanelGroup::Clock, 1,
                             "Notifications");
         wm_notifications->set_events();
@@ -3252,7 +3248,7 @@ void Manager::refresh_notifications()
         notification_dialog->list() != nullptr && store.count() == 0) {
         // the cards are gone, the calendar stays
         notification_dialog->unmap();
-        open_notification_dialog(dialog_middle, dialog_bottom);
+        open_notification_dialog();
     }
     if (!wm_toasts.get_realized()) {
         wm_toasts.realize(root, 0, 0);
@@ -3263,16 +3259,26 @@ void Manager::refresh_notifications()
         wm_toasts.unmap();
         return;
     }
+    if (notification_dialog && notification_dialog->get_maped()) {
+        wm_toasts.unmap();
+        return;
+    }
     wm_toasts.update(store, work_areas.at(choice.primary));
 }
 
-void Manager::open_notification_dialog(int middle, int bottom)
+void Manager::open_notification_dialog()
 {
     if (notification_dialog && notification_dialog->get_maped()) {
         return;
     }
-    dialog_middle = middle;
-    dialog_bottom = bottom;
+    // always at the same place: under the middle of the panel, whichever
+    // button opened it
+    XWindowAttributes at;
+    if (XGetWindowAttributes(display, wm_panel.get_window(), &at) == 0) {
+        return;
+    }
+    const int middle = at.x + at.width / 2;
+    const int bottom = at.y + at.height;
     std::vector<Notification> notes;
     NotificationCenter* shown = notification_center.get();
     // over the lock the cards would tell what is in the notifications
@@ -3302,8 +3308,7 @@ void Manager::open_notification_dialog(int middle, int bottom)
                         if (notification_dialog &&
                             notification_dialog->get_maped()) {
                             notification_dialog->unmap();
-                            open_notification_dialog(dialog_middle,
-                                                     dialog_bottom);
+                            open_notification_dialog();
                         }
                     });
         };
@@ -3314,6 +3319,8 @@ void Manager::open_notification_dialog(int middle, int bottom)
     notification_dialog->realize(root);
     notification_dialog->set_events();
     notification_dialog->open_under(middle, bottom);
+    // the cards are in the dialog, the popups would lie over it
+    wm_toasts.unmap();
 }
 
 bool Manager::idle_inhibited() const

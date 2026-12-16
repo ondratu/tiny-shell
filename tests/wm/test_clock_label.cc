@@ -140,29 +140,19 @@ TEST_F(ClockLabelTest, an_empty_format_makes_an_empty_clock)
     EXPECT_EQ(clock.get_text(), "");
 }
 
-TEST_F(ClockLabelTest, a_click_tells_where_the_dialog_opens_under_the_clock)
+TEST_F(ClockLabelTest, a_click_asks_for_the_dialog)
 {
     ClockLabel clock("%H:%M");
     clock.realize(root_window(), 100, 0);
     clock.set_events();
     clock.map();
-    int middle = -1;
-    int bottom = -1;
-    clock.on_open = [&](int x, int y) {
-        middle = x;
-        bottom = y;
-    };
+    int opened = 0;
+    clock.on_open = [&] { ++opened; };
 
-    XEvent release = make_event(ButtonRelease);
-    release.xbutton.x = 5;
-    release.xbutton.y = 5;
-    release.xbutton.x_root = 105;
-    release.xbutton.y_root = 5;
     send(clock, EnterNotify);
-    send(clock.get_window(), release);
+    send(clock.get_window(), make_event(ButtonRelease));
 
-    EXPECT_EQ(middle, 100 + clock.get_width() / 2);
-    EXPECT_EQ(bottom, clock.get_height());
+    EXPECT_EQ(opened, 1);
 }
 
 TEST_F(ClockLabelTest, a_click_without_a_listener_does_nothing)

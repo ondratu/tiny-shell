@@ -251,25 +251,51 @@ int NotificationCards::add(const Notification& note, int first, int wide)
         }
     }
     if (!actions.empty()) {
-        const int each = wide / static_cast<int>(actions.size());
-        int left = 0;
+        // the buttons are as wide as their texts, at the right; the rest of
+        // the row has the color of the card
+        card.button_row = std::make_unique<tiny::Label>(wide, line);
+        host.add(card.button_row.get(), x_offset, top);
+        std::vector<std::string> labels;
+        std::vector<int> sizes;
+        int total = 0;
+        const int gap = pad / 2;
         for (const NotificationAction* action : actions) {
+            labels.push_back(action->label.empty() ? action->key
+                                                   : action->label);
+            XGlyphInfo extents;
+            if (XftFont* font = shell_theme.panel_widgets.get_font()) {
+                XftTextExtentsUtf8(
+                        display, font,
+                        reinterpret_cast<const FcChar8*>(labels.back().c_str()),
+                        static_cast<int>(labels.back().size()), &extents);
+            } else {
+                extents.xOff = 0;
+            }
+            sizes.push_back(extents.xOff + 4 * pad);
+            total += sizes.back() + gap;
+        }
+        // too many or too long: they share the row
+        const double scale =
+                total > wide ? static_cast<double>(wide) / total : 1.0;
+        int left = x_offset + wide;
+        for (size_t i = actions.size(); i-- > 0;) {
+            const int each =
+                    std::max(1, static_cast<int>(sizes[i] * scale) - gap);
+            left -= each + gap;
             auto button = std::make_unique<tiny::LabelButton>(
-                    each, line,
-                    fitted(display, shell_theme.panel_widgets,
-                           action->label.empty() ? action->key : action->label,
+                    each, line - 2 * gap,
+                    fitted(display, shell_theme.panel_widgets, labels[i],
                            each - 2 * pad));
             button->set_style_override(&shell_theme.panel_widgets);
-            const std::string key = action->key;
+            const std::string key = actions[i]->key;
             button->on_click.connect([this, id, key](const XEvent&) {
                 if (on_action) {
                     on_action(id, key);
                 }
             });
-            host.add(button.get(), x_offset + left, top);
+            host.add(button.get(), left, top + gap);
             button->set_events();
-            card.buttons.push_back(std::move(button));
-            left += each;
+            card.buttons.insert(card.buttons.begin(), std::move(button));
         }
         top += line;
     }
@@ -313,6 +339,9 @@ void NotificationCards::clear()
         host.remove(card.summary.get());
         if (card.body) {
             host.remove(card.body.get());
+        }
+        if (card.button_row) {
+            host.remove(card.button_row.get());
         }
         for (const auto& button : card.buttons) {
             host.remove(button.get());
@@ -446,7 +475,8 @@ void NotificationToasts::update(const NotificationStore& store,
     }
     top -= card_gap;
     const int margin = shell_theme.menu_padding;
-    const int left = std::max(area.x, area.x + area.width - wide - margin);
+    // in the middle of the work area, under the panel
+    const int left = std::max(area.x, area.x + (area.width - wide) / 2);
     XMoveResizeWindow(display, window, left, area.y + margin, tiny::x_dim(wide),
                       tiny::x_dim(top));
     width = wide; // the server tells it later
@@ -531,14 +561,29 @@ int NotificationListView::build(int left, int top, int room)
         }
         top += cards.add(note, top, inner) + card_gap;
     }
-    clear_line = make_line(inner, "Dismiss all");
+    // a button in the middle of a row of its own, as wide as its text
+    const int pad = shell_theme.menu_padding;
+    footer = std::make_unique<tiny::Label>(inner, line + pad);
+    host.add(footer.get(), left, top);
+    const std::string text = "Dismiss all";
+    int text_wide = 0;
+    if (XftFont* font = shell_theme.panel_widgets.get_font()) {
+        XGlyphInfo extents;
+        XftTextExtentsUtf8(tiny::get_display(), font,
+                           reinterpret_cast<const FcChar8*>(text.c_str()),
+                           static_cast<int>(text.size()), &extents);
+        text_wide = extents.xOff;
+    }
+    const int button_wide = std::min(inner, text_wide + 6 * pad);
+    clear_line = std::make_unique<tiny::LabelButton>(button_wide, line, text);
+    clear_line->set_style_override(&shell_theme.panel_widgets);
     clear_line->on_click.connect([this](const XEvent&) {
         if (on_clear) {
             on_clear();
         }
     });
-    host.add(clear_line.get(), left, top);
-    top += line;
+    host.add(clear_line.get(), left + (inner - button_wide) / 2, top + pad / 2);
+    top += line + pad;
     return top - first;
 }
 
@@ -547,10 +592,7 @@ NotificationCounter::NotificationCounter():
 {
     name = "wm_notifications";
     set_border(0);
-    // the room for the widest text, so the count does not move the clock
-    set_text(text_of(100));
-    resize(text_width() + 2 * get_padding(), shell_theme.panel);
-    set_text("");
+    set_text_padding(-1);
 }
 
 NotificationCounter::~NotificationCounter() = default;
@@ -573,14 +615,17 @@ void NotificationCounter::set_count(size_t count)
     const std::string label = text_of(count);
     if (label != get_text()) {
         set_text(label);
+        // as wide as the text, so it is near the date; the panel places it
+        const int wide = text_width() + 2 * get_padding();
+        resize(wide, shell_theme.panel);
+        width = wide; // the server tells it later, the panel needs it now
     }
 }
 
-void NotificationCounter::clicked(const XEvent& e)
+void NotificationCounter::clicked(const XEvent&) const
 {
     if (on_open) {
-        on_open(e.xbutton.x_root - e.xbutton.x + width / 2,
-                e.xbutton.y_root - e.xbutton.y + height);
+        on_open();
     }
 }
 
