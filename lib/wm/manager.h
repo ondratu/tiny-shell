@@ -1067,6 +1067,7 @@ class Manager : public tiny::Object {
     std::unique_ptr<NotificationCounter> wm_notifications; //!< null: no panel
     std::unique_ptr<NotificationList> notification_list;   //!< the last one
     tiny::Timers::Id notification_timer = 0;
+    tiny::Timers::Id notification_list_timer = 0; //!< the list made again
     //! The names of the program that may raise its windows after a click on
     //! its notification, until `permit_timer`
     std::vector<std::string> activation_permit;
