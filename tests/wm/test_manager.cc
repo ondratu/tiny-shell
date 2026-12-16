@@ -9602,6 +9602,20 @@ class FakeCenter : public tiny::wm::NotificationCenter {
         return id;
     }
 
+    //! A notification with a picture of the program
+    uint32_t add_with_picture()
+    {
+        tiny::wm::Notification note;
+        note.sender = ":1.1";
+        note.summary = "Photo";
+        note.image = tiny::image::Image{1, 1, {0xFF00FF00}};
+        const uint32_t id = notifications.add(note);
+        if (on_changed) {
+            on_changed();
+        }
+        return id;
+    }
+
     //! A notification of a program
     uint32_t add_of(const std::string& app_name,
                     const std::string& desktop_entry = "",
@@ -9752,6 +9766,34 @@ TEST_F(NotificationManagerTest, a_click_on_a_card_is_the_default_action)
     manager->wm_toasts.on_pick(id);
     ASSERT_EQ(center->invoked.size(), 1u);
     EXPECT_EQ(center->invoked[0], std::make_pair(id, std::string("default")));
+}
+
+TEST_F(NotificationManagerTest, the_cross_of_a_card_dismisses_the_notification)
+{
+    start_with_center();
+    const uint32_t id = center->add("Mail");
+    const uint32_t other = center->add("Chat");
+    settle();
+    manager->wm_toasts.on_close(id);
+    // it is only gone, no action of the program is done
+    EXPECT_TRUE(center->invoked.empty());
+    EXPECT_EQ(center->store().find(id), nullptr);
+    EXPECT_NE(center->store().find(other), nullptr);
+    center->on_changed();
+    settle();
+    EXPECT_EQ(manager->get_notification_toasts().shown().size(), 1u);
+}
+
+TEST_F(NotificationManagerTest, the_picture_of_a_program_is_on_its_card)
+{
+    start_with_center();
+    center->add_with_picture();
+    center->add("No picture");
+    settle();
+    ASSERT_EQ(manager->get_notification_toasts().shown().size(), 2u);
+    EXPECT_EQ(manager->get_notification_toasts().image(0), nullptr);
+    ASSERT_NE(manager->get_notification_toasts().image(1), nullptr);
+    EXPECT_TRUE(manager->get_notification_toasts().image(1)->has_picture());
 }
 
 TEST_F(NotificationManagerTest, a_click_brings_back_the_window_of_the_program)

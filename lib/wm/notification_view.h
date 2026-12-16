@@ -9,7 +9,9 @@
 
 #include "button.h"
 #include "container.h"
+#include "wm/notification_picture.h"
 #include "wm/notification_store.h"
+#include "wm/status_tray.h"
 
 namespace tiny::wm {
 
@@ -20,14 +22,26 @@ std::string first_line(const std::string& text);
 //! the body after a dash
 std::string notification_line(const Notification& note);
 
+//! A line of text of a card that its card can draw as hovered
+class CardLine : public tiny::LabelButton {
+  public:
+    using tiny::LabelButton::LabelButton;
+
+    void set_hover(bool over);
+    bool is_hovered() const { return is_hover; }
+};
+
 /**
  * @short The popups of the notifications: a few cards in the top right corner
  * of the work area, the newest at the top.
  *
- * A card has the summary, the first line of the body and the buttons of the
- * actions of the program (but `default`, which is the click on the card). It
- * takes no focus. `update()` makes all the cards again, so it must not be
- * called from a click on a card (the manager calls it from the loop).
+ * A card has a row with the small icon and the name of the program and a
+ * button that closes the notification, then the summary (bold) and the first
+ * line of the body, with the picture of the notification at their left, and
+ * the buttons of the actions of the program (but `default`, which is the
+ * click on the card). It takes no focus. `update()` makes all the cards
+ * again, so it must not be called from a click on a card (the manager calls
+ * it from the loop).
  */
 class NotificationToasts : public tiny::Container {
   public:
@@ -50,6 +64,16 @@ class NotificationToasts : public tiny::Container {
     //! A button of an action was pressed
     std::function<void(uint32_t id, const std::string& key)> on_action;
 
+    //! The cross of a card was pressed: the user does not want the
+    //! notification
+    std::function<void(uint32_t id)> on_close;
+
+    //! The pictures of a notification in the sides that the card has; without
+    //! it the cards have none
+    std::function<NotificationPictures(const Notification&, int image_side,
+                                       int app_side)>
+            pictures;
+
     //! Over all the windows again, when it is shown
     void raise();
 
@@ -62,12 +86,34 @@ class NotificationToasts : public tiny::Container {
     //! The place of the window, for the tests
     const tiny::Rect& placed() const { return placement; }
 
+    //! How many parts of the card (the name, the text, the pictures) are
+    //! drawn as the pointer is over them: all or none, the card is one
+    //! thing; the cross and the buttons of actions are not of that
+    size_t hovered_parts(size_t card) const;
+
+    //! The parts of the card number `card` (0 is the newest), for the tests;
+    //! null when the card has none
+    const tiny::LabelButton* header(size_t card) const;
+    const tiny::LabelButton* close_button(size_t card) const;
+    const tiny::LabelButton* title(size_t card) const;
+    const tiny::LabelButton* body(size_t card) const;
+    const tiny::LabelButton* action_button(size_t card, size_t index) const;
+    const StatusIcon* image(size_t card) const;
+    const StatusIcon* app_icon(size_t card) const;
+
   private:
     struct Card {
         uint32_t id = 0;
-        std::unique_ptr<tiny::LabelButton> summary;
-        std::unique_ptr<tiny::LabelButton> body;
+        std::unique_ptr<CardLine> header;
+        std::unique_ptr<tiny::LabelButton> close;
+        std::unique_ptr<StatusIcon> app_icon;
+        std::unique_ptr<StatusIcon> image;
+        std::unique_ptr<CardLine> summary;
+        std::unique_ptr<CardLine> body;
         std::vector<std::unique_ptr<tiny::LabelButton>> buttons;
+
+        void set_hover(bool over) const;
+        size_t hovered() const;
     };
 
     void clear();

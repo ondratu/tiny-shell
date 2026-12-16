@@ -60,6 +60,9 @@ void StatusIcon::on_event(const XEvent& e)
         case LeaveNotify:
             hover = e.type == EnterNotify;
             draw();
+            if (on_hover) {
+                on_hover(hover);
+            }
             break;
         case ButtonPress: // the wheel
             if (e.xbutton.button > Button3 && on_button) {
@@ -76,6 +79,12 @@ void StatusIcon::on_event(const XEvent& e)
         default:
             break;
     }
+}
+
+void StatusIcon::set_hover(bool over)
+{
+    hover = over;
+    draw();
 }
 
 void StatusIcon::free_picture()

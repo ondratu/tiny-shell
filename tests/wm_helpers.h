@@ -43,6 +43,8 @@ class ShellFonts {
     ShellFonts():
         original_panel(tiny::wm::shell_theme.panel_widgets),
         panel_with_font(original_panel),
+        original_title(tiny::wm::shell_theme.panel_title),
+        title_with_font(original_title),
         original_dock(tiny::wm::shell_theme.dock_widgets),
         dock_with_font(original_dock),
         original_launcher(tiny::wm::shell_theme.launcher_widgets),
@@ -54,6 +56,8 @@ class ShellFonts {
     {
         panel_with_font.init();
         tiny::wm::shell_theme.panel_widgets = panel_with_font;
+        title_with_font.init();
+        tiny::wm::shell_theme.panel_title = title_with_font;
         dock_with_font.init();
         tiny::wm::shell_theme.dock_widgets = dock_with_font;
         launcher_with_font.init();
@@ -67,6 +71,7 @@ class ShellFonts {
     ~ShellFonts()
     {
         tiny::wm::shell_theme.panel_widgets = original_panel;
+        tiny::wm::shell_theme.panel_title = original_title;
         tiny::wm::shell_theme.dock_widgets = original_dock;
         tiny::wm::shell_theme.launcher_widgets = original_launcher;
         tiny::wm::shell_theme.dock_list = original_list;
@@ -76,6 +81,8 @@ class ShellFonts {
   private:
     tiny::Style original_panel;
     tiny::Style panel_with_font;
+    tiny::Style original_title;
+    tiny::Style title_with_font;
     tiny::Style original_dock;
     tiny::Style dock_with_font;
     tiny::Style original_launcher;

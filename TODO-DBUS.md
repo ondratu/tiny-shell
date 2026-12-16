@@ -46,10 +46,12 @@ Item 2 is in todo.txt. The others wait until they are needed.
 ### Notifications (`org.freedesktop.Notifications`)
 Done: `NotificationService` (`Notify`, `CloseNotification`,
 `GetCapabilities`, `GetServerInformation`, `NotificationClosed`,
-`ActionInvoked`, `ActivationToken`), the cards in the corner, the buttons of
-the actions, the count beside the clock and the list that it opens. What is left:
-- Pictures (`image-data`, `image-path`, the icon `app_icon`) and sounds; the
-  cards are plain text now.
+`ActionInvoked`, `ActivationToken`), the cards in the corner (the icon and the
+name of the program, a cross, the summary in bold, the picture `image-data` or
+the icon `app_icon` from the theme), the buttons of the actions, the count
+beside the clock and the list that it opens. What is left:
+- Sounds. `image-path` stays unsupported on purpose: a program could name any
+  file of the user.
 - The look of the settings: where the cards are, how many, how long; do not
   disturb.
 - The `resident` hint and the `x-canonical-private-synchronous` style of

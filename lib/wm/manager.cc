@@ -24,6 +24,7 @@
 #include "wm/manager.h"
 #include "wm/options.h"
 #include "wm/process.h"
+#include "wm/session_status.h"
 #include "wm/system_info.h"
 #include "wm/client.h"
 #include "x_util.h"
@@ -3181,6 +3182,8 @@ void Manager::set_notification_center(
     }
     wm_toasts.on_pick = nullptr;
     wm_toasts.on_action = nullptr;
+    wm_toasts.on_close = nullptr;
+    wm_toasts.pictures = nullptr;
     notification_center = std::move(center);
     if (!notification_center) {
         if (wm_toasts.get_realized()) {
@@ -3194,6 +3197,24 @@ void Manager::set_notification_center(
     };
     wm_toasts.on_action = [shown](uint32_t id, const std::string& key) {
         shown->invoke(id, key, {});
+    };
+    // the cross: the user does not want it, the program is told so
+    wm_toasts.on_close = [shown](uint32_t id) {
+        shown->store().close(id, CloseReason::Dismissed);
+    };
+    wm_toasts.pictures = [this](const Notification& note, int image_side,
+                                int app_side) {
+        if (!notification_icons) {
+            notification_icons = tray_icon_theme();
+        }
+        return notification_pictures(
+                note, *notification_icons,
+                [this](const std::string& id) {
+                    const xdg::Application* app =
+                            wm_launcher.find_application(id);
+                    return app == nullptr ? std::string() : app->entry.icon;
+                },
+                image_side, app_side);
     };
     shown->on_changed = [this] {
         if (notification_timer == 0) {

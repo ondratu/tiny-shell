@@ -9,6 +9,7 @@ ShellTheme shell_theme;
 ShellTheme::ShellTheme(Theme& toolkit_arg): toolkit(toolkit_arg)
 {
     scale_own(1);
+    panel_title.set_font_style(":bold");
 }
 
 void ShellTheme::scale(double factor)
@@ -57,6 +58,7 @@ void ShellTheme::scale_own(double factor)
     header.scale(factor);
     dock.scale(factor);
     panel_widgets.scale(factor);
+    panel_title.scale(factor);
     dock_widgets.scale(factor);
     launcher_widgets.scale(factor);
     dock_list.scale(factor);
@@ -69,6 +71,7 @@ void ShellTheme::set_font(const std::string& family)
     button.set_font_family(family);
     header.set_font_family(family);
     panel_widgets.set_font_family(family);
+    panel_title.set_font_family(family);
     dock_widgets.set_font_family(family);
     launcher_widgets.set_font_family(family);
     dock_list.set_font_family(family);
@@ -81,6 +84,7 @@ void ShellTheme::set_font_size(double size)
     button.set_font_size(size);
     header.set_font_size(size);
     panel_widgets.set_font_size(size);
+    panel_title.set_font_size(size);
     dock_widgets.set_font_size(size);
     launcher_widgets.set_font_size(size);
     dock_list.set_font_size(size);
@@ -122,6 +126,7 @@ void ShellTheme::apply_looks()
 {
     const Variant panel_colors = panel_variant();
     panel_widgets.colorize(panel_colors);
+    panel_title.colorize(panel_colors);
     panel_separator.colorize(panel_colors);
     panel_list.colorize(panel_colors);
     const Variant dock_colors = dock_variant();
@@ -141,6 +146,7 @@ void ShellTheme::release()
     button.release();
     header.release();
     panel_widgets.release();
+    panel_title.release();
     dock_widgets.release();
     launcher_widgets.release();
     dock_list.release();
@@ -153,6 +159,7 @@ void ShellTheme::init()
     button.init();
     header.init();
     panel_widgets.init();
+    panel_title.init();
     dock_widgets.init();
     launcher_widgets.init();
     dock_list.init();
