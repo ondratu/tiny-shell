@@ -65,6 +65,8 @@ struct Notification {
     std::chrono::milliseconds timeout{0};
     //! Not kept in the list of the notifications after the popup is gone
     bool transient = false;
+    //! When it came; the epoch (the default) when that is not known
+    std::chrono::system_clock::time_point received;
 
     //! The names the program is known by: the desktop file, then its name
     std::vector<std::string> application_names() const;
@@ -97,6 +99,15 @@ bool of_application(std::string_view name, std::string_view app_id,
  */
 std::string clean_text(std::string_view text, size_t limit, bool markup = false,
                        bool single_line = false);
+
+/**
+ * @short How long ago a notification came: "now" (under a minute), "5 min
+ * ago", "3 h ago", "2 d ago", rounded down. Empty when `received` is not known
+ * (the epoch).
+ */
+std::string
+notification_age_text(std::chrono::system_clock::time_point received,
+                      std::chrono::system_clock::time_point now);
 
 //! The time of a notification, from the `expire_timeout` of `Notify` (in
 //! milliseconds) and the urgency: -1 is the choice of the server, 0 never

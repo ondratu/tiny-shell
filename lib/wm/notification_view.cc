@@ -173,9 +173,17 @@ int NotificationCards::add(const Notification& note, int first, int wide)
     const int app_column = has_app ? column_of(app_side()) : 0;
     const int name_padding = has_app ? pad / 2 : pad;
     const int name_width = wide - app_column - line;
+    std::string heading_text = note.app_name;
+    if (show_age) {
+        const std::string age = notification_age_text(
+                note.received, std::chrono::system_clock::now());
+        if (!age.empty()) {
+            heading_text += (heading_text.empty() ? "" : " \xC2\xB7 ") + age;
+        }
+    }
     card.header =
             make_line(name_width, header_h,
-                      fitted(display, shell_theme.panel_widgets, note.app_name,
+                      fitted(display, shell_theme.panel_widgets, heading_text,
                              name_width - name_padding - pad / 2),
                       name_padding);
     card.header->on_click.connect([pick](const XEvent&) { pick(); });
@@ -481,6 +489,7 @@ NotificationList::NotificationList(std::vector<Notification> notes_arg):
 {
     name = "wm_notification_list";
     set_style_override(&shell_theme.panel_widgets);
+    cards.show_age = true;
     cards.on_pick = [this](uint32_t id) {
         unmap();
         if (on_pick) {

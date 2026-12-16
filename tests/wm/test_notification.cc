@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <string>
 
 #include "wm/notification.h"
@@ -7,6 +8,7 @@
 using std::chrono::milliseconds;
 using tiny::wm::clean_text;
 using tiny::wm::Notification;
+using tiny::wm::notification_age_text;
 using tiny::wm::notification_timeout;
 using tiny::wm::of_application;
 using tiny::wm::Urgency;
@@ -189,4 +191,27 @@ TEST(NotificationApplication, a_window_is_of_any_of_the_names)
     EXPECT_TRUE(note.is_of_application("", "firefox", "Navigator"));
     EXPECT_FALSE(note.is_of_application("chromium.desktop", "chromium", "x"));
     EXPECT_FALSE(Notification().is_of_application("a.desktop", "a", "a"));
+}
+
+TEST(NotificationAge, a_new_one_is_now_and_an_unknown_one_says_nothing)
+{
+    using namespace std::chrono;
+    const system_clock::time_point now{hours(1000000)};
+    EXPECT_EQ(notification_age_text(now, now), "now");
+    EXPECT_EQ(notification_age_text(now - seconds(59), now), "now");
+    EXPECT_EQ(notification_age_text(now + minutes(5), now), "now");
+    EXPECT_EQ(notification_age_text(system_clock::time_point{}, now), "");
+}
+
+TEST(NotificationAge, minutes_hours_and_days_are_rounded_down)
+{
+    using namespace std::chrono;
+    const system_clock::time_point now{hours(1000000)};
+    EXPECT_EQ(notification_age_text(now - minutes(1), now), "1 min ago");
+    EXPECT_EQ(notification_age_text(now - minutes(59), now), "59 min ago");
+    EXPECT_EQ(notification_age_text(now - minutes(60), now), "1 h ago");
+    EXPECT_EQ(notification_age_text(now - hours(23) - minutes(59), now),
+              "23 h ago");
+    EXPECT_EQ(notification_age_text(now - hours(24), now), "1 d ago");
+    EXPECT_EQ(notification_age_text(now - hours(24 * 40), now), "40 d ago");
 }
