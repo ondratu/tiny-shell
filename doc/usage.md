@@ -7,8 +7,8 @@ The panel, the dock, the launcher, the windows and the keys.
 The top panel has the logo (the [main menu](#the-main-menu)) and the
 [Applications](#the-menu-of-the-applications) button at the left and the
 [clock](configuration.md#the-clock) in the middle (a click on it opens a
-calendar, and when there are [notifications](#notifications-of-programs) their count is
-beside it). At the right, from the edge:
+dialog with the calendar and the [notifications](#notifications-of-programs);
+when there are any, their count is beside it). At the right, from the edge:
 
 - the status icons of the plugins: battery, volume, network, brightness, theme;
 - the [layout of the keyboard](configuration.md#the-keyboard) (a click opens a
@@ -131,9 +131,10 @@ the desktop file or the name it sends.
 
 A card goes away by itself after a few seconds, but the notification stays in
 the list, and the program is not told that it ended: the count `● 3` appears
-in the panel beside the clock. A click on it opens the list of the cards as
-they were, with how long ago each came ("Mail · 3 h ago"): the newest 12, as
-many as fit the screen. A click on a card does the same as a click on the
+in the panel beside the clock. A click on it, or on the clock, opens a dialog
+with the list of the cards as they were at the left, with how long ago each came
+("Mail · 3 h ago"): the newest 12, as many as fit the screen, and the calendar
+at the right. A click on a card does the same as a click on the
 popup, even after hours, and starts the program when it is not
 running; the cross dismisses it; "Dismiss all" dismisses everything. A
 program may keep a card on the screen until you close it (and does so for

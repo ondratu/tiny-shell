@@ -5,7 +5,7 @@
 using tiny::wm::Notification;
 using tiny::wm::NotificationAction;
 using tiny::wm::NotificationCounter;
-using tiny::wm::NotificationList;
+using tiny::wm::NotificationListView;
 using tiny::wm::NotificationStore;
 using tiny::wm::NotificationToasts;
 using Strings = std::vector<std::string>;
@@ -58,6 +58,24 @@ Notification note(const std::string& summary, const std::string& body = "",
     n.actions = std::move(actions);
     return n;
 }
+
+//! The list in a popup as wide as it is
+struct ListInPopup {
+    explicit ListInPopup(std::vector<Notification> notes):
+        host(NotificationListView::width(), 1), view(host, std::move(notes))
+    {}
+
+    //! Returns the height of the list
+    int show(int room = 1000)
+    {
+        host.realize(root_window());
+        host.set_events();
+        return view.build(0, 0, room);
+    }
+
+    tiny::Popover host;
+    NotificationListView view;
+};
 
 class NotificationViewTest : public ::testing::Test {
   protected:
@@ -372,13 +390,13 @@ TEST_F(NotificationViewTest, the_parts_of_a_card_that_is_not_there_are_null)
 
 TEST_F(NotificationViewTest, the_list_has_the_newest_first_and_a_limit)
 {
-    for (size_t i = 0; i < NotificationList::max_cards + 5; ++i) {
+    for (size_t i = 0; i < NotificationListView::max_cards + 5; ++i) {
         store.add(note("n" + std::to_string(i)));
     }
-    const auto notes = NotificationList::notes_of(store);
-    ASSERT_EQ(notes.size(), NotificationList::max_cards);
+    const auto notes = NotificationListView::notes_of(store);
+    ASSERT_EQ(notes.size(), NotificationListView::max_cards);
     EXPECT_EQ(notes[0].summary,
-              "n" + std::to_string(NotificationList::max_cards + 4));
+              "n" + std::to_string(NotificationListView::max_cards + 4));
     EXPECT_EQ(notes[0].id, store.entries().back().notification.id);
 }
 
@@ -387,9 +405,9 @@ TEST_F(NotificationViewTest, the_list_has_the_same_cards_as_the_popups)
     Notification mail = note("Subject", "Text");
     mail.app_name = "Mail";
     store.add(mail);
-    NotificationList list(NotificationList::notes_of(store));
-    list.realize(root_window());
-    list.set_events();
+    ListInPopup popup(NotificationListView::notes_of(store));
+    NotificationListView& list = popup.view;
+    popup.show();
     ASSERT_NE(list.header(0), nullptr);
     EXPECT_EQ(list.header(0)->get_text(), "Mail");
     ASSERT_NE(list.close_button(0), nullptr);
@@ -407,9 +425,9 @@ TEST_F(NotificationViewTest, the_list_says_how_long_ago_a_card_came)
     mail.app_name = "Mail";
     mail.received = std::chrono::system_clock::now() - std::chrono::hours(3);
     store.add(mail);
-    NotificationList list(NotificationList::notes_of(store));
-    list.realize(root_window());
-    list.set_events();
+    ListInPopup popup(NotificationListView::notes_of(store));
+    NotificationListView& list = popup.view;
+    popup.show();
     ASSERT_NE(list.header(0), nullptr);
     EXPECT_EQ(list.header(0)->get_text(), "Mail \xC2\xB7 3 h ago");
 }
@@ -420,9 +438,9 @@ TEST_F(NotificationViewTest, a_card_without_a_program_name_has_only_the_age)
     anonymous.received =
             std::chrono::system_clock::now() - std::chrono::minutes(5);
     store.add(anonymous);
-    NotificationList list(NotificationList::notes_of(store));
-    list.realize(root_window());
-    list.set_events();
+    ListInPopup popup(NotificationListView::notes_of(store));
+    NotificationListView& list = popup.view;
+    popup.show();
     ASSERT_NE(list.header(0), nullptr);
     EXPECT_EQ(list.header(0)->get_text(), "5 min ago");
 }
@@ -443,7 +461,8 @@ TEST_F(NotificationViewTest, the_popups_do_not_say_how_long_ago)
 TEST_F(NotificationViewTest, the_list_shows_the_pictures_of_its_cards)
 {
     store.add(note("Subject"));
-    NotificationList list(NotificationList::notes_of(store));
+    ListInPopup popup(NotificationListView::notes_of(store));
+    NotificationListView& list = popup.view;
     int asked = 0;
     list.pictures = [&](const Notification&, int, int) {
         ++asked;
@@ -451,8 +470,7 @@ TEST_F(NotificationViewTest, the_list_shows_the_pictures_of_its_cards)
         pictures.image = tiny::image::Image{1, 1, {0xFFFF0000}};
         return pictures;
     };
-    list.realize(root_window());
-    list.set_events();
+    popup.show();
     EXPECT_EQ(asked, 1);
     EXPECT_NE(list.image(0), nullptr);
 }
@@ -461,9 +479,9 @@ TEST_F(NotificationViewTest, a_click_in_the_list_picks_a_card_or_closes_it)
 {
     store.add(note("one"));
     const uint32_t two = store.add(note("two", "text"));
-    NotificationList list(NotificationList::notes_of(store));
-    list.realize(root_window());
-    list.set_events();
+    ListInPopup popup(NotificationListView::notes_of(store));
+    NotificationListView& list = popup.view;
+    popup.show();
 
     std::vector<uint32_t> picked;
     std::vector<uint32_t> closed;
@@ -474,15 +492,14 @@ TEST_F(NotificationViewTest, a_click_in_the_list_picks_a_card_or_closes_it)
     EXPECT_TRUE(picked.empty());
     click(*list.title(0));
     EXPECT_EQ(picked, (std::vector<uint32_t>{two}));
-    EXPECT_FALSE(list.get_maped());
 }
 
 TEST_F(NotificationViewTest, a_button_of_a_card_in_the_list_presses_its_action)
 {
     const uint32_t id = store.add(note("one", "", {{"reply", "Reply"}}));
-    NotificationList list(NotificationList::notes_of(store));
-    list.realize(root_window());
-    list.set_events();
+    ListInPopup popup(NotificationListView::notes_of(store));
+    NotificationListView& list = popup.view;
+    popup.show();
     std::vector<std::string> pressed;
     list.on_action = [&](uint32_t got_id, const std::string& key) {
         EXPECT_EQ(got_id, id);
@@ -491,15 +508,14 @@ TEST_F(NotificationViewTest, a_button_of_a_card_in_the_list_presses_its_action)
     ASSERT_NE(list.action_button(0, 0), nullptr);
     click(*list.action_button(0, 0));
     EXPECT_EQ(pressed, (Strings{"reply"}));
-    EXPECT_FALSE(list.get_maped());
 }
 
 TEST_F(NotificationViewTest, the_list_has_a_line_that_dismisses_all)
 {
     store.add(note("one"));
-    NotificationList list(NotificationList::notes_of(store));
-    list.realize(root_window());
-    list.set_events();
+    ListInPopup popup(NotificationListView::notes_of(store));
+    NotificationListView& list = popup.view;
+    popup.show();
     int cleared = 0;
     list.on_clear = [&] { ++cleared; };
     ASSERT_NE(list.clear_button(), nullptr);
@@ -515,29 +531,30 @@ TEST_F(NotificationViewTest, the_list_has_only_the_cards_that_fit_the_room)
     }
     const int one =
             tiny::wm::NotificationCards::most_height_of(note("n", "text"));
-    NotificationList list(NotificationList::notes_of(store));
-    list.set_room(3 * one);
-    list.realize(root_window());
+    ListInPopup popup(NotificationListView::notes_of(store));
+    NotificationListView& list = popup.view;
+    const int height = popup.show(3 * one);
     EXPECT_GE(list.size(), 1u);
     EXPECT_LT(list.size(), 4u);
-    EXPECT_LE(list.get_height(), 3 * one);
+    EXPECT_LE(height, 3 * one);
 }
 
 TEST_F(NotificationViewTest, the_list_has_the_first_card_even_without_room)
 {
     store.add(note("one", "text"));
     store.add(note("two", "text"));
-    NotificationList list(NotificationList::notes_of(store));
-    list.set_room(1);
-    list.realize(root_window());
+    ListInPopup popup(NotificationListView::notes_of(store));
+    NotificationListView& list = popup.view;
+    popup.show(1);
     EXPECT_EQ(list.size(), 1u);
 }
 
 TEST_F(NotificationViewTest, a_long_line_is_shortened_to_the_list)
 {
     store.add(note(std::string(1000, 'x')));
-    NotificationList list(NotificationList::notes_of(store));
-    list.realize(root_window());
+    ListInPopup popup(NotificationListView::notes_of(store));
+    NotificationListView& list = popup.view;
+    popup.show();
     EXPECT_LT(list.title(0)->get_text().size(), 200u);
 }
 
@@ -562,4 +579,38 @@ TEST_F(NotificationViewTest, a_click_on_the_counter_asks_for_the_list)
     counter.on_open = [&](int, int) { ++opened; };
     click(counter);
     EXPECT_EQ(opened, 1);
+}
+
+TEST_F(NotificationViewTest, the_list_view_puts_the_cards_where_the_host_says)
+{
+    store.add(note("one"));
+    store.add(note("two"));
+    tiny::Popover host(900, 600);
+    host.realize(root_window());
+    NotificationListView view(host, NotificationListView::notes_of(store));
+
+    const int height = view.build(300, 20, 580);
+
+    ASSERT_EQ(view.size(), 2u);
+    EXPECT_GT(height, 0);
+    EXPECT_EQ(x_of(*view.header(0)), 300);
+    EXPECT_GE(span_of(*view.header(0)).first, 20);
+    EXPECT_EQ(x_of(*view.clear_button()), 300);
+    EXPECT_LE(x_of(*view.close_button(0)), 300 + NotificationListView::width());
+}
+
+TEST_F(NotificationViewTest,
+       the_list_view_leaves_out_what_does_not_fit_the_room)
+{
+    for (int i = 0; i < 6; ++i) {
+        store.add(note("n" + std::to_string(i)));
+    }
+    tiny::Popover host(900, 900);
+    host.realize(root_window());
+    NotificationListView view(host, NotificationListView::notes_of(store));
+
+    view.build(0, 0, 3 * tiny::wm::shell_theme.popup_item_height * 2);
+
+    EXPECT_LT(view.size(), 6u);
+    EXPECT_GE(view.size(), 1u);
 }

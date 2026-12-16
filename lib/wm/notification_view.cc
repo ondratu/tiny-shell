@@ -193,13 +193,13 @@ int NotificationCards::add(const Notification& note, int first, int wide)
             on_close(id);
         }
     });
-    host.add(card.header.get(), app_column, top);
+    host.add(card.header.get(), x_offset + app_column, top);
     card.header->set_events();
-    host.add(card.close.get(), wide - line, top);
+    host.add(card.close.get(), x_offset + wide - line, top);
     card.close->set_events();
     if (has_app) {
         card.app_icon = make_picture(app_column, header_h, pick);
-        host.add(card.app_icon.get(), 0, top);
+        host.add(card.app_icon.get(), x_offset, top);
         card.app_icon->set_events();
         card.app_icon->set_picture(shown_pictures.app);
     }
@@ -223,7 +223,7 @@ int NotificationCards::add(const Notification& note, int first, int wide)
                                     text_wide - text_padding - pad / 2),
                              text_padding);
     card.summary->on_click.connect([pick](const XEvent&) { pick(); });
-    host.add(card.summary.get(), text_left, top);
+    host.add(card.summary.get(), x_offset + text_left, top);
     // `add` gives the style of the card, the summary is bold
     card.summary->set_style_override(&shell_theme.panel_title);
     card.summary->set_events();
@@ -233,12 +233,12 @@ int NotificationCards::add(const Notification& note, int first, int wide)
                                      text_wide - text_padding - pad / 2),
                               text_padding);
         card.body->on_click.connect([pick](const XEvent&) { pick(); });
-        host.add(card.body.get(), text_left, top + summary_height);
+        host.add(card.body.get(), x_offset + text_left, top + summary_height);
         card.body->set_events();
     }
     if (has_image) {
         card.image = make_picture(text_left, block, pick);
-        host.add(card.image.get(), 0, top);
+        host.add(card.image.get(), x_offset, top);
         card.image->set_events();
         card.image->set_picture(shown_pictures.image);
     }
@@ -266,7 +266,7 @@ int NotificationCards::add(const Notification& note, int first, int wide)
                     on_action(id, key);
                 }
             });
-            host.add(button.get(), left, top);
+            host.add(button.get(), x_offset + left, top);
             button->set_events();
             card.buttons.push_back(std::move(button));
             left += each;
@@ -473,7 +473,7 @@ std::vector<std::string> NotificationToasts::action_texts() const
 }
 
 std::vector<Notification>
-NotificationList::notes_of(const NotificationStore& store)
+NotificationListView::notes_of(const NotificationStore& store)
 {
     std::vector<Notification> rv;
     const auto& entries = store.entries();
@@ -484,20 +484,22 @@ NotificationList::notes_of(const NotificationStore& store)
     return rv;
 }
 
-NotificationList::NotificationList(std::vector<Notification> notes_arg):
-    tiny::Popover(card_width(), 1), notes(std::move(notes_arg)), cards(*this)
+int NotificationListView::width()
 {
-    name = "wm_notification_list";
-    set_style_override(&shell_theme.panel_widgets);
+    return card_width();
+}
+
+NotificationListView::NotificationListView(tiny::Container& host_arg,
+                                           std::vector<Notification> notes_arg):
+    host(host_arg), notes(std::move(notes_arg)), cards(host_arg)
+{
     cards.show_age = true;
     cards.on_pick = [this](uint32_t id) {
-        unmap();
         if (on_pick) {
             on_pick(id);
         }
     };
     cards.on_action = [this](uint32_t id, const std::string& key) {
-        unmap();
         if (on_action) {
             on_action(id, key);
         }
@@ -514,52 +516,30 @@ NotificationList::NotificationList(std::vector<Notification> notes_arg):
     };
 }
 
-NotificationList::~NotificationList() = default;
+NotificationListView::~NotificationListView() = default;
 
-void NotificationList::realize(::Window parent_arg, int x, int y)
+int NotificationListView::build(int left, int top, int room)
 {
-    if (is_realized) {
-        return;
-    }
-    tiny::Popover::realize(parent_arg, x, y);
     const int line = shell_theme.popup_item_height;
-    const int inner = width;
-    // the panel and the border are somewhere around the list
-    const int room_left =
-            room > 0 ? room
-                     : XDisplayHeight(display, XDefaultScreen(display)) -
-                               4 * line;
-    int top = 0;
+    const int inner = card_width();
+    cards.x_offset = left;
+    const int first = top;
     for (const Notification& note : notes) {
         const int most = NotificationCards::most_height_of(note);
-        if (cards.size() > 0 && top + most + card_gap + line > room_left) {
+        if (cards.size() > 0 && top - first + most + card_gap + line > room) {
             break;
         }
         top += cards.add(note, top, inner) + card_gap;
     }
     clear_line = make_line(inner, "Dismiss all");
     clear_line->on_click.connect([this](const XEvent&) {
-        unmap();
         if (on_clear) {
             on_clear();
         }
     });
-    add(clear_line.get(), 0, top);
+    host.add(clear_line.get(), left, top);
     top += line;
-    resize(width, top);
-    height = top; // the server tells it later
-    // the gaps between the cards are the color of the border, as in the popups
-    XSetWindowBackground(display, window,
-                         get_style().get_br(get_theme_state()));
-}
-
-void NotificationList::open_under(int middle, int top)
-{
-    const int screen = XDisplayWidth(display, XDefaultScreen(display));
-    const int half = get_width() / 2;
-    const int whole = get_width() + 2 * get_border();
-    const int left = std::clamp(middle - half, 0, std::max(0, screen - whole));
-    popup(left + half, top - get_border()); // popup() centers on x
+    return top - first;
 }
 
 NotificationCounter::NotificationCounter():

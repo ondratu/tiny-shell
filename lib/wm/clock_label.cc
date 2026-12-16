@@ -50,23 +50,17 @@ ClockLabel::~ClockLabel() = default;
 
 void ClockLabel::set_events(long mask)
 {
-    on_click.connect([this](const XEvent& e) { open_calendar(e); });
+    on_click.connect([this](const XEvent& e) { clicked(e); });
     tiny::LabelButton::set_events(mask);
 }
 
-void ClockLabel::open_calendar(const XEvent& e)
+void ClockLabel::clicked(const XEvent& e)
 {
-    if (calendar && calendar->get_maped()) {
-        return;
+    if (on_open) {
+        // under the clock, wherever in it the click was
+        on_open(e.xbutton.x_root - e.xbutton.x + width / 2,
+                e.xbutton.y_root - e.xbutton.y + height);
     }
-    // the day may have changed since the last click
-    calendar = std::make_unique<CalendarPopup>(
-            date_of(Clock::to_time_t(Clock::now())), week_start);
-    calendar->realize(XDefaultRootWindow(display));
-    calendar->set_events();
-    // under the clock, wherever in it the click was
-    calendar->open_under(e.xbutton.x_root - e.xbutton.x + width / 2,
-                         e.xbutton.y_root - e.xbutton.y + height);
 }
 
 std::string ClockLabel::format_time(const std::string& format, std::time_t time)

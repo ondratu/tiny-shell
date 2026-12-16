@@ -2569,7 +2569,9 @@ void Manager::set_clock_format(const std::string& format)
         return;
     }
     wm_clock = std::make_unique<ClockLabel>(format);
-    wm_clock->set_week_start(week_start);
+    wm_clock->on_open = [this](int middle, int bottom) {
+        open_notification_dialog(middle, bottom);
+    };
     wm_panel.add_applet(wm_clock.get(), PanelGroup::Clock);
     wm_clock->set_events();
     tick_clock();
@@ -2608,10 +2610,7 @@ void Manager::set_clock_position(ClockPosition position)
 
 void Manager::set_week_start(WeekStart start)
 {
-    week_start = start;
-    if (wm_clock) {
-        wm_clock->set_week_start(start);
-    }
+    week_start = start; // the dialog is made again at every opening
 }
 
 void Manager::set_applications_menu(bool enable)
@@ -3175,9 +3174,9 @@ void Manager::set_notification_center(
 {
     timers.cancel(notification_timer);
     notification_timer = 0;
-    timers.cancel(notification_list_timer);
-    notification_list_timer = 0;
-    notification_list.reset();
+    timers.cancel(notification_dialog_timer);
+    notification_dialog_timer = 0;
+    notification_dialog.reset();
     if (wm_notifications) { // the panel must not keep a pointer to it
         wm_panel.remove(wm_notifications.get());
         wm_notifications.reset();
@@ -3230,7 +3229,7 @@ void Manager::set_notification_center(
     if (wm_panel.get_realized()) {
         wm_notifications = std::make_unique<NotificationCounter>();
         wm_notifications->on_open = [this](int middle, int bottom) {
-            open_notification_list(middle, bottom);
+            open_notification_dialog(middle, bottom);
         };
         wm_panel.add_applet(wm_notifications.get(), PanelGroup::Clock, 1,
                             "Notifications");
@@ -3249,9 +3248,11 @@ void Manager::refresh_notifications()
         wm_notifications->set_count(store.count());
         wm_panel.set_applet_shown(wm_notifications.get(), store.count() > 0);
     }
-    if (notification_list && notification_list->get_maped() &&
-        store.count() == 0) {
-        notification_list->unmap();
+    if (notification_dialog && notification_dialog->get_maped() &&
+        notification_dialog->list() != nullptr && store.count() == 0) {
+        // the cards are gone, the calendar stays
+        notification_dialog->unmap();
+        open_notification_dialog(dialog_middle, dialog_bottom);
     }
     if (!wm_toasts.get_realized()) {
         wm_toasts.realize(root, 0, 0);
@@ -3265,47 +3266,54 @@ void Manager::refresh_notifications()
     wm_toasts.update(store, work_areas.at(choice.primary));
 }
 
-void Manager::open_notification_list(int middle, int bottom)
+void Manager::open_notification_dialog(int middle, int bottom)
 {
-    if (!notification_center) {
+    if (notification_dialog && notification_dialog->get_maped()) {
         return;
     }
-    if (notification_list && notification_list->get_maped()) {
-        return;
-    }
+    dialog_middle = middle;
+    dialog_bottom = bottom;
+    std::vector<Notification> notes;
     NotificationCenter* shown = notification_center.get();
-    if (shown->store().count() == 0) {
-        return;
+    // over the lock the cards would tell what is in the notifications
+    if (shown != nullptr && !screen_locked()) {
+        notes = NotificationListView::notes_of(shown->store());
     }
-    // made again at every click, so it shows what is there
-    notification_list = std::make_unique<NotificationList>(
-            NotificationList::notes_of(shown->store()));
-    notification_list->on_pick = [this, shown](uint32_t id) {
-        pick_notification(*shown, id);
-    };
-    notification_list->on_action = wm_toasts.on_action;
-    notification_list->pictures = wm_toasts.pictures;
-    notification_list->on_clear = [shown] { shown->store().clear(); };
-    // the cross: the card goes, the list is made again without it, but not
-    // from its own click
-    notification_list->on_close = [this, shown, middle, bottom](uint32_t id) {
-        shown->store().close(id, CloseReason::Dismissed);
-        timers.cancel(notification_list_timer);
-        notification_list_timer = timers.after(
-                std::chrono::milliseconds(0), [this, middle, bottom] {
-                    notification_list_timer = 0;
-                    if (notification_list && notification_list->get_maped()) {
-                        notification_list->unmap();
-                        open_notification_list(middle, bottom);
-                    }
-                });
-    };
+    // made again at every click, so it shows the day and what is there
+    notification_dialog = std::make_unique<NotificationDialog>(
+            date_of(std::chrono::system_clock::to_time_t(
+                    std::chrono::system_clock::now())),
+            week_start, std::move(notes));
+    if (shown != nullptr) {
+        notification_dialog->on_pick = [this, shown](uint32_t id) {
+            pick_notification(*shown, id);
+        };
+        notification_dialog->on_action = wm_toasts.on_action;
+        notification_dialog->pictures = wm_toasts.pictures;
+        notification_dialog->on_clear = [shown] { shown->store().clear(); };
+        // the cross: the card goes, the dialog is made again without it, but
+        // not from its own click
+        notification_dialog->on_close = [this, shown](uint32_t id) {
+            shown->store().close(id, CloseReason::Dismissed);
+            timers.cancel(notification_dialog_timer);
+            notification_dialog_timer =
+                    timers.after(std::chrono::milliseconds(0), [this] {
+                        notification_dialog_timer = 0;
+                        if (notification_dialog &&
+                            notification_dialog->get_maped()) {
+                            notification_dialog->unmap();
+                            open_notification_dialog(dialog_middle,
+                                                     dialog_bottom);
+                        }
+                    });
+        };
+    }
     // the cards under the panel, within the work area of the monitor
     const tiny::Rect& area = work_areas.at(choice.primary);
-    notification_list->set_room(area.y + area.height - bottom);
-    notification_list->realize(root);
-    notification_list->set_events();
-    notification_list->open_under(middle, bottom);
+    notification_dialog->set_room(area.y + area.height - bottom);
+    notification_dialog->realize(root);
+    notification_dialog->set_events();
+    notification_dialog->open_under(middle, bottom);
 }
 
 bool Manager::idle_inhibited() const

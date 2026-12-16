@@ -64,6 +64,9 @@ class NotificationCards {
     //! The name of the program is followed by how long ago the card came
     bool show_age = false;
 
+    //! The left of the cards in the host (0 when the host has only them)
+    int x_offset = 0;
+
     //! The most height that `add` can use for `note`: what it has with a
     //! picture, whatever the pictures are
     static int most_height_of(const Notification& note);
@@ -207,12 +210,15 @@ class NotificationToasts : public tiny::Container {
 };
 
 /**
- * @short The list of all the notifications that a click on the count opens:
- * a card for each (the newest first) as the popups have, as many as fit the
- * screen, and a line that dismisses all of them. A click on a card picks it,
- * the cross dismisses it.
+ * @short The cards of all the notifications that are put into a container (a
+ * popup or the dialog): a card for each (the newest first) as the popups
+ * have, as many as fit the room, and a line that dismisses all of them. A
+ * click on a card picks it, the cross dismisses it.
+ *
+ * The container must outlive the view and be realized when `build()` is
+ * called.
  */
-class NotificationList : public tiny::Popover {
+class NotificationListView {
   public:
     //! The most of the newest notifications in the list
     static constexpr size_t max_cards = 12;
@@ -220,17 +226,20 @@ class NotificationList : public tiny::Popover {
     //! The newest notifications of `store`
     static std::vector<Notification> notes_of(const NotificationStore& store);
 
-    explicit NotificationList(std::vector<Notification> notes);
-    ~NotificationList() override;
+    //! The width of the list
+    static int width();
 
-    void realize(::Window parent, int x = 0, int y = 0) override;
+    NotificationListView(tiny::Container& host,
+                         std::vector<Notification> notes);
+    ~NotificationListView();
 
-    //! Open it under the middle of a button, within the screen
-    void open_under(int middle, int top);
+    NotificationListView(const NotificationListView&) = delete;
+    NotificationListView& operator=(const NotificationListView&) = delete;
 
-    //! The height of the room for the list (the cards that do not fit are
-    //! left out); before `realize`. The default is the screen.
-    void set_room(int height) { room = height; }
+    //! Make the cards with the top left corner at `left`, `top` of the host;
+    //! the cards that do not fit `room` pixels of height are left out.
+    //! Returns the height that they take.
+    int build(int left, int top, int room);
 
     //! A card was clicked
     std::function<void(uint32_t id)> on_pick;
@@ -280,10 +289,10 @@ class NotificationList : public tiny::Popover {
     const tiny::LabelButton* clear_button() const { return clear_line.get(); }
 
   private:
+    tiny::Container& host;
     std::vector<Notification> notes;
     NotificationCards cards;
     std::unique_ptr<tiny::LabelButton> clear_line;
-    int room = 0;
 };
 
 /**
