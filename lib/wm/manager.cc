@@ -1143,13 +1143,18 @@ int Manager::next_timeout_ms() const
     return rv;
 }
 
-std::string Manager::begin_startup(const xdg::Application& app)
+std::string Manager::make_startup_id()
 {
     // the program, the pid and the time make it different from the ones of
     // other launchers; the time is the one of the last action of the user
-    const std::string id = "tiny-shell-" + std::to_string(getpid()) + "-" +
-                           std::to_string(++startup_serial) + "_TIME" +
-                           std::to_string(has_user_time ? last_user_time : 0);
+    return "tiny-shell-" + std::to_string(getpid()) + "-" +
+           std::to_string(++startup_serial) + "_TIME" +
+           std::to_string(has_user_time ? last_user_time : 0);
+}
+
+std::string Manager::begin_startup(const xdg::Application& app)
+{
+    const std::string id = make_startup_id();
     StartupSequence sequence;
     sequence.id = id;
     sequence.name = app.entry.name;
@@ -3188,7 +3193,7 @@ void Manager::set_notification_center(
         pick_notification(*shown, id);
     };
     wm_toasts.on_action = [shown](uint32_t id, const std::string& key) {
-        shown->invoke(id, key);
+        shown->invoke(id, key, {});
     };
     shown->on_changed = [this] {
         if (notification_timer == 0) {
@@ -3249,8 +3254,8 @@ void Manager::open_notification_list(int middle, int bottom)
     // made again at every click, so it shows what is there
     notification_list = std::make_unique<NotificationList>(
             NotificationList::lines_of(shown->store()));
-    notification_list->on_pick = [shown](uint32_t id) {
-        shown->store().close(id, CloseReason::Dismissed);
+    notification_list->on_pick = [this, shown](uint32_t id) {
+        pick_notification(*shown, id);
     };
     notification_list->on_clear = [shown] { shown->store().clear(); };
     notification_list->realize(root);
@@ -4071,10 +4076,25 @@ void Manager::pick_notification(NotificationCenter& center, uint32_t id)
     // the window comes back before the program is asked, so the program
     // finds it where the user looks
     if (const auto* entry = center.store().find(id)) {
-        raise_application(entry->notification);
+        const Notification& note = entry->notification;
+        const bool has_default = std::any_of(
+                note.actions.begin(), note.actions.end(),
+                [](const NotificationAction& action) {
+                    return action.key == NotificationCenter::default_action;
+                });
+        // A program that has a default action may run without a window and
+        // shows it itself. The desktop file is the word of the program: the
+        // worst a lie does is to start an installed program the user clicked.
+        if (!raise_application(note) && !has_default &&
+            !note.desktop_entry.empty()) {
+            launch_application(
+                    std::string(without_desktop_suffix(note.desktop_entry)) +
+                    ".desktop");
+        }
     }
-    // without a default action a click only ends the card
-    if (!center.invoke(id, NotificationCenter::default_action)) {
+    // a notification that is gone meanwhile is only dismissed
+    if (!center.invoke(id, NotificationCenter::default_action,
+                       make_startup_id())) {
         center.store().close(id, CloseReason::Dismissed);
     }
 }

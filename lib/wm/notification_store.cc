@@ -47,9 +47,8 @@ void NotificationStore::remove(std::vector<Entry>::iterator at,
                                CloseReason reason)
 {
     const Notification gone = std::move(at->notification);
-    const bool told = at->popup;
     list.erase(at);
-    if (told && on_closed) {
+    if (on_closed) {
         on_closed(gone, reason);
     }
 }
@@ -124,7 +123,7 @@ void NotificationStore::clear(CloseReason reason)
     std::vector<Entry> all;
     all.swap(list);
     for (const Entry& entry : all) {
-        if (entry.popup && on_closed) {
+        if (on_closed) {
             on_closed(entry.notification, reason);
         }
     }
@@ -147,12 +146,10 @@ void NotificationStore::expire(Clock::time_point now)
         if (it->notification.transient) {
             remove(it, CloseReason::Expired);
         } else {
+            // the program is not told: for it the notification is still
+            // open, and the user may come to it later
             it->popup = false;
             it->expires = Clock::time_point::max();
-            if (on_closed) {
-                const Notification copy = it->notification;
-                on_closed(copy, CloseReason::Expired);
-            }
         }
     }
     if (!due.empty()) {

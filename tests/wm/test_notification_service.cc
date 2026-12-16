@@ -328,7 +328,7 @@ TEST_F(NotificationServiceTest, nobody_closes_what_is_not_theirs)
 }
 
 TEST_F(NotificationServiceTest,
-       a_popup_ends_with_its_time_and_the_program_knows)
+       a_popup_ends_with_its_time_and_the_program_is_not_told)
 {
     const uint32_t id = notify(args("a", "", 0, 3000));
     EXPECT_FALSE(timers.empty());
@@ -339,10 +339,23 @@ TEST_F(NotificationServiceTest,
     daemon.pump();
     ASSERT_NE(entry(id), nullptr); // still in the list
     EXPECT_FALSE(entry(id)->popup);
+    // for the program it is open: the user may click it after an hour
+    EXPECT_TRUE(signals("NotificationClosed").empty());
+    EXPECT_TRUE(timers.empty()); // nothing else to wait for
+}
+
+TEST_F(NotificationServiceTest,
+       a_transient_notification_expires_for_the_program)
+{
+    const uint32_t id = notify(
+            args("a", "", 0, 3000, {{"transient", Value::boolean(true)}}));
+    clock += milliseconds(3000);
+    timers.run_due(Clock::now() + std::chrono::seconds(4));
+    daemon.pump();
+    EXPECT_EQ(entry(id), nullptr);
     const auto closed = signals("NotificationClosed");
     ASSERT_EQ(closed.size(), 1u);
     EXPECT_EQ(closed[0].arg(1).as_uint(), 1u);
-    EXPECT_TRUE(timers.empty()); // nothing else to wait for
 }
 
 TEST_F(NotificationServiceTest, a_timer_that_is_early_waits_again)
@@ -364,12 +377,12 @@ TEST_F(NotificationServiceTest, a_button_tells_the_program_and_closes)
 {
     const uint32_t id = notify(
             args("a", "", 0, -1, {}, {"default", "Open", "reply", "Reply"}));
-    EXPECT_FALSE(service->invoke(id, "nonsense"));
-    EXPECT_FALSE(service->invoke(id + 1, "reply"));
+    EXPECT_FALSE(service->invoke(id, "nonsense", {}));
+    EXPECT_FALSE(service->invoke(id + 1, "reply", {}));
     EXPECT_NE(entry(id), nullptr);
     EXPECT_TRUE(signals("ActionInvoked").empty());
 
-    EXPECT_TRUE(service->invoke(id, "reply"));
+    EXPECT_TRUE(service->invoke(id, "reply", {}));
     const auto invoked = signals("ActionInvoked");
     ASSERT_EQ(invoked.size(), 1u);
     EXPECT_EQ(invoked[0].destination, ":1.20");
@@ -384,18 +397,64 @@ TEST_F(NotificationServiceTest, a_button_tells_the_program_and_closes)
 TEST_F(NotificationServiceTest, the_click_on_a_popup_is_the_default_action)
 {
     const uint32_t id = notify("a"); // it did not ask for any action
-    EXPECT_TRUE(service->invoke(id, "default"));
+    EXPECT_TRUE(service->invoke(id, "default", {}));
     EXPECT_EQ(signals("ActionInvoked").size(), 1u);
 }
 
-TEST_F(NotificationServiceTest, a_button_of_a_popup_that_is_gone_does_nothing)
+TEST_F(NotificationServiceTest, a_button_works_after_the_popup_is_gone)
 {
     const uint32_t id = notify(args("a", "", 0, 1000, {}, {"reply", "Reply"}));
     clock += milliseconds(1000);
     timers.run_due(Clock::now() + std::chrono::seconds(2));
     ASSERT_NE(entry(id), nullptr);
-    EXPECT_FALSE(service->invoke(id, "reply"));
-    EXPECT_TRUE(signals("ActionInvoked").empty());
+    ASSERT_FALSE(entry(id)->popup);
+    EXPECT_TRUE(service->invoke(id, "reply", {}));
+    const auto invoked = signals("ActionInvoked");
+    ASSERT_EQ(invoked.size(), 1u);
+    EXPECT_EQ(invoked[0].arg(1).as_string(), "reply");
+    EXPECT_EQ(entry(id), nullptr);
+}
+
+TEST_F(NotificationServiceTest, the_program_gets_the_token_before_the_action)
+{
+    const uint32_t id = notify("a");
+    ASSERT_TRUE(service->invoke(id, "default", "shell-1_TIME42"));
+    const auto tokens = signals("ActivationToken");
+    ASSERT_EQ(tokens.size(), 1u);
+    EXPECT_EQ(tokens[0].destination, ":1.20");
+    EXPECT_EQ(tokens[0].arg(0).as_uint(), id);
+    EXPECT_EQ(tokens[0].arg(1).as_string(), "shell-1_TIME42");
+    // the order of the sent signals: the token first
+    std::vector<std::string> order;
+    for (const Message& sent : daemon.sent) {
+        if (sent.type == Message::Type::Signal &&
+            (sent.member == "ActivationToken" ||
+             sent.member == "ActionInvoked")) {
+            order.push_back(sent.member);
+        }
+    }
+    EXPECT_EQ(order,
+              (std::vector<std::string>{"ActivationToken", "ActionInvoked"}));
+}
+
+TEST_F(NotificationServiceTest, the_program_closes_what_is_only_in_the_list)
+{
+    const uint32_t id = notify(args("a", "", 0, 1000));
+    clock += milliseconds(1000);
+    timers.run_due(Clock::now() + std::chrono::seconds(2));
+    ASSERT_FALSE(entry(id)->popup);
+    daemon.call(":1.20", path, interface, "CloseNotification",
+                {Value::uint32(id)});
+    const auto closed = signals("NotificationClosed");
+    ASSERT_EQ(closed.size(), 1u);
+    EXPECT_EQ(closed[0].arg(1).as_uint(), 3u);
+}
+
+TEST_F(NotificationServiceTest, without_a_token_none_is_sent)
+{
+    const uint32_t id = notify("a");
+    ASSERT_TRUE(service->invoke(id, "default", {}));
+    EXPECT_TRUE(signals("ActivationToken").empty());
 }
 
 TEST_F(NotificationServiceTest, the_user_dismisses_the_list)

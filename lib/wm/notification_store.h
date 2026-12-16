@@ -17,9 +17,9 @@ namespace tiny::wm {
  *
  * A notification is a popup until its time runs out, then it stays in the list
  * (what the count of the panel is) until the user dismisses it, or the program
- * takes it back. A transient one goes with its popup. The program is told
- * (`on_closed`) only when the popup goes: it sees the notification as closed
- * from then on.
+ * takes it back; the user may come to it after hours. A transient one goes
+ * with its popup. The program is told (`on_closed`) when the notification
+ * goes, never when only the popup ends (except of a transient one).
  *
  * The numbers of the sizes keep a program that sends too many from filling
  * the memory or pushing everything else out: a program has at most
@@ -78,7 +78,7 @@ class NotificationStore {
     const Entry* find(uint32_t id) const;
     size_t count() const { return list.size(); }
 
-    //! A popup ended; the notification is as it was (it may be gone now)
+    //! A notification went (the reason is why); it is not in the list now
     std::function<void(const Notification&, CloseReason)> on_closed;
 
     //! What is in the list or in the popups changed
@@ -86,7 +86,7 @@ class NotificationStore {
 
   private:
     std::vector<Entry>::iterator locate(uint32_t id);
-    //! Remove the entry at `at`; tells the program when its popup was shown
+    //! Remove the entry at `at` and tell the program
     void remove(std::vector<Entry>::iterator at, CloseReason reason);
     uint32_t make_id();
     void changed() const;

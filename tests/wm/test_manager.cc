@@ -9576,9 +9576,14 @@ class FakeCenter : public tiny::wm::NotificationCenter {
   public:
     tiny::wm::NotificationStore& store() override { return notifications; }
 
-    bool invoke(uint32_t id, const std::string& key) override
+    bool invoke(uint32_t id, const std::string& key,
+                const std::string& token) override
     {
         invoked.emplace_back(id, key);
+        tokens.push_back(token);
+        if (accepts) { // like the service: the notification is done
+            notifications.close(id, tiny::wm::CloseReason::Dismissed);
+        }
         return accepts;
     }
 
@@ -9599,9 +9604,13 @@ class FakeCenter : public tiny::wm::NotificationCenter {
 
     //! A notification of a program
     uint32_t add_of(const std::string& app_name,
-                    const std::string& desktop_entry = "")
+                    const std::string& desktop_entry = "",
+                    bool with_default_action = false)
     {
         tiny::wm::Notification note;
+        if (with_default_action) {
+            note.actions.push_back({"default", "Open"});
+        }
         note.sender = ":1.1";
         note.summary = "Hello";
         note.app_name = app_name;
@@ -9616,6 +9625,7 @@ class FakeCenter : public tiny::wm::NotificationCenter {
 
     tiny::wm::NotificationStore notifications;
     std::vector<std::pair<uint32_t, std::string>> invoked;
+    std::vector<std::string> tokens; //!< of every `invoke`
     bool accepts = true;
 };
 
@@ -9627,6 +9637,10 @@ class NotificationManagerTest : public ManagerTest {
         auto made = std::make_unique<FakeCenter>();
         center = made.get();
         manager->set_notification_center(std::move(made));
+        manager->launch_application = [this](const std::string& id) {
+            launched.push_back(id);
+            return true;
+        };
         settle();
     }
 
@@ -9638,6 +9652,7 @@ class NotificationManagerTest : public ManagerTest {
     }
 
     FakeCenter* center = nullptr;
+    std::vector<std::string> launched; //!< the programs started for a click
 };
 
 } // namespace
@@ -9938,8 +9953,100 @@ TEST_F(NotificationManagerTest, the_count_opens_the_list_that_dismisses)
 
     manager->notification_list->on_pick(two);
     EXPECT_EQ(center->store().count(), 1u);
+    EXPECT_EQ(center->invoked.size(), 1u); // the program is asked first
     manager->notification_list->on_clear();
     EXPECT_EQ(center->store().count(), 0u);
+}
+
+TEST_F(NotificationManagerTest, a_click_in_the_list_does_what_a_click_on_a_card)
+{
+    start_with_center();
+    FakeClient& mail = add_client();
+    mail.set_class("mail", "Mail");
+    const FakeClient& other = add_client();
+    run_loop();
+    pump_events();
+    manager->wm_windows[mail.window]->minimize();
+    // an old notification: its popup is long gone
+    const uint32_t id = center->add_of("Mail");
+    center->store().expire(tiny::wm::NotificationStore::Clock::now() +
+                           std::chrono::hours(1));
+    settle();
+    manager->wm_notifications->on_open(100, 40);
+    ASSERT_NE(manager->get_notification_list(), nullptr);
+    ASSERT_NE(manager->active, manager->wm_windows[mail.window]);
+    ASSERT_EQ(manager->active, manager->wm_windows[other.window]);
+
+    manager->notification_list->on_pick(id);
+
+    EXPECT_EQ(manager->active, manager->wm_windows[mail.window]);
+    ASSERT_EQ(center->invoked.size(), 1u);
+    EXPECT_EQ(center->invoked[0], std::make_pair(id, std::string("default")));
+    EXPECT_EQ(center->store().find(id), nullptr);
+}
+
+TEST_F(NotificationManagerTest, the_program_gets_a_token_to_show_its_window)
+{
+    start_with_center();
+    const uint32_t id = center->add_of("Mail");
+    manager->wm_toasts.on_pick(id);
+    ASSERT_EQ(center->tokens.size(), 1u);
+    // the id of the startup notification, with the time of the user
+    EXPECT_EQ(center->tokens[0].rfind("tiny-shell-", 0), 0u);
+    EXPECT_NE(center->tokens[0].find("_TIME"), std::string::npos);
+    manager->wm_toasts.on_pick(center->add_of("Mail"));
+    ASSERT_EQ(center->tokens.size(), 2u);
+    EXPECT_NE(center->tokens[1], center->tokens[0]);
+}
+
+TEST_F(NotificationManagerTest, a_program_that_is_not_running_is_started)
+{
+    start_with_center();
+    const uint32_t id = center->add_of("Mail", "org.example.mail");
+    manager->wm_toasts.on_pick(id);
+    ASSERT_EQ(launched.size(), 1u);
+    EXPECT_EQ(launched[0], "org.example.mail.desktop");
+    // a suffix is not doubled
+    manager->wm_toasts.on_pick(center->add_of("Mail", "x.desktop"));
+    EXPECT_EQ(launched.back(), "x.desktop");
+    EXPECT_EQ(center->store().find(id), nullptr);
+}
+
+TEST_F(NotificationManagerTest, a_program_that_does_not_start_is_still_asked)
+{
+    start_with_center();
+    manager->launch_application = [](const std::string&) { return false; };
+    const uint32_t id = center->add_of("Mail", "mail.desktop");
+    manager->wm_toasts.on_pick(id);
+    ASSERT_EQ(center->invoked.size(), 1u);
+    EXPECT_EQ(center->store().find(id), nullptr);
+}
+
+TEST_F(NotificationManagerTest, a_program_with_a_window_is_not_started_again)
+{
+    start_with_center();
+    FakeClient& mail = add_client();
+    mail.set_class("mail", "Mail");
+    run_loop();
+    pump_events();
+    manager->wm_toasts.on_pick(center->add_of("Mail", "mail"));
+    EXPECT_TRUE(launched.empty());
+}
+
+TEST_F(NotificationManagerTest, a_program_that_has_a_default_action_decides)
+{
+    start_with_center();
+    // it may run with no window (in the tray) and show it itself
+    manager->wm_toasts.on_pick(center->add_of("Mail", "mail", true));
+    EXPECT_TRUE(launched.empty());
+    ASSERT_EQ(center->invoked.size(), 1u);
+}
+
+TEST_F(NotificationManagerTest, a_program_without_a_desktop_file_is_not_started)
+{
+    start_with_center();
+    manager->wm_toasts.on_pick(center->add_of("Mail"));
+    EXPECT_TRUE(launched.empty());
 }
 
 TEST_F(NotificationManagerTest, an_empty_list_closes_the_open_one)

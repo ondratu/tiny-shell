@@ -32,8 +32,15 @@ class NotificationCenter {
     //! not called from the destructor
     std::function<void()> on_changed;
 
-    //! The user pressed the button `key` of a popup; false when it is not there
-    virtual bool invoke(uint32_t id, const std::string& key) = 0;
+    /**
+     * @short The user pressed the button `key` of a notification (a popup or
+     * one of the list); false when it is not there.
+     *
+     * The `token` (not empty) is the startup id the program may use to show
+     * its window; it is sent before the key.
+     */
+    virtual bool invoke(uint32_t id, const std::string& key,
+                        const std::string& token) = 0;
 };
 
 } // namespace tiny::wm

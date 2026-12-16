@@ -127,8 +127,10 @@ closes the card; a card may have buttons of its own. The program is found by
 the desktop file or the name it sends.
 
 A card goes away by itself after a few seconds, but the notification stays in
-the list: the count `● 3` appears in the panel beside the clock. A click on it
-opens the list; a click on a line dismisses it, "Dismiss all" all of them. A
+the list, and the program is not told that it ended: the count `● 3` appears
+in the panel beside the clock. A click on it opens the list. A click on a line
+does the same as a click on the card, even after hours, and starts the program
+when it is not running; "Dismiss all" dismisses everything. A
 program may keep a card on the screen until you close it (and does so for
 urgent ones). Another notification daemon (`dunst`, `mako`) that runs already
 keeps the name, and then the shell shows nothing and says so in its messages.
