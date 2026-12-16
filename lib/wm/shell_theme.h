@@ -111,6 +111,8 @@ class ShellTheme {
     //! drawn with these: the colors of the look of the part, the metrics of
     //! the widgets of the toolkit
     Style panel_widgets;
+    //! The same, bold: the summary of a notification
+    Style panel_title;
     Style dock_widgets;
     //! The launcher (and the run dialog) draws with this
     Style launcher_widgets;

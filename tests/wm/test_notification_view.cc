@@ -20,6 +20,34 @@ void click(const tiny::Widget& button)
     send(button.get_window(), make_event(ButtonRelease));
 }
 
+//! A click on a picture of a card
+void click_icon(const tiny::wm::StatusIcon& icon)
+{
+    send(icon.get_window(), make_event(EnterNotify));
+    XEvent press = make_event(ButtonPress);
+    press.xbutton.button = Button1;
+    send(icon.get_window(), press);
+    XEvent release = make_event(ButtonRelease);
+    release.xbutton.button = Button1;
+    send(icon.get_window(), release);
+}
+
+//! The left edge of a widget in its parent
+int x_of(const tiny::Widget& widget)
+{
+    XWindowAttributes attrs;
+    XGetWindowAttributes(tiny::get_display(), widget.get_window(), &attrs);
+    return attrs.x;
+}
+
+//! The top edge and the height of a widget in its parent
+std::pair<int, int> span_of(const tiny::Widget& widget)
+{
+    XWindowAttributes attrs;
+    XGetWindowAttributes(tiny::get_display(), widget.get_window(), &attrs);
+    return {attrs.y, attrs.height};
+}
+
 Notification note(const std::string& summary, const std::string& body = "",
                   std::vector<NotificationAction> actions = {})
 {
@@ -161,21 +189,196 @@ TEST_F(NotificationViewTest, a_click_on_a_card_and_on_a_button_is_told)
         EXPECT_EQ(n, id);
         actions.push_back(key);
     };
-    // the first window below the container is the summary of the card
-    ::Window root;
-    ::Window parent;
-    ::Window* kids = nullptr;
-    unsigned int count = 0;
-    XQueryTree(tiny::get_display(), toasts.get_window(), &root, &parent, &kids,
-               &count);
-    ASSERT_EQ(count, 3u); // the summary, the body, the button
-    send(kids[0], make_event(EnterNotify));
-    send(kids[0], make_event(ButtonRelease));
-    send(kids[2], make_event(EnterNotify));
-    send(kids[2], make_event(ButtonRelease));
-    XFree(kids);
-    EXPECT_EQ(picked, (std::vector<uint32_t>{id}));
+    click(*toasts.title(0));
+    click(*toasts.body(0));
+    click(*toasts.header(0));
+    click(*toasts.action_button(0, 0));
+    EXPECT_EQ(picked, (std::vector<uint32_t>{id, id, id}));
     EXPECT_EQ(actions, (Strings{"reply"}));
+}
+
+TEST_F(NotificationViewTest, a_card_names_the_program_and_can_be_closed)
+{
+    NotificationToasts toasts;
+    toasts.realize(root_window());
+    toasts.set_events();
+    Notification n = note("Subject", "Text");
+    n.app_name = "Mail";
+    const uint32_t id = store.add(n);
+    toasts.update(store, area);
+
+    ASSERT_NE(toasts.header(0), nullptr);
+    EXPECT_EQ(toasts.header(0)->get_text(), "Mail");
+    ASSERT_NE(toasts.close_button(0), nullptr);
+    EXPECT_EQ(toasts.close_button(0)->get_text(), "\xC3\x97");
+
+    std::vector<uint32_t> picked;
+    std::vector<uint32_t> closed;
+    toasts.on_pick = [&](uint32_t n) { picked.push_back(n); };
+    toasts.on_close = [&](uint32_t n) { closed.push_back(n); };
+    click(*toasts.close_button(0));
+    // the cross is no click on the card
+    EXPECT_EQ(closed, (std::vector<uint32_t>{id}));
+    EXPECT_TRUE(picked.empty());
+}
+
+TEST_F(NotificationViewTest, a_card_without_a_name_can_still_be_closed)
+{
+    NotificationToasts toasts;
+    toasts.realize(root_window());
+    store.add(note("Subject"));
+    toasts.update(store, area);
+    EXPECT_EQ(toasts.header(0)->get_text(), "");
+    EXPECT_NE(toasts.close_button(0), nullptr);
+}
+
+TEST_F(NotificationViewTest, the_summary_is_bold_and_the_text_is_not)
+{
+    NotificationToasts toasts;
+    toasts.realize(root_window());
+    store.add(note("Subject", "Text"));
+    toasts.update(store, area);
+    EXPECT_EQ(&toasts.title(0)->get_style(),
+              &tiny::wm::shell_theme.panel_title);
+    EXPECT_EQ(&toasts.body(0)->get_style(),
+              &tiny::wm::shell_theme.panel_widgets);
+    // the same size of the font, only the weight is not
+    EXPECT_EQ(tiny::wm::shell_theme.panel_title.get_font()->height,
+              tiny::wm::shell_theme.panel_widgets.get_font()->height);
+}
+
+TEST_F(NotificationViewTest, the_pictures_are_asked_for_and_shown)
+{
+    NotificationToasts toasts;
+    toasts.realize(root_window());
+    toasts.set_events();
+    int image_side = 0;
+    int app_side = 0;
+    toasts.pictures = [&](const Notification&, int image, int app) {
+        image_side = image;
+        app_side = app;
+        tiny::wm::NotificationPictures rv;
+        rv.image = tiny::image::Image{1, 1, {0xFFFF0000}};
+        rv.app = tiny::image::Image{1, 1, {0xFF00FF00}};
+        return rv;
+    };
+    const uint32_t id = store.add(note("Subject", "Text"));
+    toasts.update(store, area);
+
+    EXPECT_GT(image_side, app_side);
+    EXPECT_GT(app_side, 0);
+    ASSERT_NE(toasts.image(0), nullptr);
+    EXPECT_TRUE(toasts.image(0)->has_picture());
+    ASSERT_NE(toasts.app_icon(0), nullptr);
+    EXPECT_TRUE(toasts.app_icon(0)->has_picture());
+    // the text is next to the picture, not under it
+    EXPECT_GT(x_of(*toasts.title(0)), x_of(*toasts.image(0)));
+    EXPECT_EQ(x_of(*toasts.title(0)), x_of(*toasts.body(0)));
+
+    // a click on a picture is a click on the card
+    std::vector<uint32_t> picked;
+    toasts.on_pick = [&](uint32_t n) { picked.push_back(n); };
+    click_icon(*toasts.image(0));
+    click_icon(*toasts.app_icon(0));
+    EXPECT_EQ(picked, (std::vector<uint32_t>{id, id}));
+}
+
+TEST_F(NotificationViewTest, a_card_without_pictures_has_the_text_at_the_edge)
+{
+    NotificationToasts toasts;
+    toasts.realize(root_window());
+    store.add(note("Subject", "Text"));
+    toasts.update(store, area);
+    EXPECT_EQ(toasts.image(0), nullptr);
+    EXPECT_EQ(toasts.app_icon(0), nullptr);
+    EXPECT_EQ(x_of(*toasts.title(0)), 0);
+
+    // pictures that are nothing are no pictures
+    toasts.pictures = [](const Notification&, int, int) {
+        return tiny::wm::NotificationPictures{};
+    };
+    toasts.update(store, area);
+    EXPECT_EQ(toasts.image(0), nullptr);
+    EXPECT_EQ(x_of(*toasts.title(0)), 0);
+}
+
+TEST_F(NotificationViewTest, the_pointer_over_a_part_lights_the_whole_card)
+{
+    NotificationToasts toasts;
+    toasts.realize(root_window());
+    toasts.set_events();
+    toasts.pictures = [](const Notification&, int, int) {
+        tiny::wm::NotificationPictures rv;
+        rv.image = tiny::image::Image{1, 1, {0xFFFF0000}};
+        rv.app = tiny::image::Image{1, 1, {0xFF00FF00}};
+        return rv;
+    };
+    store.add(note("Subject", "Text", {{"reply", "Reply"}}));
+    Notification other = note("Other");
+    store.add(other);
+    toasts.update(store, area);
+    ASSERT_EQ(toasts.shown().size(), 2u);
+    EXPECT_EQ(toasts.hovered_parts(0), 0u);
+
+    // the card of "Other" is the first: the header, the title and the picture
+    send(toasts.title(0)->get_window(), make_event(EnterNotify));
+    const size_t all = toasts.hovered_parts(0);
+    EXPECT_GE(all, 4u);
+    EXPECT_EQ(toasts.hovered_parts(1), 0u);
+    send(toasts.title(0)->get_window(), make_event(LeaveNotify));
+    EXPECT_EQ(toasts.hovered_parts(0), 0u);
+
+    // the picture lights the text, too
+    send(toasts.image(1)->get_window(), make_event(EnterNotify));
+    EXPECT_GT(toasts.hovered_parts(1), 4u);
+    send(toasts.image(1)->get_window(), make_event(LeaveNotify));
+    EXPECT_EQ(toasts.hovered_parts(1), 0u);
+
+    // the cross and a button are lit alone
+    send(toasts.close_button(1)->get_window(), make_event(EnterNotify));
+    send(toasts.action_button(1, 0)->get_window(), make_event(EnterNotify));
+    EXPECT_EQ(toasts.hovered_parts(1), 0u);
+}
+
+TEST_F(NotificationViewTest, the_parts_fill_the_card_without_a_gap)
+{
+    NotificationToasts toasts;
+    toasts.realize(root_window());
+    toasts.pictures = [](const Notification&, int, int) {
+        tiny::wm::NotificationPictures rv;
+        rv.image = tiny::image::Image{1, 1, {0xFFFF0000}};
+        return rv;
+    };
+    // the picture is taller than the text of one line and of two
+    store.add(note("Only a summary"));
+    store.add(note("Summary", "and a text"));
+    toasts.update(store, area);
+    ASSERT_EQ(toasts.shown().size(), 2u);
+
+    // with a text: the summary and the text are the height of the picture
+    const auto [title_top, title_height] = span_of(*toasts.title(0));
+    const auto [body_top, body_height] = span_of(*toasts.body(0));
+    const auto [image_top, image_height] = span_of(*toasts.image(0));
+    EXPECT_EQ(title_top, image_top);
+    EXPECT_EQ(body_top, title_top + title_height);
+    EXPECT_EQ(title_height + body_height, image_height);
+
+    // without it the summary alone is
+    const auto [alone_top, alone_height] = span_of(*toasts.title(1));
+    const auto [picture_top, picture_height] = span_of(*toasts.image(1));
+    EXPECT_EQ(alone_top, picture_top);
+    EXPECT_EQ(alone_height, picture_height);
+}
+
+TEST_F(NotificationViewTest, the_parts_of_a_card_that_is_not_there_are_null)
+{
+    NotificationToasts toasts;
+    toasts.realize(root_window());
+    store.add(note("Subject"));
+    toasts.update(store, area);
+    EXPECT_EQ(toasts.body(0), nullptr);
+    EXPECT_EQ(toasts.title(1), nullptr);
+    EXPECT_EQ(toasts.action_button(0, 0), nullptr);
 }
 
 TEST_F(NotificationViewTest, the_list_has_the_newest_first_and_a_limit)

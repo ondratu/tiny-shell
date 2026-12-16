@@ -1062,6 +1062,8 @@ class Manager : public tiny::Object {
     //! Before the widgets that use it
     std::unique_ptr<NotificationCenter> notification_center; //!< null: none
     NotificationToasts wm_toasts;
+    //! The icons of the cards, read at the first one
+    std::unique_ptr<xdg::IconTheme> notification_icons;
     std::unique_ptr<NotificationCounter> wm_notifications; //!< null: no panel
     std::unique_ptr<NotificationList> notification_list;   //!< the last one
     tiny::Timers::Id notification_timer = 0;

@@ -42,6 +42,15 @@ class StatusIcon : public tiny::Widget {
 
     void restyle() override;
 
+    //! The pointer entered (true) or left; the owner can show more than this
+    //! icon as hovered
+    std::function<void(bool)> on_hover;
+
+    //! Draw as the pointer is over (or not) without it being so
+    void set_hover(bool over);
+
+    bool is_hovered() const { return hover; }
+
     //! A click of the buttons 1 to 3 (at the release) or the wheel, 4 to 7
     std::function<void(const XButtonEvent&)> on_button;
 
