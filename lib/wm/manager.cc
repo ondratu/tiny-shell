@@ -388,6 +388,13 @@ void Manager::register_actions()
             wm_launcher.popup();
         }
     });
+    actions.add("notifications", [this] {
+        if (notification_dialog && notification_dialog->get_maped()) {
+            notification_dialog->unmap();
+        } else {
+            open_notification_dialog();
+        }
+    });
     actions.add("launcher", [this] { wm_launcher.toggle(); });
     actions.add("run-dialog", [this] { wm_run.popup(); });
     actions.add("next-window", [this] { activate_next_window(); });
