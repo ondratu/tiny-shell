@@ -249,6 +249,10 @@ class Manager : public tiny::Object {
     //! the clock opens
     void set_week_start(WeekStart start);
 
+    //! `[panel] notifications`: when the count of the notifications is in the
+    //! panel
+    void set_notification_count(NotificationCount count);
+
     /**
      * @short Show the layout of the keyboard in the panel, next to the status
      * widgets; a click opens the menu of the layouts.
@@ -903,6 +907,7 @@ class Manager : public tiny::Object {
     Panel wm_panel;
     std::unique_ptr<ClockLabel> wm_clock; //!< null: no clock
     WeekStart week_start = WeekStart::Monday;
+    NotificationCount notification_count = NotificationCount::Auto;
     tiny::Timers::Id clock_timer = 0;
     std::unique_ptr<XkbGroups> xkb; //!< the layouts of the keyboard
     std::unique_ptr<KeyboardIndicator> wm_keyboard; //!< null: not shown

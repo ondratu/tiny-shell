@@ -216,6 +216,18 @@ bool valid_week_start_choice(const std::string& text)
     return text == "monday" || has_choice(week_start_choices(), text);
 }
 
+XftChoices notification_count_choices()
+{
+    static constexpr XftChoice choices[] = {
+            {"", "Auto"}, {"always", "Always"}, {"never", "Never"}};
+    return {std::begin(choices), std::end(choices)};
+}
+
+bool valid_notification_count_choice(const std::string& text)
+{
+    return text == "auto" || has_choice(notification_count_choices(), text);
+}
+
 XftChoices dock_bar_choices()
 {
     static constexpr XftChoice bars[] = {
@@ -846,6 +858,17 @@ void apply(const Ini& ini, const std::string& name, Config& config,
             config.week_start = WeekStart::Sunday;
         } else {
             problem("[panel] week_start must be monday or sunday");
+        }
+    }
+    if (const auto value = ini.get("panel", "notifications")) {
+        if (*value == "auto") {
+            config.notification_count = NotificationCount::Auto;
+        } else if (*value == "always") {
+            config.notification_count = NotificationCount::Shown;
+        } else if (*value == "never") {
+            config.notification_count = NotificationCount::Hidden;
+        } else {
+            problem("[panel] notifications must be auto, always or never");
         }
     }
     if (const auto value = ini.get("panel", "order")) {

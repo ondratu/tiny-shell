@@ -132,7 +132,8 @@ the desktop file or the name it sends.
 
 A card goes away by itself after a few seconds, but the notification stays in
 the list, and the program is not told that it ended: the count `● 3` appears
-in the panel beside the clock. A click on it, or on the clock, opens a dialog
+in the panel beside the clock (`[panel] notifications` can show it always or
+never). A click on it, or on the clock, opens a dialog
 with the list of the cards as they were at the left, with how long ago each came
 ("Mail · 3 h ago"): the newest 12, as many as fit the screen, and the calendar
 at the right. A click on a card does the same as a click on the

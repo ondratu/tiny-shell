@@ -9765,6 +9765,55 @@ TEST_F(NotificationManagerTest,
               2);
 }
 
+TEST_F(NotificationManagerTest, the_count_is_in_the_panel_as_the_setting_says)
+{
+    using tiny::wm::NotificationCount;
+    start_with_center();
+    const auto has_place = [this] {
+        return manager->wm_panel.has_place(manager->get_notification_counter());
+    };
+
+    // auto: only when there is something
+    EXPECT_FALSE(has_place());
+    center->add("one");
+    settle();
+    EXPECT_TRUE(has_place());
+    center->store().clear();
+    center->on_changed();
+    settle();
+    EXPECT_FALSE(has_place());
+
+    manager->set_notification_count(NotificationCount::Shown);
+    EXPECT_TRUE(has_place());
+    EXPECT_EQ(manager->get_notification_counter()->get_text(),
+              tiny::wm::NotificationCounter::text_of(0));
+
+    manager->set_notification_count(NotificationCount::Hidden);
+    center->add("two");
+    settle();
+    EXPECT_FALSE(has_place());
+
+    manager->set_notification_count(NotificationCount::Auto);
+    EXPECT_TRUE(has_place());
+}
+
+TEST_F(NotificationManagerTest,
+       the_count_that_is_not_shown_does_not_stop_the_dialog)
+{
+    start_with_center();
+    manager->set_notification_count(tiny::wm::NotificationCount::Hidden);
+    center->add("one");
+    settle();
+    manager->set_clock_format("%H:%M");
+    ASSERT_NE(manager->wm_clock, nullptr);
+
+    manager->wm_clock->on_open();
+
+    ASSERT_NE(manager->get_notification_dialog(), nullptr);
+    ASSERT_NE(manager->get_notification_dialog()->list(), nullptr);
+    EXPECT_EQ(manager->get_notification_dialog()->list()->size(), 1u);
+}
+
 TEST_F(NotificationManagerTest, the_popups_do_not_lie_over_the_open_dialog)
 {
     start_with_center();

@@ -26,7 +26,7 @@ nothing.
 | ------- | ------------ |
 | Appearance | the dark, light or automatic theme, the style of the panel, the dock and the launcher, the bar of the dock, the wallpaper, the mouse pointer |
 | Fonts | the font of the shell (**Choose…** shows the fonts with a preview) and how programs draw text |
-| Panel & Dock | when the dock is shown, the clock and the first day of the week in its calendar, the Applications button, the tray icons, the top left corner |
+| Panel & Dock | when the dock is shown, the clock and the first day of the week in its calendar, when the count of notifications is in the panel, the Applications button, the tray icons, the top left corner |
 | Displays | the scale (after the next login), the primary monitor and where the secondary one is; each monitor shows its number meanwhile |
 | Keyboard | up to four layouts, the keys that switch them, the indicator in the panel, the list of the shortcuts |
 | Power | when the display goes off, the commands of the main menu |

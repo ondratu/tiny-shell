@@ -300,6 +300,10 @@ void apply_config(tiny::wm::Manager& manager, tiny::plugin::PluginHost& plugins,
     if (old == nullptr || old->week_start != config.week_start) {
         manager.set_week_start(config.week_start);
     }
+    if (old == nullptr ||
+        old->notification_count != config.notification_count) {
+        manager.set_notification_count(config.notification_count);
+    }
     // (a shell without Lua does not look for them)
     plugins.apply(tiny::plugin::PluginHost::available()
                           ? installed_plugins()

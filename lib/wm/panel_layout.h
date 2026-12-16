@@ -8,6 +8,11 @@ namespace tiny::wm {
 //! `[panel] clock_position`
 enum class ClockPosition { Left, Center, Right };
 
+//! `[panel] notifications`: when the count of the notifications is in the
+//! panel (the dialog opens from the clock in any case): Shown is always and
+//! Hidden is never
+enum class NotificationCount { Auto, Shown, Hidden };
+
 /**
  * @short The groups of the widgets of the panel.
  *

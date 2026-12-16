@@ -104,6 +104,8 @@ class SettingsForm {
         HotCorner, //!< a choice: what the top left corner of the screen does
         ClockPosition, //!< a choice: the clock is in the center, left or right
         WeekStart,     //!< a choice: the calendar starts with Monday or Sunday
+        Notifications, //!< a choice: the count of notifications is in the panel
+                       //!< auto, always or never
         Commands       //!< opens the page of the commands of the main menu
     };
 
@@ -199,6 +201,8 @@ class SettingsForm {
         std::string clock_position{};
         //! `[panel] week_start`: "" is Monday, then sunday
         std::string week_start{};
+        //! `[panel] notifications`: "" is auto, then always and never
+        std::string notifications{};
         //! `[commands]`: "" is automatic (the key is not written); the items
         //! of Suspend and Hibernate are "" or "off" (see `command_page()`)
         std::string lock_command{};
@@ -693,6 +697,7 @@ class SettingsForm {
         HotCornerField,
         ClockPositionField,
         WeekStartField,
+        NotificationsField,
         CommandsField,
         ChooseButton,
         CancelButton,
@@ -777,7 +782,7 @@ class SettingsForm {
     bool key_in_view(Key pressed); //!< a row, the gap and the note
     int controls_top() const;
 
-    std::array<TextField, 44> fields_;
+    std::array<TextField, 45> fields_;
     //! value and label of the monitors, Auto first
     std::vector<std::string> cursor_themes_;
     std::vector<std::pair<std::string, std::string>> monitor_options_ = {
