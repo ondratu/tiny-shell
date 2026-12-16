@@ -132,8 +132,9 @@ the desktop file or the name it sends.
 A card goes away by itself after a few seconds, but the notification stays in
 the list, and the program is not told that it ended: the count `● 3` appears
 in the panel beside the clock. A click on it opens the list of the cards as
-they were: the newest 12, as many as fit the screen. A click on a card does the same as a
-click on the popup, even after hours, and starts the program when it is not
+they were, with how long ago each came ("Mail · 3 h ago"): the newest 12, as
+many as fit the screen. A click on a card does the same as a click on the
+popup, even after hours, and starts the program when it is not
 running; the cross dismisses it; "Dismiss all" dismisses everything. A
 program may keep a card on the screen until you close it (and does so for
 urgent ones). Another notification daemon (`dunst`, `mako`) that runs already

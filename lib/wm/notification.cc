@@ -268,4 +268,25 @@ bool Notification::is_of_application(std::string_view app_id,
             });
 }
 
+std::string
+notification_age_text(std::chrono::system_clock::time_point received,
+                      std::chrono::system_clock::time_point now)
+{
+    using namespace std::chrono;
+    if (received == system_clock::time_point{}) {
+        return {};
+    }
+    const auto age = now - received;
+    if (age < minutes(1)) { // also a time in the future (the clock was set)
+        return "now";
+    }
+    if (age < hours(1)) {
+        return std::to_string(duration_cast<minutes>(age).count()) + " min ago";
+    }
+    if (age < hours(24)) {
+        return std::to_string(duration_cast<hours>(age).count()) + " h ago";
+    }
+    return std::to_string(duration_cast<hours>(age).count() / 24) + " d ago";
+}
+
 } // namespace tiny::wm

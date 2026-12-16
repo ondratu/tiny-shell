@@ -61,6 +61,9 @@ class NotificationCards {
     //! returns its height
     int add(const Notification& note, int first, int wide);
 
+    //! The name of the program is followed by how long ago the card came
+    bool show_age = false;
+
     //! The most height that `add` can use for `note`: what it has with a
     //! picture, whatever the pictures are
     static int most_height_of(const Notification& note);

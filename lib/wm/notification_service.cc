@@ -316,6 +316,7 @@ Message NotificationService::notify(const Message& call)
     const Value& transient = call.arg(6).lookup("transient");
     note.transient = transient.type() == 'b' && transient.as_bool();
     note.timeout = notification_timeout(call.arg(7).as_int(), note.urgency);
+    note.received = std::chrono::system_clock::now();
     const uint32_t id = notifications.add(
             std::move(note), static_cast<uint32_t>(call.arg(1).as_uint()),
             now());

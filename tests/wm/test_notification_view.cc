@@ -401,6 +401,45 @@ TEST_F(NotificationViewTest, the_list_has_the_same_cards_as_the_popups)
     EXPECT_EQ(list.header(1), nullptr);
 }
 
+TEST_F(NotificationViewTest, the_list_says_how_long_ago_a_card_came)
+{
+    Notification mail = note("Subject");
+    mail.app_name = "Mail";
+    mail.received = std::chrono::system_clock::now() - std::chrono::hours(3);
+    store.add(mail);
+    NotificationList list(NotificationList::notes_of(store));
+    list.realize(root_window());
+    list.set_events();
+    ASSERT_NE(list.header(0), nullptr);
+    EXPECT_EQ(list.header(0)->get_text(), "Mail \xC2\xB7 3 h ago");
+}
+
+TEST_F(NotificationViewTest, a_card_without_a_program_name_has_only_the_age)
+{
+    Notification anonymous = note("Subject");
+    anonymous.received =
+            std::chrono::system_clock::now() - std::chrono::minutes(5);
+    store.add(anonymous);
+    NotificationList list(NotificationList::notes_of(store));
+    list.realize(root_window());
+    list.set_events();
+    ASSERT_NE(list.header(0), nullptr);
+    EXPECT_EQ(list.header(0)->get_text(), "5 min ago");
+}
+
+TEST_F(NotificationViewTest, the_popups_do_not_say_how_long_ago)
+{
+    Notification mail = note("Subject");
+    mail.app_name = "Mail";
+    mail.received = std::chrono::system_clock::now() - std::chrono::hours(3);
+    store.add(mail);
+    NotificationToasts toasts;
+    toasts.realize(root_window());
+    toasts.update(store, area);
+    ASSERT_NE(toasts.header(0), nullptr);
+    EXPECT_EQ(toasts.header(0)->get_text(), "Mail");
+}
+
 TEST_F(NotificationViewTest, the_list_shows_the_pictures_of_its_cards)
 {
     store.add(note("Subject"));

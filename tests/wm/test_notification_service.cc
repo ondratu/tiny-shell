@@ -164,6 +164,15 @@ TEST_F(NotificationServiceTest, hints_and_the_time_are_understood)
     EXPECT_EQ(entry(transient)->notification.timeout, milliseconds(2500));
 }
 
+TEST_F(NotificationServiceTest, the_time_of_arrival_is_kept)
+{
+    const auto before = std::chrono::system_clock::now();
+    const uint32_t id = notify(args("m", "", 0, -1));
+    const auto after = std::chrono::system_clock::now();
+    EXPECT_GE(entry(id)->notification.received, before);
+    EXPECT_LE(entry(id)->notification.received, after);
+}
+
 TEST_F(NotificationServiceTest, the_desktop_file_of_the_program_is_kept)
 {
     const uint32_t id = notify(
