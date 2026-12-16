@@ -762,6 +762,12 @@ class Manager : public tiny::Object {
 
     //! May an application activate the window with a request of that time
     bool may_activate(const Window* window, unsigned long time) const;
+    //! Bring the window of the program of a notification back and let the
+    //! program raise its own windows for a while; false when it has none.
+    bool raise_application(const Notification& note);
+    //! A click on a card: the window, the program, or the end of the card
+    void pick_notification(NotificationCenter& center, uint32_t id);
+    bool is_permitted(const Window* window) const;
 
     //! Remember `_NET_WM_USER_TIME` of the window as the time of the user
     void note_user_time(const Window* window);
@@ -1044,6 +1050,10 @@ class Manager : public tiny::Object {
     std::unique_ptr<NotificationCounter> wm_notifications; //!< null: no panel
     std::unique_ptr<NotificationList> notification_list;   //!< the last one
     tiny::Timers::Id notification_timer = 0;
+    //! The names of the program that may raise its windows after a click on
+    //! its notification, until `permit_timer`
+    std::vector<std::string> activation_permit;
+    tiny::Timers::Id permit_timer = 0;
     bool tray_wanted = false; //!< `[panel] system_tray`
 };
 

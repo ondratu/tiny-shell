@@ -164,6 +164,25 @@ TEST_F(NotificationServiceTest, hints_and_the_time_are_understood)
     EXPECT_EQ(entry(transient)->notification.timeout, milliseconds(2500));
 }
 
+TEST_F(NotificationServiceTest, the_desktop_file_of_the_program_is_kept)
+{
+    const uint32_t id = notify(
+            args("m", "", 0, -1,
+                 {{"desktop-entry", Value::string("org.mozilla.firefox")}}));
+    EXPECT_EQ(entry(id)->notification.desktop_entry, "org.mozilla.firefox");
+    // a name with the suffix, a path or a bad text is no file of a menu
+    const uint32_t suffix =
+            notify(args("m", "", 0, -1,
+                        {{"desktop-entry", Value::string("firefox.desktop")}}));
+    EXPECT_EQ(entry(suffix)->notification.desktop_entry, "firefox");
+    const uint32_t path = notify(args(
+            "m", "", 0, -1, {{"desktop-entry", Value::string("/etc/passwd")}}));
+    EXPECT_EQ(entry(path)->notification.desktop_entry, "");
+    const uint32_t wrong =
+            notify(args("m", "", 0, -1, {{"desktop-entry", Value::int32(3)}}));
+    EXPECT_EQ(entry(wrong)->notification.desktop_entry, "");
+}
+
 TEST_F(NotificationServiceTest, hints_of_a_wrong_type_are_ignored)
 {
     const uint32_t id =

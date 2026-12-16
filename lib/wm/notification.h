@@ -26,6 +26,7 @@ constexpr size_t app_name = 64;
 constexpr size_t summary = 160;
 constexpr size_t body = 1024;
 constexpr size_t icon = 256;
+constexpr size_t desktop_entry = 64;
 constexpr size_t action_key = 64;
 constexpr size_t action_label = 64;
 constexpr size_t actions = 4; //!< pairs of a key and a label
@@ -45,6 +46,9 @@ struct Notification {
     std::string sender; //!< the unique name on the bus
     std::string app_name;
     std::string icon; //!< a name or a path, may be empty
+    //! The desktop file of the program (the hint `desktop-entry`) without
+    //! `.desktop`, may be empty
+    std::string desktop_entry;
     std::string summary;
     std::string body; //!< plain text
     std::vector<NotificationAction> actions;
@@ -53,7 +57,27 @@ struct Notification {
     std::chrono::milliseconds timeout{0};
     //! Not kept in the list of the notifications after the popup is gone
     bool transient = false;
+
+    //! The names the program is known by: the desktop file, then its name
+    std::vector<std::string> application_names() const;
+
+    //! Whether a window (its desktop file id and `WM_CLASS`) is of the program
+    bool is_of_application(std::string_view app_id, std::string_view wm_class,
+                           std::string_view wm_instance) const;
 };
+
+//! The id of a desktop file without `.desktop`
+std::string_view without_desktop_suffix(std::string_view name);
+
+/**
+ * @short Whether a window belongs to the application of a name.
+ *
+ * The name is an id of a desktop file (with or without `.desktop`), or what
+ * the program calls itself; the window is known by the id of its desktop file
+ * and by `WM_CLASS`. The case does not matter. An empty name is nobody.
+ */
+bool of_application(std::string_view name, std::string_view app_id,
+                    std::string_view wm_class, std::string_view wm_instance);
 
 /**
  * @short A text of a program made safe to draw.

@@ -1,6 +1,7 @@
 #include "wm/notification.h"
 
 #include <algorithm>
+#include <cctype>
 
 namespace tiny::wm {
 
@@ -209,6 +210,62 @@ std::chrono::milliseconds notification_timeout(int64_t asked, Urgency urgency)
     const auto longest = notification_limit::longest.count();
     return std::chrono::milliseconds(
             std::clamp<int64_t>(asked, shortest.count(), longest));
+}
+
+namespace {
+
+bool same_name(std::string_view a, std::string_view b)
+{
+    return !a.empty() &&
+           std::equal(a.begin(), a.end(), b.begin(), b.end(),
+                      [](char x, char y) {
+                          return std::tolower(static_cast<unsigned char>(x)) ==
+                                 std::tolower(static_cast<unsigned char>(y));
+                      });
+}
+
+} // namespace
+
+std::string_view without_desktop_suffix(std::string_view name)
+{
+    constexpr std::string_view suffix = ".desktop";
+    if (name.size() > suffix.size() &&
+        name.substr(name.size() - suffix.size()) == suffix) {
+        name.remove_suffix(suffix.size());
+    }
+    return name;
+}
+
+bool of_application(std::string_view name, std::string_view app_id,
+                    std::string_view wm_class, std::string_view wm_instance)
+{
+    name = without_desktop_suffix(name);
+    return same_name(name, without_desktop_suffix(app_id)) ||
+           same_name(name, wm_class) || same_name(name, wm_instance);
+}
+
+std::vector<std::string> Notification::application_names() const
+{
+    std::vector<std::string> rv;
+    // both are what the program says about itself: the match is trust-based,
+    // and the worst a lie does is a click that raises another program
+    for (const std::string* name : {&desktop_entry, &app_name}) {
+        if (!name->empty()) {
+            rv.push_back(*name);
+        }
+    }
+    return rv;
+}
+
+bool Notification::is_of_application(std::string_view app_id,
+                                     std::string_view wm_class,
+                                     std::string_view wm_instance) const
+{
+    const auto names = application_names();
+    return std::any_of(
+            names.begin(), names.end(), [&](const std::string& name) {
+                return of_application(name, app_id, wm_class, wm_instance);
+            });
 }
 
 } // namespace tiny::wm

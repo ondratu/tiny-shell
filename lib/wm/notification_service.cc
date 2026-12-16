@@ -83,6 +83,19 @@ Urgency urgency_of(const Value& hints)
     }
 }
 
+//! The hint is the name of a file of a menu: no path, no `.desktop`
+std::string desktop_entry_of(const Value& hints)
+{
+    const Value& hint = hints.lookup("desktop-entry");
+    if (hint.type() != 's') {
+        return {};
+    }
+    std::string name = clean_text(
+            hint.as_string(), notification_limit::desktop_entry, false, true);
+    name = std::string(without_desktop_suffix(name));
+    return name.find('/') == std::string::npos ? name : std::string();
+}
+
 std::vector<NotificationAction> actions_of(const Value& list)
 {
     std::vector<NotificationAction> rv;
@@ -252,6 +265,7 @@ Message NotificationService::notify(const Message& call)
                                notification_limit::app_name, false, true);
     note.icon = clean_text(call.arg(2).as_string(), notification_limit::icon,
                            false, true);
+    note.desktop_entry = desktop_entry_of(call.arg(6));
     note.summary = clean_text(call.arg(3).as_string(),
                               notification_limit::summary, false, true);
     note.body =
