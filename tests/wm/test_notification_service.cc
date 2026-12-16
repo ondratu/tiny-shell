@@ -175,9 +175,9 @@ TEST_F(NotificationServiceTest, the_desktop_file_of_the_program_is_kept)
             notify(args("m", "", 0, -1,
                         {{"desktop-entry", Value::string("firefox.desktop")}}));
     EXPECT_EQ(entry(suffix)->notification.desktop_entry, "firefox");
-    const uint32_t path = notify(args(
+    const uint32_t with_slash = notify(args(
             "m", "", 0, -1, {{"desktop-entry", Value::string("/etc/passwd")}}));
-    EXPECT_EQ(entry(path)->notification.desktop_entry, "");
+    EXPECT_EQ(entry(with_slash)->notification.desktop_entry, "");
     const uint32_t wrong =
             notify(args("m", "", 0, -1, {{"desktop-entry", Value::int32(3)}}));
     EXPECT_EQ(entry(wrong)->notification.desktop_entry, "");
