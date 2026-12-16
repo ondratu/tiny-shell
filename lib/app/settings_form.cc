@@ -112,6 +112,7 @@ constexpr SettingsForm::Field fields[] = {
         SettingsForm::Field::HotCorner,
         SettingsForm::Field::ClockPosition,
         SettingsForm::Field::WeekStart,
+        SettingsForm::Field::Notifications,
         SettingsForm::Field::Commands};
 
 } // namespace
@@ -178,6 +179,7 @@ SettingsForm::SettingsForm(const Values& initial,
             TextField(initial.hot_corner),
             TextField(initial.clock_position),
             TextField(initial.week_start),
+            TextField(initial.notifications),
             TextField()},
     styles_of_(std::move(styles_of)),
     all_(std::move(families)),
@@ -303,7 +305,8 @@ SettingsForm::Values SettingsForm::values() const
                  text(Field::Xsettings),
                  text(Field::HotCorner),
                  text(Field::ClockPosition),
-                 text(Field::WeekStart)};
+                 text(Field::WeekStart),
+                 text(Field::Notifications)};
     read_command_page(commands_, rv);
     return rv;
 }
@@ -376,9 +379,9 @@ SettingsForm::section_fields(Section section)
             Field::LauncherStyle, Field::Wallpaper, Field::WallpaperMode,
             Field::CursorTheme,   Field::CursorSize};
     static const std::vector<Field> panel = {
-            Field::Dock,      Field::ClockFormat,      Field::ClockPosition,
-            Field::WeekStart, Field::ApplicationsMenu, Field::SystemTray,
-            Field::HotCorner};
+            Field::Dock,       Field::ClockFormat,   Field::ClockPosition,
+            Field::WeekStart,  Field::Notifications, Field::ApplicationsMenu,
+            Field::SystemTray, Field::HotCorner};
     static const std::vector<Field> displays = {
             Field::Scale, Field::PrimaryMonitor, Field::SecondaryMonitor,
             Field::MonitorPlacement};
@@ -471,6 +474,9 @@ const char* SettingsForm::hint(Field field)
         case Field::WeekStart:
             return "The first day of the week in the calendar that a click "
                    "on the clock opens.";
+        case Field::Notifications:
+            return "When the count of the notifications is in the panel: "
+                   "auto shows it when there are some.";
         case Field::ClockFormat:
             return "A strftime format, e.g. %A %e %B %R; empty hides the "
                    "clock.";
@@ -610,7 +616,7 @@ bool SettingsForm::is_choice(Field field)
            field == Field::ApplicationsMenu ||
            field == Field::LockBeforeSleep || field == Field::Xsettings ||
            field == Field::HotCorner || field == Field::ClockPosition ||
-           field == Field::WeekStart;
+           field == Field::WeekStart || field == Field::Notifications;
 }
 
 //! Open the list that the focused field opens
@@ -778,6 +784,9 @@ wm::XftChoices SettingsForm::choices_of(Field field)
     if (field == Field::WeekStart) {
         return wm::week_start_choices();
     }
+    if (field == Field::Notifications) {
+        return wm::notification_count_choices();
+    }
     if (field == Field::KeyboardSwitch) {
         return wm::keyboard_switch_choices();
     }
@@ -892,6 +901,10 @@ std::string SettingsForm::problem(Field field) const
                            : "Choose one of the values that are offered.";
         case Field::WeekStart:
             return wm::valid_week_start_choice(value)
+                           ? ""
+                           : "Choose one of the values that are offered.";
+        case Field::Notifications:
+            return wm::valid_notification_count_choice(value)
                            ? ""
                            : "Choose one of the values that are offered.";
         case Field::DockBar:
@@ -1040,7 +1053,8 @@ SettingsForm::Values SettingsForm::clean_values() const
                  clean(v.xsettings),
                  clean(v.hot_corner),
                  clean(v.clock_position),
-                 clean(v.week_start)};
+                 clean(v.week_start),
+                 clean(v.notifications)};
     for (const auto member : {&Values::lock_command, &Values::reboot_command,
                               &Values::poweroff_command, &Values::suspend_item,
                               &Values::suspend_command, &Values::hibernate_item,
@@ -2169,7 +2183,8 @@ bool SettingsForm::act(size_t target, int x, int y)
         case XsettingsField:
         case HotCornerField:
         case ClockPositionField:
-        case WeekStartField: {
+        case WeekStartField:
+        case NotificationsField: {
             focus_ = fields[target - FontField];
             if (is_choice(focus_)) {
                 // the left half goes back, the right half goes on

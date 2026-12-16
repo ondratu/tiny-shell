@@ -1669,6 +1669,35 @@ TEST(ConfigTest, the_choices_of_the_start_of_the_week)
     EXPECT_FALSE(tiny::wm::valid_week_start_choice("friday"));
 }
 
+TEST(ConfigTest, the_count_of_notifications_is_shown_when_there_are_some)
+{
+    using tiny::wm::NotificationCount;
+    EXPECT_EQ(parse_config({}).notification_count, NotificationCount::Auto);
+    const auto at = [](const std::string& value) {
+        return parse_config({{"a", "[panel]\nnotifications = " + value + "\n"}})
+                .notification_count;
+    };
+    EXPECT_EQ(at("auto"), NotificationCount::Auto);
+    EXPECT_EQ(at("always"), NotificationCount::Shown);
+    EXPECT_EQ(at("never"), NotificationCount::Hidden);
+
+    std::vector<std::string> problems;
+    const Config c = parse_config(
+            {{"a", "[panel]\nnotifications = sometimes\n"}}, &problems);
+    EXPECT_EQ(c.notification_count, NotificationCount::Auto);
+    ASSERT_EQ(problems.size(), 1u);
+    EXPECT_NE(problems[0].find("notifications must be"), std::string::npos);
+}
+
+TEST(ConfigTest, the_choices_of_the_count_of_notifications)
+{
+    EXPECT_TRUE(tiny::wm::valid_notification_count_choice(""));
+    EXPECT_TRUE(tiny::wm::valid_notification_count_choice("auto"));
+    EXPECT_TRUE(tiny::wm::valid_notification_count_choice("always"));
+    EXPECT_TRUE(tiny::wm::valid_notification_count_choice("never"));
+    EXPECT_FALSE(tiny::wm::valid_notification_count_choice("sometimes"));
+}
+
 TEST(ConfigTest, the_clock_is_in_the_center_unless_said_otherwise)
 {
     using tiny::wm::ClockPosition;

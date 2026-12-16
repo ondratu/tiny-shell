@@ -73,6 +73,7 @@ namespace tiny::wm {
  * clock_format = %A %e %B %R
  * clock_position = center
  * week_start = monday
+ * notifications = auto
  * order = volume;battery;weather
  * applications_menu = yes
  * system_tray = yes
@@ -193,6 +194,9 @@ struct Config {
     //! [panel] week_start: monday (the default) or sunday, the first column
     //! of the calendar that the clock opens
     WeekStart week_start = WeekStart::Monday;
+    //! [panel] notifications: auto (the default: the count is in the panel
+    //! when there is any notification), always or never
+    NotificationCount notification_count = NotificationCount::Auto;
     //! [panel] order: the ids of the plugins, the one at the edge of the
     //! screen first; `tiny-settings` writes it when a plugin is switched
     std::vector<std::string> panel_order;
@@ -345,6 +349,13 @@ XftChoices week_start_choices();
 
 //! Whether the text is one of `week_start_choices()` or "monday"
 bool valid_week_start_choice(const std::string& text);
+
+//! The values that `[panel] notifications` can have: "" (auto, the default),
+//! always and never
+XftChoices notification_count_choices();
+
+//! Whether the text is one of `notification_count_choices()` or "auto"
+bool valid_notification_count_choice(const std::string& text);
 
 /**
  * @short The values that `[dock] bar` can have: "" (full, the default),

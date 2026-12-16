@@ -103,6 +103,8 @@ clock_format = %A %e %B %R
 clock_position = center
 # monday or sunday: the first column of the calendar
 week_start = monday
+# auto (the count when there are notifications), always or never
+notifications = auto
 style = auto
 # The Applications button
 applications_menu = yes
@@ -203,8 +205,14 @@ Applications button) or `right` (at the edge of the screen).
 A click on the clock opens a dialog with the calendar at the right: the name
 and the date of today, the month with arrows to the previous and the next one,
 and the days in the columns of the week, today marked. The
-[notifications](usage.md#notifications-of-programs) are at its left. `[panel] week_start` is `monday` (the default) or
-`sunday`; `tiny-settings` has it as "Week starts".
+[notifications](usage.md#notifications-of-programs) are at its left.
+`[panel] week_start` is `monday` (the default) or `sunday`; `tiny-settings` has
+it as "Week starts".
+
+`[panel] notifications` says when the count of the notifications is in the
+panel, beside the clock: `auto` (the default) when there is a notification,
+`always` or `never`; `tiny-settings` has it as "Notifications". The dialog
+opens from the clock in any case.
 
 ## The order of the plugins
 

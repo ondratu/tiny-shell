@@ -2611,6 +2611,12 @@ void Manager::set_week_start(WeekStart start)
     week_start = start; // the dialog is made again at every opening
 }
 
+void Manager::set_notification_count(NotificationCount count)
+{
+    notification_count = count;
+    refresh_notifications();
+}
+
 void Manager::set_applications_menu(bool enable)
 {
     wm_panel.set_applications_menu(enable);
@@ -3242,7 +3248,10 @@ void Manager::refresh_notifications()
     const NotificationStore& store = notification_center->store();
     if (wm_notifications) {
         wm_notifications->set_count(store.count());
-        wm_panel.set_applet_shown(wm_notifications.get(), store.count() > 0);
+        const bool shown = notification_count == NotificationCount::Shown ||
+                           (notification_count == NotificationCount::Auto &&
+                            store.count() > 0);
+        wm_panel.set_applet_shown(wm_notifications.get(), shown);
     }
     if (notification_dialog && notification_dialog->get_maped() &&
         notification_dialog->list() != nullptr && store.count() == 0) {
