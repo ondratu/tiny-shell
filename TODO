@@ -202,16 +202,17 @@ next steps:
     there), a widget that is as wide as its text
     (the panel does not move a widget when a child changes its size yet) or
     gives its place back when hidden, and `tiny.http` without curl. (The generic
-    D-Bus binding, `tiny.dbus`, is done: the plugins that use it, UPower,
-    NetworkManager, bluez and MPRIS, are below and in TODO-DBUS.md.)
+    D-Bus binding, `tiny.dbus`, is done, and so are the plugins of UPower
+    (battery) and bluez; NetworkManager and MPRIS are below and in TODO-DBUS.md.)
   - A plugin that reloads when its files change (now it needs to be switched off
     and on, or the version to change), and a "Reload" in the list of
     tiny-settings; the errors of a plugin in the list (now only the log of the
     shell has them, the list shows what is wrong in `plugin.ini`).
   - The plugin that was asked for: Claude usage (no stable public API; as an
     example plugin only).
-  - The bluetooth plugin, what is left: pairing with a PIN (it needs an agent,
-    `bus:export` of the D-Bus binding), a scan for new devices, and the Bluetooth stacks of
+  - The bluetooth plugin, what is left: pairing with a PIN or a code (the agent
+    refuses a device that asks for one; it must show the code or ask for it in
+    the window, `bus:export` answers later), and the Bluetooth stacks of
     the BSD systems (`hccontrol` of FreeBSD, `btconfig` of NetBSD); it is tried
     with BlueZ only.
   - The volume plugin, what is left: a change made elsewhere is seen only at the
