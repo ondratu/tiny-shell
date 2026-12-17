@@ -86,6 +86,7 @@ uint32_t NotificationStore::add(Notification note, uint32_t replaces,
     Entry entry;
     entry.expires = note.timeout.count() > 0 ? now + note.timeout
                                              : Clock::time_point::max();
+    entry.popup = !is_quiet || note.urgency == Urgency::Critical;
     entry.notification = std::move(note);
     list.push_back(std::move(entry));
     changed();
@@ -113,6 +114,26 @@ bool NotificationStore::close(uint32_t id, CloseReason reason,
     remove(it, reason);
     changed();
     return true;
+}
+
+void NotificationStore::set_quiet(bool value)
+{
+    if (value == is_quiet) {
+        return;
+    }
+    is_quiet = value;
+    bool ended = false;
+    for (Entry& entry : list) {
+        if (is_quiet && entry.popup &&
+            entry.notification.urgency != Urgency::Critical) {
+            entry.popup = false;
+            entry.expires = Clock::time_point::max();
+            ended = true;
+        }
+    }
+    if (ended) {
+        changed();
+    }
 }
 
 void NotificationStore::clear(CloseReason reason)

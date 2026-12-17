@@ -269,3 +269,58 @@ TEST_F(NotificationStoreTest, a_function_that_looks_sees_a_whole_store)
     store.close(a, CloseReason::Closed);
     EXPECT_EQ(seen, 0u);
 }
+
+TEST_F(NotificationStoreTest,
+       do_not_disturb_keeps_new_notifications_off_the_popups)
+{
+    const uint32_t before = store.add(note(":1.1", "before"), 0, t0);
+    store.set_quiet(true);
+    EXPECT_TRUE(store.quiet());
+    // the popup that was shown goes, the notification waits in the list
+    EXPECT_FALSE(store.find(before)->popup);
+    EXPECT_FALSE(store.next_expiry());
+
+    const uint32_t during = store.add(note(":1.1", "during"), 0, t0);
+    ASSERT_NE(store.find(during), nullptr);
+    EXPECT_FALSE(store.find(during)->popup);
+    EXPECT_EQ(store.count(), 2u);
+
+    // a replaced one is quiet as well
+    const uint32_t again = store.add(note(":1.1", "again"), during, t0);
+    EXPECT_EQ(again, during);
+    EXPECT_FALSE(store.find(during)->popup);
+
+    // the end of it does not bring the waiting ones back as popups
+    store.set_quiet(false);
+    EXPECT_FALSE(store.find(during)->popup);
+    EXPECT_TRUE(store.add(note(":1.1", "after"), 0, t0) != 0);
+    EXPECT_TRUE(store.entries().back().popup);
+}
+
+TEST_F(NotificationStoreTest,
+       a_critical_notification_is_a_popup_in_do_not_disturb)
+{
+    Notification urgent = note(":1.1", "urgent");
+    urgent.urgency = tiny::wm::Urgency::Critical;
+    const uint32_t shown = store.add(urgent, 0, t0);
+    store.set_quiet(true);
+    EXPECT_TRUE(store.find(shown)->popup);
+
+    const uint32_t later = store.add(urgent, 0, t0);
+    EXPECT_TRUE(store.find(later)->popup);
+    const uint32_t normal = store.add(note(":1.1", "normal"), 0, t0);
+    EXPECT_FALSE(store.find(normal)->popup);
+}
+
+TEST_F(NotificationStoreTest, do_not_disturb_tells_only_when_a_popup_goes)
+{
+    store.set_quiet(true); // nothing to end
+    EXPECT_EQ(changes, 0);
+    store.set_quiet(false);
+    store.add(note(":1.1", "one"), 0, t0);
+    changes = 0;
+    store.set_quiet(true);
+    EXPECT_EQ(changes, 1);
+    store.set_quiet(true); // no change
+    EXPECT_EQ(changes, 1);
+}

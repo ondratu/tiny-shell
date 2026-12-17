@@ -64,6 +64,16 @@ class NotificationStore {
     bool close(uint32_t id, CloseReason reason);
     bool close(uint32_t id, CloseReason reason, const std::string& sender);
 
+    /**
+     * @short Do not disturb: the new notifications are not popups (they wait
+     * in the list), but the critical ones; the popups that are shown go.
+     *
+     * A transient notification is kept in the list as well, there is no popup
+     * for it to go with.
+     */
+    void set_quiet(bool value);
+    bool quiet() const { return is_quiet; }
+
     //! Take all away (the user dismisses the list)
     void clear(CloseReason reason = CloseReason::Dismissed);
 
@@ -93,6 +103,7 @@ class NotificationStore {
 
     std::vector<Entry> list;
     uint32_t next_id;
+    bool is_quiet = false;
 };
 
 } // namespace tiny::wm

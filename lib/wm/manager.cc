@@ -3228,6 +3228,7 @@ void Manager::set_notification_center(
                 },
                 image_side, app_side);
     };
+    shown->store().set_quiet(notifications_quiet);
     shown->on_changed = [this] {
         if (notification_timer == 0) {
             notification_timer =
@@ -3305,8 +3306,13 @@ void Manager::open_notification_dialog()
     notification_dialog = std::make_unique<NotificationDialog>(
             date_of(std::chrono::system_clock::to_time_t(
                     std::chrono::system_clock::now())),
-            week_start, std::move(notes));
+            week_start, std::move(notes), shown != nullptr);
     if (shown != nullptr) {
+        notification_dialog->set_quiet(notifications_quiet);
+        notification_dialog->on_quiet = [this, shown](bool quiet) {
+            notifications_quiet = quiet;
+            shown->store().set_quiet(quiet);
+        };
         notification_dialog->on_pick = [this, shown](uint32_t id) {
             pick_notification(*shown, id);
         };

@@ -14,8 +14,8 @@
 namespace tiny::wm {
 
 /**
- * @short The dialog under the clock: the notifications at the left (when
- * there are any) and the calendar at the right.
+ * @short The dialog under the clock: the notifications at the left, with the
+ * switch of "Do not disturb" over them, and the calendar at the right.
  *
  * It is made again at every opening, so it shows the day that it is and the
  * notifications that are there. A pick, an action or the line that dismisses
@@ -23,8 +23,14 @@ namespace tiny::wm {
  */
 class NotificationDialog : public tiny::Popover {
   public:
+    /**
+     * With `with_notifications` the notifications are at the left even when
+     * there are none (the switch of "Do not disturb" is there); without it
+     * the dialog is only the calendar.
+     */
     NotificationDialog(const CalendarDate& today, WeekStart start,
-                       std::vector<Notification> notes);
+                       std::vector<Notification> notes,
+                       bool with_notifications = true);
 
     ~NotificationDialog() override;
 
@@ -65,6 +71,17 @@ class NotificationDialog : public tiny::Popover {
         }
     }
 
+    //! Whether "Do not disturb" is on, as the switch shows it; before
+    //! `realize`
+    void set_quiet(bool value) { quiet = value; }
+
+    //! The switch of "Do not disturb" was pressed; `value` is what it is now.
+    //! The dialog stays as it is.
+    std::function<void(bool value)> on_quiet;
+
+    //! The switch, for the tests; null without the notifications
+    const tiny::LabelButton* quiet_button() const { return quiet_switch.get(); }
+
     //! The pictures of the cards, as of the popups
     std::function<NotificationPictures(const Notification&, int image_side,
                                        int app_side)>
@@ -79,6 +96,9 @@ class NotificationDialog : public tiny::Popover {
   private:
     CalendarView calendar_view;
     std::unique_ptr<NotificationListView> list_view;
+    std::unique_ptr<tiny::LabelButton> quiet_switch;
+    bool with_column;
+    bool quiet = false;
     //! The color of the dialog behind the calendar and under the cards
     std::unique_ptr<tiny::Label> calendar_ground;
     std::unique_ptr<tiny::Label> list_ground;
