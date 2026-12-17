@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -226,10 +227,11 @@ class NotificationToasts : public tiny::Container {
  */
 class NotificationListView {
   public:
-    //! The most of the newest notifications in the list
+    //! The most of the cards in the list (the newest)
     static constexpr size_t max_cards = 12;
 
-    //! The newest notifications of `store`
+    //! All the notifications of `store`, the newest first; the counts of the
+    //! groups are of all of them, the list shows `max_cards` of them
     static std::vector<Notification> notes_of(const NotificationStore& store);
 
     //! The width of the list
@@ -263,10 +265,24 @@ class NotificationListView {
     //! the cards of the group in the list
     std::function<void(const std::vector<uint32_t>& ids)> on_clear_group;
 
+    //! The name of a group was pressed (the heading is a button that folds
+    //! and opens it); `open` is what the group should be now. The list is not
+    //! changed, the host makes it again.
+    std::function<void(const std::string& key, bool open)> on_toggle_group;
+
+    //! What the user chose for a group (by name): open or folded. A group
+    //! without a choice is folded to its newest card when it has more than
+    //! `fold_over` cards, and open otherwise.
+    std::map<std::string, bool> group_choices;
+    static constexpr size_t fold_over = 3;
+
     //! The pictures of the cards, as of the popups
     std::function<NotificationPictures(const Notification&, int image_side,
                                        int app_side)>
             pictures;
+
+    //! The button with the name of the group number `group`, for the tests
+    const tiny::LabelButton* group_title_button(size_t group) const;
 
     //! The texts of the headings of the groups ("Mail (3)"), for the tests
     std::vector<std::string> group_headings() const;
@@ -308,13 +324,14 @@ class NotificationListView {
   private:
     //! The heading of the cards of a program that has more of them
     struct Group {
+        std::string key;
         std::vector<uint32_t> ids;
         std::unique_ptr<CardLine> title;
         std::unique_ptr<CardLine> clear;
     };
 
-    void add_group_heading(const std::string& name, size_t count, int left,
-                           int top, int wide);
+    void add_group_heading(const std::string& name, size_t count, bool open,
+                           int left, int top, int wide);
 
     tiny::Container& host;
     std::vector<Notification> notes;

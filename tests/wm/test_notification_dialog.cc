@@ -161,6 +161,32 @@ TEST_F(NotificationDialogTest, the_clear_of_a_group_keeps_it_open)
     EXPECT_EQ(attributes_of(dialog).map_state, IsViewable);
 }
 
+TEST_F(NotificationDialogTest, the_heading_of_a_group_keeps_it_open)
+{
+    std::string toggled;
+    bool opened = true;
+    Notification one = note(7, "seven");
+    one.app_name = "Mail";
+    Notification two = note(8, "eight");
+    two.app_name = "Mail";
+    NotificationDialog dialog(today, WeekStart::Monday, {one, two});
+    dialog.on_toggle_group = [&](const std::string& key, bool open) {
+        toggled = key;
+        opened = open;
+    };
+    dialog.set_group_choices({{"Mail", false}});
+    dialog.realize(root_window());
+    dialog.open_under(300, 30);
+    // folded by the choice: two cards are one
+    EXPECT_EQ(dialog.list()->size(), 1u);
+
+    click(*dialog.list()->group_title_button(0));
+
+    EXPECT_EQ(toggled, "Mail");
+    EXPECT_TRUE(opened); // it is folded, so it should be opened
+    EXPECT_EQ(attributes_of(dialog).map_state, IsViewable);
+}
+
 TEST_F(NotificationDialogTest, it_opens_under_a_button_and_stays_on_the_screen)
 {
     NotificationDialog dialog(today, WeekStart::Monday, {note(1, "one")});
