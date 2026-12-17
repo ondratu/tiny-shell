@@ -101,7 +101,7 @@ function view.popup(state, reason, ui)
     if not state then
         sections[#sections + 1] = {rows = {{label = reason or "Reading the mixer…", id = "reason"}}}
         return {icon = "audio-volume-muted", title = "Sound",
-            subtitle = reason and "Not available" or "", sections = sections}
+            subtitle = reason and "Not Available" or "", sections = sections}
     end
 
     -- the name of the output and of the microphone opens the list of devices
