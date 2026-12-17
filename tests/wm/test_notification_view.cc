@@ -777,27 +777,45 @@ TEST_F(NotificationViewTest, a_button_of_an_action_is_not_as_wide_as_the_card)
 
 TEST_F(NotificationViewTest, the_counter_shows_the_number)
 {
-    EXPECT_EQ(NotificationCounter::text_of(3), "(3)");
-    EXPECT_EQ(NotificationCounter::text_of(99), "(99)");
-    EXPECT_EQ(NotificationCounter::text_of(100), "(99+)");
-    EXPECT_EQ(NotificationCounter::text_of(100000), "(99+)");
+    EXPECT_EQ(NotificationCounter::text_of(3), "3");
+    EXPECT_EQ(NotificationCounter::text_of(99), "99");
+    EXPECT_EQ(NotificationCounter::text_of(100), "99+");
+    EXPECT_EQ(NotificationCounter::text_of(100000), "99+");
 
     NotificationCounter counter;
     counter.set_count(7);
-    EXPECT_EQ(counter.get_text(), "(7)");
+    EXPECT_EQ(counter.get_text(), "7");
 }
 
-TEST_F(NotificationViewTest, the_counter_is_as_wide_as_its_text)
+TEST_F(NotificationViewTest, the_counter_keeps_its_width_for_any_number)
 {
     NotificationCounter counter;
     counter.realize(root_window(), 0, 0);
     counter.set_count(7);
     const int one = counter.get_width();
-    counter.set_count(42);
+    counter.set_count(100);
 
-    EXPECT_EQ(counter.get_width(),
-              counter.text_width() + 2 * counter.get_padding());
-    EXPECT_GT(counter.get_width(), one);
+    EXPECT_EQ(counter.get_width(), one);
+}
+
+TEST_F(NotificationViewTest, the_bell_is_crossed_out_in_do_not_disturb)
+{
+    NotificationCounter counter;
+    EXPECT_EQ(counter.bell(), "preferences-system-notifications");
+    counter.set_quiet(true);
+    EXPECT_EQ(counter.bell(), "notifications-disabled");
+    counter.set_quiet(false);
+    EXPECT_EQ(counter.bell(), "preferences-system-notifications");
+}
+
+TEST_F(NotificationViewTest, both_bells_are_icons_of_the_shell)
+{
+    const tiny::wm::SymbolicIcons icons(tiny::get_display(), root_window(),
+                                        {"data"});
+    NotificationCounter counter;
+    EXPECT_FALSE(icons.find(counter.bell()).empty());
+    counter.set_quiet(true);
+    EXPECT_FALSE(icons.find(counter.bell()).empty());
 }
 
 TEST_F(NotificationViewTest, a_click_on_the_counter_asks_for_the_list)

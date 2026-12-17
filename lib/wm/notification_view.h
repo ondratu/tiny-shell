@@ -11,6 +11,7 @@
 #include "button.h"
 #include "label.h"
 #include "container.h"
+#include "plugin/widgets.h"
 #include "wm/notification_picture.h"
 #include "wm/notification_store.h"
 #include "wm/status_tray.h"
@@ -342,17 +343,24 @@ class NotificationListView {
 };
 
 /**
- * @short The count of the notifications in the panel; a click opens the list.
- * It is shown only when there is something in the list.
+ * @short The bell and the count of the notifications in the panel, like the
+ * widgets of the plugins; a click opens the list. The bell is crossed out
+ * while "Do Not Disturb" is on. It is shown only when the panel says so.
  */
-class NotificationCounter : public tiny::LabelButton {
+class NotificationCounter : public tiny::plugin::PluginButton {
   public:
-    NotificationCounter();
+    explicit NotificationCounter(SymbolicIcons* icons = nullptr);
     ~NotificationCounter() override;
 
     void set_events(long mask = 0) override;
 
     void set_count(size_t count);
+
+    //! The bell is crossed out while the notifications are quiet
+    void set_quiet(bool quiet);
+
+    //! The name of the icon that is shown
+    const std::string& bell() const { return bell_name; }
 
     //! The text for `count` notifications
     static std::string text_of(size_t count);
@@ -362,6 +370,8 @@ class NotificationCounter : public tiny::LabelButton {
 
   private:
     void clicked(const XEvent&) const;
+
+    std::string bell_name;
 };
 
 } // namespace tiny::wm

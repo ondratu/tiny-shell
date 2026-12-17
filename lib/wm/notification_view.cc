@@ -709,12 +709,26 @@ int NotificationListView::build(int left, int top, int room)
     return top - first;
 }
 
-NotificationCounter::NotificationCounter():
-    tiny::LabelButton(1, shell_theme.panel, "")
+namespace {
+
+constexpr const char* bell_icon = "preferences-system-notifications";
+constexpr const char* quiet_bell_icon = "notifications-disabled";
+
+tiny::plugin::ItemIcon bell_of(SymbolicIcons* icons)
+{
+    tiny::plugin::ItemIcon icon;
+    icon.name = bell_icon;
+    icon.room = true;
+    icon.icons = icons;
+    return icon;
+}
+
+} // namespace
+
+NotificationCounter::NotificationCounter(SymbolicIcons* icons):
+    tiny::plugin::PluginButton("0", "99+", bell_of(icons)), bell_name(bell_icon)
 {
     name = "wm_notifications";
-    set_border(0);
-    set_text_padding(-1);
 }
 
 NotificationCounter::~NotificationCounter() = default;
@@ -722,15 +736,13 @@ NotificationCounter::~NotificationCounter() = default;
 void NotificationCounter::set_events(long mask)
 {
     on_click.connect([this](const XEvent& e) { clicked(e); });
-    tiny::LabelButton::set_events(mask);
+    tiny::plugin::PluginButton::set_events(mask);
 }
 
 std::string NotificationCounter::text_of(size_t count)
 {
-    // plain ASCII: a symbol needs a font that has it; a big number does not
-    // fit the button
-    return "(" + (count > 99 ? std::string("99+") : std::to_string(count)) +
-           ")";
+    // a big number does not fit the button
+    return count > 99 ? std::string("99+") : std::to_string(count);
 }
 
 void NotificationCounter::set_count(size_t count)
@@ -738,11 +750,13 @@ void NotificationCounter::set_count(size_t count)
     const std::string label = text_of(count);
     if (label != get_text()) {
         set_text(label);
-        // as wide as the text, so it is near the date; the panel places it
-        const int wide = text_width() + 2 * get_padding();
-        resize(wide, shell_theme.panel);
-        width = wide; // the server tells it later, the panel needs it now
     }
+}
+
+void NotificationCounter::set_quiet(bool quiet)
+{
+    bell_name = quiet ? quiet_bell_icon : bell_icon;
+    set_icon(bell_name, "");
 }
 
 void NotificationCounter::clicked(const XEvent&) const
