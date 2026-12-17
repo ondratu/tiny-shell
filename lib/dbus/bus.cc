@@ -343,7 +343,7 @@ void Bus::on_call(const Message& message)
         const Method method = it->second; // it may remove its object
         reply = method(message);
     }
-    if (!message.no_reply) {
+    if (!message.no_reply && reply.type != Message::Type::Invalid) {
         send(reply);
     }
 }

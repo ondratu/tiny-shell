@@ -43,6 +43,10 @@ class FakeDaemon {
                                                  timers_arg);
     }
 
+    //! Whether the connection of the test is still there (its bus is not
+    //! destroyed)
+    bool has_connection() const { return link != nullptr; }
+
     //! Answer the calls of `member` with these arguments
     void answer(const std::string& member, const std::vector<Value>& args)
     {
