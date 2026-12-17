@@ -3239,7 +3239,8 @@ void Manager::set_notification_center(
         }
     };
     if (wm_panel.get_realized()) {
-        wm_notifications = std::make_unique<NotificationCounter>();
+        wm_notifications = std::make_unique<NotificationCounter>(&wm_icons);
+        wm_notifications->set_quiet(notifications_quiet);
         wm_notifications->on_open = [this] { open_notification_dialog(); };
         wm_panel.add_applet(wm_notifications.get(), PanelGroup::Clock, 1,
                             "Notifications");
@@ -3326,6 +3327,9 @@ void Manager::open_notification_dialog()
         notification_dialog->on_quiet = [this, shown](bool quiet) {
             notifications_quiet = quiet;
             shown->store().set_quiet(quiet);
+            if (wm_notifications) {
+                wm_notifications->set_quiet(quiet);
+            }
         };
         notification_dialog->on_pick = [this, shown](uint32_t id) {
             pick_notification(*shown, id);

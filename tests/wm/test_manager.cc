@@ -10229,6 +10229,8 @@ TEST_F(NotificationManagerTest, the_switch_of_do_not_disturb_ends_the_popups)
     ASSERT_NE(manager->get_notification_dialog()->quiet_button(), nullptr);
     manager->notification_dialog->on_quiet(true);
     EXPECT_TRUE(center->notifications.quiet());
+    EXPECT_EQ(manager->get_notification_counter()->bell(),
+              "notifications-disabled");
     center->on_changed(); // the service tells it when a popup goes
     manager->notification_dialog->unmap();
     settle();
@@ -10248,6 +10250,8 @@ TEST_F(NotificationManagerTest, the_switch_of_do_not_disturb_ends_the_popups)
               "[x] Do Not Disturb");
     manager->notification_dialog->on_quiet(false);
     EXPECT_FALSE(center->notifications.quiet());
+    EXPECT_EQ(manager->get_notification_counter()->bell(),
+              "preferences-system-notifications");
     manager->notification_dialog->unmap();
     center->add("again");
     settle();
@@ -10265,6 +10269,8 @@ TEST_F(NotificationManagerTest, do_not_disturb_is_kept_for_a_new_center)
     const FakeCenter* other = made.get();
     manager->set_notification_center(std::move(made));
     EXPECT_TRUE(other->notifications.quiet());
+    EXPECT_EQ(manager->get_notification_counter()->bell(),
+              "notifications-disabled");
 }
 
 TEST_F(NotificationManagerTest, the_heading_of_a_group_folds_it_and_opens_it)
