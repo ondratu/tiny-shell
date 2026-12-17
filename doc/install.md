@@ -96,7 +96,7 @@ the second column says.
 | `nmcli` | the network plugin on Linux: connecting and the Wi-Fi networks |
 | `ip`, `iw` | the network plugin on Linux without NetworkManager |
 | `ifconfig`, `netstat` | the network and system monitor plugins on the BSD systems |
-| `bluetoothctl` | the bluetooth plugin (BlueZ, Linux) |
+| `bluetoothctl` | the bluetooth plugin (BlueZ, Linux) when there is no D-Bus; with it BlueZ is asked directly |
 | `sysctl`, `apm`, `envstat`, `top`, `vmstat`, `swapctl`, `swapinfo` | the battery and system monitor plugins on the BSD systems (each uses those that it has) |
 | `gtk-update-icon-cache` | `make install` refreshes the cache of the icons when it is there |
 | `update-desktop-database` | `make install` refreshes the cache of the desktop files when it is there |
