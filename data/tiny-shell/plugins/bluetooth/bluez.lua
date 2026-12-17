@@ -35,10 +35,11 @@ function bluez.clean(text)
 end
 
 -- A name without the blanks around it; nil when there is none
-local function named(text)
+function bluez.named(text)
     local name = bluez.clean(text and text:match("^%s*(.-)%s*$"))
     return name ~= "" and name or nil
 end
+local named = bluez.named
 
 -- Only an address is given to a program, never a word of the output
 function bluez.is_address(text)
@@ -109,6 +110,20 @@ function bluez.explain(result)
     return "The change did not work"
 end
 
+-- The connected devices first, then by the name, then by the address
+function bluez.sort(devices)
+    table.sort(devices, function(a, b)
+        if a.connected ~= b.connected then
+            return a.connected
+        end
+        local x, y = (a.name or ""):lower(), (b.name or ""):lower()
+        if x ~= y then
+            return x < y
+        end
+        return a.address < b.address
+    end)
+end
+
 local function run(args, fn, timeout)
     local argv = {"bluetoothctl"}
     for _, arg in ipairs(args) do
@@ -144,16 +159,7 @@ function bluez.read(done)
             local function step()
                 index = index + 1
                 if index > math.min(#found, bluez.MAX_DEVICES) then
-                    table.sort(state.devices, function(a, b)
-                        if a.connected ~= b.connected then
-                            return a.connected
-                        end
-                        local x, y = (a.name or ""):lower(), (b.name or ""):lower()
-                        if x ~= y then
-                            return x < y
-                        end
-                        return a.address < b.address
-                    end)
+                    bluez.sort(state.devices)
                     return done(state)
                 end
                 local device = found[index]
