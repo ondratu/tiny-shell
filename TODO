@@ -209,8 +209,12 @@ next steps:
     and on, or the version to change), and a "Reload" in the list of
     tiny-settings; the errors of a plugin in the list (now only the log of the
     shell has them, the list shows what is wrong in `plugin.ini`).
-  - The plugins that were asked for: Claude usage (no stable public API; as an
-    example plugin only) and bluetooth devices with their batteries.
+  - The plugin that was asked for: Claude usage (no stable public API; as an
+    example plugin only).
+  - The bluetooth plugin, what is left: pairing with a PIN (it needs an agent,
+    so the D-Bus binding), a scan for new devices, and the Bluetooth stacks of
+    the BSD systems (`hccontrol` of FreeBSD, `btconfig` of NetBSD); it is tried
+    with BlueZ only.
   - The volume plugin, what is left: a change made elsewhere is seen only at the
     next look (`pactl subscribe` and `pw-mon` need a program that runs long,
     which `tiny.exec` has not), the choice of the card on NetBSD (`audiocfg

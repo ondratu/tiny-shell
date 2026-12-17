@@ -96,6 +96,7 @@ the second column says.
 | `nmcli` | the network plugin on Linux: connecting and the Wi-Fi networks |
 | `ip`, `iw` | the network plugin on Linux without NetworkManager |
 | `ifconfig`, `netstat` | the network and system monitor plugins on the BSD systems |
+| `bluetoothctl` | the bluetooth plugin (BlueZ, Linux) |
 | `sysctl`, `apm`, `envstat`, `top`, `vmstat`, `swapctl`, `swapinfo` | the battery and system monitor plugins on the BSD systems (each uses those that it has) |
 | `gtk-update-icon-cache` | `make install` refreshes the cache of the icons when it is there |
 | `update-desktop-database` | `make install` refreshes the cache of the desktop files when it is there |
@@ -122,6 +123,7 @@ plugins.
 | `xbacklight` | `xbacklight`, or `acpilight` | `xbacklight` (`x11/xbacklight`), optional | base | `xbacklight` (`x11/xbacklight`), optional |
 | `nmcli` | `network-manager` | not used | not used | not used |
 | `ip`, `iw` | `iproute2`, `iw` | not used | not used | not used |
+| `bluetoothctl` | `bluez` | not used | not used | not used |
 | `gtk-update-icon-cache` | `libgtk-3-bin` | `gtk-update-icon-cache` (`graphics/gtk-update-icon-cache`) | `gtk4-update-icon-cache` (`x11/gtk+4,-guic`) | `gtk3+` (`x11/gtk3`) |
 | `update-desktop-database` | `desktop-file-utils` | `desktop-file-utils` (`devel/desktop-file-utils`) | `desktop-file-utils` (`devel/desktop-file-utils`) | `desktop-file-utils` (`sysutils/desktop-file-utils`) |
 

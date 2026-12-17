@@ -38,6 +38,6 @@ comparison with other window managers is in the [comparison](comparison.md).
 - **Session:** a session for display managers, autostart programs, and logout
   that lets programs save their work; see [The session](session.md).
 - **Plugins:** in Lua, with
-  [seven of them](plugins.md) included: battery, network, volume, brightness,
-  theme, weather and a system monitor. Optional at build time.
+  [eight of them](plugins.md) included: battery, network, bluetooth, volume,
+  brightness, theme, weather and a system monitor. Optional at build time.
 - **Systems:** Linux (glibc and musl), FreeBSD, OpenBSD and NetBSD.
