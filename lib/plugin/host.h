@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "dbus/connect.h"
 #include "fd_watch.h"
 #include "plugin/plugin_info.h"
 #include "timers.h"
@@ -44,6 +45,12 @@ struct HostServices {
                       std::string& error)>
             grab_key;
     std::function<void(int id)> release_key;
+    //! The connection to a bus for `tiny.dbus`, the first time a plugin asks
+    //! for it (the plugins share it). Null: `dbus::connect()` with the loop of
+    //! the shell; the tests give a bus without a daemon. Null from it, with the
+    //! reason in `error`: there is no bus.
+    std::function<std::unique_ptr<dbus::Bus>(dbus::BusType, std::string& error)>
+            connect_bus;
     //! A line for the log; empty for the standard error
     std::function<void(const std::string&)> log;
     std::string version; //!< `tiny.version`
