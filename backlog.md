@@ -85,3 +85,12 @@ wont.md (what was judged and left out on purpose).
 - **Notes:** the action and `_NET_SHOWING_DESKTOP` are there, so the work is a
   panel item and the setting (about an hour of code, more of tests and docs).
   Value for the user: the lowest possible (1).
+
+## Gestures for plugins
+
+- **What:** `tiny.on_gesture(fn)` for plugins: swipes and pinches of a touchpad or a
+  touch screen, for switching workspaces or showing the overview.
+- **Status:** not decided. The X server does not give gestures; they come from libinput or
+  from XInput2 touch events, which is a dependency and a piece of code that only a
+  touch screen or a touchpad needs.
+- **Notes:** do it when somebody has a device and a use for it.
