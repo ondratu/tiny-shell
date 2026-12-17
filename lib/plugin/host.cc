@@ -23,6 +23,7 @@ extern "C" {
 #include <lualib.h>
 }
 
+#include "plugin/dbus_binding.h"
 #include "plugin/json.h"
 #include "plugin/widgets.h"
 #include "runner.h"
@@ -57,6 +58,12 @@ struct Plugin;
 struct HostState {
     HostServices services;
     wm::Config config;
+    //! The connections of `tiny.dbus` (session, system), made when a plugin
+    //! asks; before `running`, so the plugins go first
+    std::shared_ptr<dbus::Bus> buses[2];
+    //! Connections that are not used, let go from the loop (see `retire`)
+    std::vector<std::shared_ptr<dbus::Bus>> retired;
+    tiny::Timers::Id retire_timer = 0;
     std::vector<std::unique_ptr<Plugin>> running;
     std::map<std::string, std::string> errors;
     //! What was asked to run at the last `apply()`, to see what changed
@@ -90,6 +97,7 @@ struct Plugin {
     int rank = 0; //!< its place in the panel: the lower, the nearer the edge
     lua_State* L = nullptr;
     std::unique_ptr<Runner> runner;
+    std::unique_ptr<DbusBinding> dbus; //!< `tiny.dbus`
     std::vector<std::unique_ptr<Entry>> entries;
     //! Widgets that were destroyed from inside of their own handler
     std::vector<std::unique_ptr<tiny::Widget>> graveyard;
@@ -147,6 +155,43 @@ void log_plugin(const Plugin& plugin, const std::string& text)
 {
     log_line(*plugin.host,
              "tiny-shell: plugin " + plugin.info.id + ": " + text);
+}
+
+// ---- the buses of tiny.dbus ----
+
+//! Let a connection go from the loop: it may be in a call of its own function
+void retire_bus(HostState& host, std::shared_ptr<dbus::Bus> bus)
+{
+    host.retired.push_back(std::move(bus));
+    if (host.retire_timer == 0) {
+        host.retire_timer = host.services.timers->after(0ms, [&host] {
+            host.retire_timer = 0;
+            host.retired.clear();
+        });
+    }
+}
+
+//! The connection to the bus, shared by the plugins; a lost one is replaced
+std::shared_ptr<dbus::Bus> shared_bus(HostState& host, dbus::BusType type,
+                                      std::string& error)
+{
+    auto& slot = host.buses[type == dbus::BusType::System ? 1 : 0];
+    if (slot && slot->connected()) {
+        return slot;
+    }
+    std::unique_ptr<dbus::Bus> bus =
+            host.services.connect_bus
+                    ? host.services.connect_bus(type, error)
+                    : dbus::connect(type, *host.services.timers,
+                                    *host.services.watches, &error);
+    if (!bus) {
+        return nullptr;
+    }
+    if (slot) { // the plugins that hold it let it go from the loop
+        retire_bus(host, std::move(slot));
+    }
+    slot = std::move(bus);
+    return slot;
 }
 
 // ---- calling Lua ----
@@ -1649,6 +1694,7 @@ void shutdown(Plugin& plugin)
 {
     // the programs first: nothing may call into a state that is closing
     plugin.runner.reset();
+    plugin.dbus.reset(); // before the state: it frees the functions in it
     Timers& timers = *plugin.host->services.timers;
     for (const auto& [id, ref] : plugin.timers) {
         timers.cancel(id);
@@ -1691,6 +1737,23 @@ std::unique_ptr<Plugin> start(HostState& host, const PluginInfo& info, int rank,
     }
     open_libraries(plugin->L);
     make_module(*plugin);
+    {
+        Plugin* const p = plugin.get();
+        HostState* const state = &host;
+        DbusBinding::Services bus_services;
+        bus_services.timers = host.services.timers;
+        bus_services.call = [p](int ref, int nargs) {
+            return call_ref(*p, ref, nargs);
+        };
+        bus_services.bus = [state](dbus::BusType type, std::string& reason) {
+            return shared_bus(*state, type, reason);
+        };
+        bus_services.retire = [state](std::shared_ptr<dbus::Bus> bus) {
+            retire_bus(*state, std::move(bus));
+        };
+        plugin->dbus = std::make_unique<DbusBinding>(plugin->L,
+                                                     std::move(bus_services));
+    }
     lua_sethook(plugin->L, time_hook, LUA_MASKCOUNT, hook_every);
 
     const std::string main = info.dir + "/plugin.lua";
@@ -1730,6 +1793,11 @@ PluginHost::PluginHost(HostServices services): impl(std::make_unique<Impl>())
 PluginHost::~PluginHost()
 {
     stop();
+    HostState& host = impl->state;
+    if (host.retire_timer != 0) {
+        host.services.timers->cancel(host.retire_timer);
+    }
+    host.retired.clear();
 }
 
 void PluginHost::stop()
@@ -1739,6 +1807,11 @@ void PluginHost::stop()
     while (!host.running.empty()) {
         shutdown(*host.running.back());
         host.running.pop_back();
+    }
+    for (auto& bus : host.buses) { // made again when a plugin asks
+        if (bus) {
+            retire_bus(host, std::move(bus));
+        }
     }
     if (host.services.hide_osd) { // it showed what a plugin said
         host.services.hide_osd();

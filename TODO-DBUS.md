@@ -25,8 +25,8 @@ do not disturb; what is left is below).
 
 1. **`org.freedesktop.Application` activation** in the launcher and the dock
    (`DBusActivatable=true`).
-2. **The D-Bus binding of the Lua plugins** (see TODO), then the network plugin
-   over NetworkManager.
+2. **The network plugin over NetworkManager** (the D-Bus binding of the Lua
+   plugins, `tiny.dbus`, is done).
 3. **`org.freedesktop.portal.Settings`** (`color-scheme`) after the switching of
    themes is done.
 
@@ -87,8 +87,9 @@ Sounds are not planned, see wont.md.
     instead of the table that `nmcli general permissions` prints.
   The plugin keeps its backends apart (`view.lua` knows nothing about them), so
   `nm_dbus.lua` is one more file; `nm.lua` stays for a system with `nmcli` and
-  no D-Bus session. It needs the generic binding for plugins (`tiny.dbus.call`,
-  `get_property`, `subscribe`, a method that is called by the bus for the agent).
+  no D-Bus session. It uses the generic binding for plugins (`tiny.dbus`: `bus:call`,
+  `get_property`, `subscribe`, and `bus:export` for the agent, which may answer
+  later when the user has typed the password).
 
 ## X11 properties
 

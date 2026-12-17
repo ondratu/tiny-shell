@@ -101,6 +101,7 @@ Lua state, so globals are not shared between plugins.
 | `tiny.list_dir(path)` | the names in a directory, sorted, or `nil, error` |
 | `tiny.which(name)` | the path of a program that is in `PATH`, or `nil` |
 | `tiny.json.decode(text)` | a Lua value from JSON, or `nil, error`; JSON `null` is `tiny.json.null` |
+| `tiny.dbus.system()`, `tiny.dbus.session()` | a bus: calls, properties, signals and objects, see D-Bus below; `nil` and the reason when there is none |
 | `tiny.panel.label{...}`, `tiny.panel.button{...}` | a widget in the panel, see below |
 | `tiny.osd{...}` | shows a level at the bottom of the screen for a moment, see below |
 | `tiny.on_key(name, fn)` | takes a special key of the keyboard: `fn(repeat)` is called when it is pressed (`repeat`: it is held). `nil` gives it back. See below. |
@@ -339,6 +340,84 @@ tiny.osd{
 Every field is optional: without `level` there is no bar. Show it as an answer
 to something that the user did (the wheel, a key), not for every change that the
 plugin sees.
+
+### D-Bus
+
+`tiny.dbus.system()` and `tiny.dbus.session()` give the system bus or the bus of
+the session (UPower, NetworkManager and bluez are on the first, MPRIS players on
+the second), or `nil` and the reason: the build has no D-Bus, the computer has no
+bus (an embedded system), or it can't be reached. A plugin that can do its work
+without a bus does it (`nmcli`, `bluetoothctl`, files, `tiny.exec`) when it
+gets `nil`. Nothing connects until a plugin asks, the plugins share the
+connection, and it is closed when the last of them stops.
+
+```lua
+local bus, why = tiny.dbus.system()
+if not bus then
+    tiny.log("no bus: " .. why)
+    return
+end
+
+bus:call({dest = "org.freedesktop.UPower", path = "/org/freedesktop/UPower",
+          interface = "org.freedesktop.UPower", member = "GetDisplayDevice"},
+         function(r)
+    if r.ok then show(r.values[1]) else tiny.log(r.error, r.message) end
+end)
+```
+
+Nothing waits: every function returns at once and the function that you give is
+called later from the loop of the shell (never from inside of the call that asked
+for it), as `tiny.exec` does.
+
+| | |
+| --- | --- |
+| `bus:call(spec, fn)` | Calls a method. `spec` has `dest` (the name on the bus), `path`, `interface`, `member`, and optionally `signature` and `args` (see below) and `timeout` in milliseconds (25 seconds by default, 10 minutes at most). `fn(result)` gets `result.ok`, and the `values` that the method returned, or the `error` (the name of the D-Bus error, also `org.freedesktop.DBus.Error.NoReply` after the timeout and `org.freedesktop.DBus.Error.Disconnected` when the bus is lost) and its `message`. |
+| `bus:get_property(dest, path, interface, name, fn)` | Reads a property. `fn(result)` gets `result.ok` and `result.value`, or the `error` and `message`. |
+| `bus:subscribe(spec, fn)` | Follows signals. `spec` has `sender`, `path`, `interface`, `member`, `arg0`; at least one of the first three is needed. A signal of a name (`org.mpris.MediaPlayer2.vlc`) is taken from its owner only. `fn(signal)` gets `sender`, `path`, `interface`, `member` and `values`. Returns a handle with `:cancel()`. |
+| `bus:export(path, fn)` | Answers the calls that others make to the object at `path` (an agent that the bus asks, as the secret agent of NetworkManager or the pairing agent of bluez). `fn(request)` gets `sender`, `path`, `interface`, `member` and `values`, and answers with `request:reply(signature, values)` or `request:fail(name, text)` (they return `true`, or `false` and the reason when it was answered already or is too late) now, or later (when the user has typed a password), for two minutes. Returns a handle with `:cancel()`. |
+| `tiny.dbus.variant(signature, value)` | A value of a variant for `args`. |
+
+**What a plugin gets.** The values of a message are Lua values: a number for the
+numbers (a 64 bit number above the range of Lua is a float), `true` or `false`,
+a string for the texts and the paths, a table for an array (`1, 2, ...`) and a
+structure, a table by the keys for `a{..}`, and a string for an array of bytes
+(`ay`). A variant is its value; its type is lost. A file descriptor is `nil`.
+`values` is a table of the values of the message in order.
+
+**What a plugin sends.** The D-Bus has types and Lua has not, so the types are
+told in `signature`, the signature of the arguments as D-Bus writes it, and `args`
+is a table with a value for every complete type of it:
+
+```lua
+bus:call({dest = "org.freedesktop.NetworkManager", path = "...", interface = "...",
+          member = "Do", signature = "sa{sv}(iy)ay",
+          args = {"text", {key = tiny.dbus.variant("u", 7)}, {-1, 2}, "bytes"}}, fn)
+```
+
+`y n q i u x t` are whole numbers in their range (`t` up to 2^63 - 1), `d` a number, `b` true or
+false, `s` a text, `o` a path, `g` a signature, `v` a `tiny.dbus.variant`, `a` a
+table (a text for `ay`), `a{..}` a table of its keys, `(..)` a table of its
+members. A value that does not fit raises an error that tells which one.
+`h` (a file descriptor) is not supported. Names that are not valid are an error
+too: nothing wrong goes to the bus.
+
+**Ending.** The calls, subscriptions and objects of a plugin end when it stops;
+the functions are not called after that. When the connection is lost the calls
+that wait get `org.freedesktop.DBus.Error.Disconnected` (also when the function
+of the first of them asks for a new bus), and the subscriptions and objects are
+gone; `bus:subscribe` and `bus:export` of the lost bus are an error, and a plugin
+that wants them again asks `tiny.dbus.system()` again, which makes a new
+connection. Only the calls are told about the loss: a plugin that only follows
+signals finds out when a call of it fails (read a property now and then). The limits: 256 calls that wait, 64 signals, 16 objects (an object
+of another plugin is not taken: `bus:export` of its path is an error), 32 calls
+of others that wait for an answer (more get the error `LimitsExceeded`), and a
+call that the plugin does not answer in two minutes is forgotten.
+
+**Who calls.** Any program of the bus may call the objects of a plugin, on the
+session bus any program of the user, on the system bus what the policy of the bus
+allows. A plugin that does something for a call (sets a password, pairs a
+device) checks the `sender` first: ask the bus who owns the name that it expects
+(`GetNameOwner` of `org.freedesktop.DBus`) and answer that one only.
 
 ### Special keys
 
@@ -650,7 +729,7 @@ stopped and started when its set or its settings change; to load a changed
 The plugins are built when Lua 5.3 or newer is found by `pkg-config` (`lua5.4`,
 `lua-5.4`, `lua54`, `lua5.3`...); `make LUA=no` leaves them out and `make LUA=yes`
 insists on Lua. The code is in `lib/plugin/`: `plugin_info.*` (finding and reading
-plugins, no Lua), `json.*`, `widgets.*`, `host.cc` (Lua) and `host_stub.cc` (the
+plugins, no Lua), `json.*`, `widgets.*`, `dbus_binding.*` (`tiny.dbus`, over `lib/dbus/`), `host.cc` (Lua) and `host_stub.cc` (the
 build without Lua). The tests are in `tests/plugin/`; the host runs real Lua and
 real programs against Xvfb. A new function of `tiny` needs a test there and an
 entry on this page.

@@ -83,7 +83,8 @@
   and no function of a caller runs from inside of a function of the bus. A
   signal of a well known name is believed only from the connection that owns
   it, because anybody on a bus may send a signal to anybody. An object that
-  uses the bus keeps a `Scope`, so it gets no reply after it is gone.
+  uses the bus keeps a `Scope`, so it gets no reply after it is gone. An
+  exported object may answer a call later (an agent that asks the user first).
 - `Transport` only moves messages. The one of libdbus (`libdbus.cc`) puts the
   descriptors of the connection into the event loop (`FdWatch`) and checks
   every value before libdbus sees it, because libdbus ends the program on one
@@ -111,6 +112,13 @@
   or a size). `notification_view.*` draws the cards, the list and the count.
   A program is told only what concerns its notifications, with a signal to it
   alone.
+- The Lua plugins reach the buses through `tiny.dbus`
+  (`lib/plugin/dbus_binding.*`, see [Writing plugins](plugins.md#d-bus)). A
+  plugin has a connection of its own to the bus, made when it asks, shared with
+  the other plugins and separate from the ones of the services above, so a
+  plugin that is slow or wrong does not stop logind or the notifications. What
+  a plugin starts ends with it, and what it sends is checked as what a program
+  sends is.
 - The manager knows four interfaces only, `PowerControl` (logind),
   `StatusArea` (the status icons), `IdleInhibitor` (programs that keep the
   display on) and `NotificationCenter` (the store of the notifications and the
