@@ -552,7 +552,7 @@ TEST_F(NotificationViewTest, the_list_has_a_line_that_dismisses_all)
     int cleared = 0;
     list.on_clear = [&] { ++cleared; };
     ASSERT_NE(list.clear_button(), nullptr);
-    EXPECT_EQ(list.clear_button()->get_text(), "Dismiss all");
+    EXPECT_EQ(list.clear_button()->get_text(), "Dismiss All");
     click(*list.clear_button());
     EXPECT_EQ(cleared, 1);
 }
@@ -777,14 +777,14 @@ TEST_F(NotificationViewTest, a_button_of_an_action_is_not_as_wide_as_the_card)
 
 TEST_F(NotificationViewTest, the_counter_shows_the_number)
 {
-    EXPECT_EQ(NotificationCounter::text_of(3), "\xE2\x97\x8F 3");
-    EXPECT_EQ(NotificationCounter::text_of(99), "\xE2\x97\x8F 99");
-    EXPECT_EQ(NotificationCounter::text_of(100), "\xE2\x97\x8F 99+");
-    EXPECT_EQ(NotificationCounter::text_of(100000), "\xE2\x97\x8F 99+");
+    EXPECT_EQ(NotificationCounter::text_of(3), "(3)");
+    EXPECT_EQ(NotificationCounter::text_of(99), "(99)");
+    EXPECT_EQ(NotificationCounter::text_of(100), "(99+)");
+    EXPECT_EQ(NotificationCounter::text_of(100000), "(99+)");
 
     NotificationCounter counter;
     counter.set_count(7);
-    EXPECT_EQ(counter.get_text(), "\xE2\x97\x8F 7");
+    EXPECT_EQ(counter.get_text(), "(7)");
 }
 
 TEST_F(NotificationViewTest, the_counter_is_as_wide_as_its_text)

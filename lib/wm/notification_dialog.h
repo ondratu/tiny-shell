@@ -36,6 +36,12 @@ class NotificationDialog : public tiny::Popover {
 
     void realize(::Window parent, int x = 0, int y = 0) override;
 
+    //! Also tells that it was closed
+    void unmap() override;
+
+    //! The dialog was closed (by a click outside, a pick or the shell)
+    std::function<void()> on_closed;
+
     //! Open it under the middle of a button, within the screen
     void open_under(int middle, int top);
 
@@ -52,7 +58,7 @@ class NotificationDialog : public tiny::Popover {
     //! The cross of a card was pressed; the dialog stays as it is
     std::function<void(uint32_t id)> on_close;
 
-    //! The line "Dismiss all" was clicked
+    //! The line "Dismiss All" was clicked
     std::function<void()> on_clear;
 
     //! The button "Clear" of a group of cards was pressed; the dialog stays as

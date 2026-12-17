@@ -14,7 +14,7 @@ constexpr int pane_gap = 2;
 
 std::string quiet_text(bool on)
 {
-    return on ? "[x] Do not disturb" : "[ ] Do not disturb";
+    return on ? "[x] Do Not Disturb" : "[ ] Do Not Disturb";
 }
 
 } // namespace
@@ -75,6 +75,15 @@ NotificationDialog::NotificationDialog(const CalendarDate& today,
         return pictures ? pictures(note, image_side, app_side)
                         : NotificationPictures{};
     };
+}
+
+void NotificationDialog::unmap()
+{
+    const bool was_open = get_maped();
+    tiny::Popover::unmap();
+    if (was_open && on_closed) {
+        on_closed();
+    }
 }
 
 NotificationDialog::~NotificationDialog() = default;
