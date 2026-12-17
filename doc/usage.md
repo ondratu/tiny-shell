@@ -124,18 +124,18 @@ The shell shows the notifications of programs (`notify-send`, mail, chat) as
 cards under the panel: up to three, the newest on top. A click on a card brings
 back the window of the program (and starts the program when it is not running),
 the cross dismisses it, and a card may have buttons of its own. A card goes away
-by itself, but the notification stays in the list, and the count `(3)` is in
-the panel beside the clock (`[panel] notifications` can show it always or
+by itself, but the notification stays in the list, and the bell with the count
+is in the panel beside the clock (`[panel] notifications` can show it always or
 never).
 
-A click on the count or on the clock opens a dialog: the list of the
+A click on the bell or on the clock opens a dialog: the list of the
 notifications at the left, the calendar at the right
 ([screenshot](screenshots.md#the-notifications)). The notifications of a
 program are together under its name ("Mail (3)") with the button "Clear"; more
 than three are folded to the newest, a click on the name opens them. "Dismiss
 All" dismisses everything. The switch "Do Not Disturb" at the top stops the
-cards, only the urgent ones still appear; it stays on until you switch it off or
-the shell ends.
+cards, only the urgent ones still appear, and the bell in the panel is crossed
+out; it stays on until you switch it off or the shell ends.
 
 The text is plain, the markup is left out; a picture is shown when the program
 sends its pixels or names an icon of the theme. Sounds are ignored. A running
