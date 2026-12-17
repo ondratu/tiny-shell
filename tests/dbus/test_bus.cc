@@ -274,10 +274,31 @@ TEST_F(DbusBusTest, an_exported_object_answers_its_calls)
             daemon.call(":1.3", "/me", "a.b", "Do").value_or(Message());
     EXPECT_EQ(reply.destination, ":1.3");
     EXPECT_EQ(reply.arg(0).as_string(), "Do");
+    EXPECT_TRUE(bus->has_object("/me"));
+    EXPECT_FALSE(bus->has_object("/other"));
     bus->remove_object("/me");
+    EXPECT_FALSE(bus->has_object("/me"));
     const Message gone =
             daemon.call(":1.3", "/me", "a.b", "Do").value_or(Message());
     EXPECT_EQ(gone.error_name, tiny::dbus::error::unknown_object);
+}
+
+TEST_F(DbusBusTest, an_exported_object_may_answer_later)
+{
+    Message waiting;
+    bus->export_object("/me", [&waiting](const Message& call) {
+        waiting = call; // the answer is sent when the user has chosen
+        return Message();
+    });
+    const size_t before = daemon.sent.size();
+    EXPECT_FALSE(daemon.call(":1.3", "/me", "a.b", "Ask").has_value());
+    EXPECT_EQ(daemon.sent.size(), before);
+    ASSERT_TRUE(
+            bus->send(Message::reply_to(waiting, {Value::string("secret")})));
+    ASSERT_EQ(daemon.sent.size(), before + 1);
+    EXPECT_EQ(daemon.sent.back().type, Message::Type::Return);
+    EXPECT_EQ(daemon.sent.back().destination, ":1.3");
+    EXPECT_EQ(daemon.sent.back().reply_serial, waiting.serial);
 }
 
 TEST_F(DbusBusTest, a_call_that_wants_no_reply_gets_none)

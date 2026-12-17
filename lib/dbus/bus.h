@@ -31,7 +31,10 @@ class Bus {
   public:
     using Reply = std::function<void(const Message& reply)>;
     using Handler = std::function<void(const Message& signal)>;
-    //! The answer to a call of an exported object
+    //! The answer to a call of an exported object. A message of the type
+    //! `Invalid` (a default one) means that the answer comes later: the owner
+    //! keeps a copy of the call and sends `Message::reply_to()` or
+    //! `error_to()` of it with `send()` (an agent that asks the user first).
     using Method = std::function<Message(const Message& call)>;
     using Owner = std::function<void(const std::string& owner)>;
     using Id = unsigned long;
@@ -93,6 +96,11 @@ class Bus {
     //! Answer the calls to the object at `path`
     void export_object(const std::string& path, Method method);
     void remove_object(const std::string& path);
+    //! Whether an object is exported at `path` (by anybody who uses the bus)
+    bool has_object(const std::string& path) const
+    {
+        return objects.count(path) != 0;
+    }
 
     //! The connection is lost; called after the replies and the owners were
     //! told
