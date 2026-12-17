@@ -253,6 +253,10 @@ class Manager : public tiny::Object {
     //! panel
     void set_notification_count(NotificationCount count);
 
+    //! The file where the state of the shell is kept between runs ("Do Not
+    //! Disturb"); the state in it is taken now. Empty: nothing is kept.
+    void set_state_file(std::string file);
+
     /**
      * @short Show the layout of the keyboard in the panel, next to the status
      * widgets; a click opens the menu of the layouts.
@@ -766,6 +770,9 @@ class Manager : public tiny::Object {
     void open_notification_dialog();
     //! Close the dialog and open it again, without the popups between
     void reopen_notification_dialog();
+    //! "Do Not Disturb" on or off: the notifications, the bell and the file
+    void set_notifications_quiet(bool quiet);
+    void apply_notifications_quiet();
 
     //! The areas of the monitor that has most of the frame
     Window::MonitorAreas areas_at(const tiny::Rect& frame) const;
@@ -912,6 +919,7 @@ class Manager : public tiny::Object {
     NotificationCount notification_count = NotificationCount::Auto;
     //! "Do not disturb": the notifications come without popups
     bool notifications_quiet = false;
+    std::string state_path; //!< where the state is kept, empty for nowhere
     bool reopening_dialog = false; //!< the popups wait for the dialog
     tiny::Timers::Id clock_timer = 0;
     std::unique_ptr<XkbGroups> xkb; //!< the layouts of the keyboard

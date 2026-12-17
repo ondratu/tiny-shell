@@ -2,6 +2,7 @@
 #include "wm_helpers.h"
 #include "fake_logind.h"
 #include "fake_item.h"
+#include "wm/shell_state.h"
 #include "wm/shell_theme.h"
 
 #include <X11/keysym.h>
@@ -10271,6 +10272,33 @@ TEST_F(NotificationManagerTest, do_not_disturb_is_kept_for_a_new_center)
     EXPECT_TRUE(other->notifications.quiet());
     EXPECT_EQ(manager->get_notification_counter()->bell(),
               "notifications-disabled");
+}
+
+TEST_F(NotificationManagerTest, do_not_disturb_is_kept_in_the_state_file)
+{
+    char path[] = "/tmp/tiny-manager-state-XXXXXX";
+    ASSERT_NE(mkdtemp(path), nullptr);
+    const std::string file = std::string(path) + "/tiny-shell/state.ini";
+
+    start_with_center();
+    manager->set_state_file(file);
+    EXPECT_FALSE(center->notifications.quiet());
+    manager->wm_notifications->on_open();
+    manager->notification_dialog->on_quiet(true);
+    EXPECT_TRUE(tiny::wm::read_state(file).notifications_quiet);
+    manager->notification_dialog->on_quiet(false);
+    EXPECT_FALSE(tiny::wm::read_state(file).notifications_quiet);
+    EXPECT_FALSE(center->notifications.quiet());
+
+    // the next run takes what the file says: the notifications and the bell
+    // are quiet
+    ASSERT_TRUE(tiny::wm::write_state(file, tiny::wm::ShellState{true}));
+    manager->notification_dialog->unmap();
+    manager->set_state_file(file);
+    EXPECT_TRUE(center->notifications.quiet());
+    EXPECT_EQ(manager->get_notification_counter()->bell(),
+              "notifications-disabled");
+    std::filesystem::remove_all(path);
 }
 
 TEST_F(NotificationManagerTest, the_heading_of_a_group_folds_it_and_opens_it)

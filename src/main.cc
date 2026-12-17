@@ -17,6 +17,7 @@
 #include "plugin/host.h"
 #include "spawn.h"
 #include "theme.h"
+#include "wm/shell_state.h"
 #include "wm/day_night.h"
 #include "wm/shell_theme.h"
 #ifdef TINY_HAVE_DBUS
@@ -578,6 +579,8 @@ int main(int argc, char** argv)
 
         tiny::wm::Manager manager(display, root);
         manager.set_selection(&selection);
+        manager.set_state_file(
+                tiny::wm::state_file(getenv("XDG_STATE_HOME"), getenv("HOME")));
         manager.set_about_command(tiny::sibling_program(argv[0], "tiny-about"));
         manager.set_settings_command(
                 tiny::sibling_program(argv[0], "tiny-settings"));
