@@ -9866,6 +9866,36 @@ TEST_F(NotificationManagerTest, the_popups_do_not_lie_over_the_open_dialog)
     EXPECT_TRUE(manager->get_notification_toasts().get_maped());
 }
 
+TEST_F(NotificationManagerTest, the_popups_come_back_when_the_dialog_closes)
+{
+    start_with_center();
+    center->add("stays");
+    settle();
+    manager->wm_notifications->on_open();
+    ASSERT_FALSE(manager->get_notification_toasts().get_maped());
+
+    manager->notification_dialog->unmap();
+    settle();
+    EXPECT_TRUE(manager->get_notification_toasts().get_maped());
+    EXPECT_EQ(manager->get_notification_toasts().shown().size(), 1u);
+}
+
+TEST_F(NotificationManagerTest, the_dialog_made_again_does_not_show_the_popups)
+{
+    start_with_center();
+    center->add_of("Mail");
+    center->add_of("Mail");
+    settle();
+    manager->wm_notifications->on_open();
+    const uint32_t id = center->add_of("Mail");
+    settle();
+    // a card goes: the dialog is made again, the popups stay away
+    manager->notification_dialog->on_close(id);
+    settle();
+    ASSERT_TRUE(manager->get_notification_dialog()->get_maped());
+    EXPECT_FALSE(manager->get_notification_toasts().get_maped());
+}
+
 TEST_F(NotificationManagerTest, a_locked_screen_shows_no_cards_in_the_dialog)
 {
     start_with_center();
@@ -10215,7 +10245,7 @@ TEST_F(NotificationManagerTest, the_switch_of_do_not_disturb_ends_the_popups)
     // the dialog shows how it is
     manager->wm_notifications->on_open();
     EXPECT_EQ(manager->get_notification_dialog()->quiet_button()->get_text(),
-              "[x] Do not disturb");
+              "[x] Do Not Disturb");
     manager->notification_dialog->on_quiet(false);
     EXPECT_FALSE(center->notifications.quiet());
     manager->notification_dialog->unmap();
@@ -10232,7 +10262,7 @@ TEST_F(NotificationManagerTest, do_not_disturb_is_kept_for_a_new_center)
     manager->notification_dialog->unmap();
 
     auto made = std::make_unique<FakeCenter>();
-    FakeCenter* other = made.get();
+    const FakeCenter* other = made.get();
     manager->set_notification_center(std::move(made));
     EXPECT_TRUE(other->notifications.quiet());
 }
@@ -10241,6 +10271,7 @@ TEST_F(NotificationManagerTest, the_heading_of_a_group_folds_it_and_opens_it)
 {
     start_with_center();
     std::vector<uint32_t> ids;
+    ids.reserve(4);
     for (int i = 0; i < 4; ++i) {
         ids.push_back(center->add_of("Mail"));
     }

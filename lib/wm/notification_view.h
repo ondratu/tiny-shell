@@ -258,7 +258,7 @@ class NotificationListView {
     //! The cross of a card was pressed; the list stays as it is
     std::function<void(uint32_t id)> on_close;
 
-    //! The line "Dismiss all" was clicked
+    //! The line "Dismiss All" was clicked
     std::function<void()> on_clear;
 
     //! The button "Clear" in the heading of a group was pressed; the ids of

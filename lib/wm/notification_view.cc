@@ -694,7 +694,7 @@ int NotificationListView::build(int left, int top, int room)
     // a button in the middle of a row of its own, as wide as its text
     footer = std::make_unique<tiny::Label>(inner, line + pad);
     host.add(footer.get(), left, top);
-    const std::string text = "Dismiss all";
+    const std::string text = "Dismiss All";
     const int text_wide_px = text_wide(text);
     const int button_wide = std::min(inner, text_wide_px + 6 * pad);
     clear_line = std::make_unique<tiny::LabelButton>(button_wide, line, text);
@@ -727,9 +727,10 @@ void NotificationCounter::set_events(long mask)
 
 std::string NotificationCounter::text_of(size_t count)
 {
-    // a big number does not fit the button
-    return "\xE2\x97\x8F " +
-           (count > 99 ? std::string("99+") : std::to_string(count));
+    // plain ASCII: a symbol needs a font that has it; a big number does not
+    // fit the button
+    return "(" + (count > 99 ? std::string("99+") : std::to_string(count)) +
+           ")";
 }
 
 void NotificationCounter::set_count(size_t count)

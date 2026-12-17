@@ -61,7 +61,7 @@ TEST_F(NotificationDialogTest, without_cards_the_switch_is_left_of_the_calendar)
 
     EXPECT_EQ(dialog.list(), nullptr);
     ASSERT_NE(dialog.quiet_button(), nullptr);
-    EXPECT_EQ(dialog.quiet_button()->get_text(), "[ ] Do not disturb");
+    EXPECT_EQ(dialog.quiet_button()->get_text(), "[ ] Do Not Disturb");
     EXPECT_EQ(dialog.get_width(),
               NotificationListView::width() + 2 + dialog.calendar().width());
     EXPECT_LT(x_of(*dialog.quiet_button()),
@@ -78,9 +78,9 @@ TEST_F(NotificationDialogTest, the_switch_flips_and_the_dialog_stays)
     ASSERT_NE(dialog.quiet_button(), nullptr);
 
     click(*dialog.quiet_button());
-    EXPECT_EQ(dialog.quiet_button()->get_text(), "[x] Do not disturb");
+    EXPECT_EQ(dialog.quiet_button()->get_text(), "[x] Do Not Disturb");
     click(*dialog.quiet_button());
-    EXPECT_EQ(dialog.quiet_button()->get_text(), "[ ] Do not disturb");
+    EXPECT_EQ(dialog.quiet_button()->get_text(), "[ ] Do Not Disturb");
     EXPECT_EQ(values, (std::vector<bool>{true, false}));
     EXPECT_EQ(attributes_of(dialog).map_state, IsViewable);
 }
@@ -92,7 +92,7 @@ TEST_F(NotificationDialogTest, the_switch_is_over_the_cards)
     dialog.realize(root_window());
 
     ASSERT_NE(dialog.list(), nullptr);
-    EXPECT_EQ(dialog.quiet_button()->get_text(), "[x] Do not disturb");
+    EXPECT_EQ(dialog.quiet_button()->get_text(), "[x] Do Not Disturb");
     EXPECT_LT(attributes_of(*dialog.quiet_button()).y,
               attributes_of(*dialog.list()->header(0)).y);
 }

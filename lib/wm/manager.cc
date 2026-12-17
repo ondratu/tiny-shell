@@ -3264,8 +3264,7 @@ void Manager::refresh_notifications()
     if (notification_dialog && notification_dialog->get_maped() &&
         notification_dialog->list() != nullptr && store.count() == 0) {
         // the cards are gone, the calendar stays
-        notification_dialog->unmap();
-        open_notification_dialog();
+        reopen_notification_dialog();
     }
     if (!wm_toasts.get_realized()) {
         wm_toasts.realize(root, 0, 0);
@@ -3281,6 +3280,15 @@ void Manager::refresh_notifications()
         return;
     }
     wm_toasts.update(store, work_areas.at(choice.primary));
+}
+
+void Manager::reopen_notification_dialog()
+{
+    // the popups are not to flash between the two
+    reopening_dialog = true;
+    notification_dialog->unmap();
+    open_notification_dialog();
+    reopening_dialog = false;
 }
 
 void Manager::open_notification_dialog()
@@ -3308,6 +3316,12 @@ void Manager::open_notification_dialog()
                     std::chrono::system_clock::now())),
             week_start, std::move(notes), shown != nullptr);
     if (shown != nullptr) {
+        notification_dialog->on_closed = [this] {
+            // the popups that waited under the dialog come back
+            if (!reopening_dialog) {
+                refresh_notifications();
+            }
+        };
         notification_dialog->set_quiet(notifications_quiet);
         notification_dialog->on_quiet = [this, shown](bool quiet) {
             notifications_quiet = quiet;
@@ -3331,8 +3345,7 @@ void Manager::open_notification_dialog()
                         notification_dialog_timer = 0;
                         if (notification_dialog &&
                             notification_dialog->get_maped()) {
-                            notification_dialog->unmap();
-                            open_notification_dialog();
+                            reopen_notification_dialog();
                         }
                     });
         };

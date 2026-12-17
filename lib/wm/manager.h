@@ -764,6 +764,8 @@ class Manager : public tiny::Object {
     //! The dialog with the notifications and the calendar under the middle of
     //! the panel
     void open_notification_dialog();
+    //! Close the dialog and open it again, without the popups between
+    void reopen_notification_dialog();
 
     //! The areas of the monitor that has most of the frame
     Window::MonitorAreas areas_at(const tiny::Rect& frame) const;
@@ -910,6 +912,7 @@ class Manager : public tiny::Object {
     NotificationCount notification_count = NotificationCount::Auto;
     //! "Do not disturb": the notifications come without popups
     bool notifications_quiet = false;
+    bool reopening_dialog = false; //!< the popups wait for the dialog
     tiny::Timers::Id clock_timer = 0;
     std::unique_ptr<XkbGroups> xkb; //!< the layouts of the keyboard
     std::unique_ptr<KeyboardIndicator> wm_keyboard; //!< null: not shown
