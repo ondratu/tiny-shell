@@ -347,7 +347,7 @@ end
 state.controls = many
 eq(#view.popup(state, nil, ui).sections[1].faders, 24, "as many as a section takes")
 window = view.popup(nil, "pactl failed", {message = "m"})
-eq(window.subtitle, "Not available", "no sound")
+eq(window.subtitle, "Not Available", "no sound")
 eq(window.sections[2].rows[1].label, "pactl failed", "why")
 eq(view.popup(nil, nil, ui).sections[1].rows[1].label, "Reading the mixer…", "not known yet")
 local osd = view.osd(nil)
