@@ -53,8 +53,9 @@ What is left:
 - The `resident` hint and the `x-canonical-private-synchronous` style of
   replacing, `category` and `desktop-entry`.
 - Links in a body (`<a href>`); the markup is dropped now.
-- The state of do not disturb in the panel (a status icon at the right) and
-  after a restart of the shell.
+- Do not disturb is forgotten at a restart of the shell; a click on the bell
+  could switch it, and a status icon at the right of the panel could take the
+  place of the bell.
 - It should also replace the balloon texts of the XEmbed tray
   (`BEGIN_MESSAGE`): modern applications do not use them.
 
