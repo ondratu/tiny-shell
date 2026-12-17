@@ -48,6 +48,10 @@ class NotificationDialog : public tiny::Popover {
     //! The line "Dismiss all" was clicked
     std::function<void()> on_clear;
 
+    //! The button "Clear" of a group of cards was pressed; the dialog stays as
+    //! it is
+    std::function<void(const std::vector<uint32_t>& ids)> on_clear_group;
+
     //! The pictures of the cards, as of the popups
     std::function<NotificationPictures(const Notification&, int image_side,
                                        int app_side)>

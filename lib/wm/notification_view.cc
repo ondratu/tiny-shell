@@ -28,6 +28,27 @@ std::string fitted(::Display* display, const tiny::Style& style,
     return font == nullptr ? text : tiny::fit_text(display, font, text, width);
 }
 
+//! The width of a text in the font of the panel widgets
+int text_wide(const std::string& text)
+{
+    XftFont* font = shell_theme.panel_widgets.get_font();
+    if (font == nullptr) {
+        return 0;
+    }
+    XGlyphInfo extents;
+    XftTextExtentsUtf8(tiny::get_display(), font,
+                       reinterpret_cast<const FcChar8*>(text.c_str()),
+                       static_cast<int>(text.size()), &extents);
+    return extents.xOff;
+}
+
+//! What cards of a program are put together by: the name, or the desktop file
+//! when it has none; empty for a program that is not known
+const std::string& group_key(const Notification& note)
+{
+    return note.app_name.empty() ? note.desktop_entry : note.app_name;
+}
+
 //! A button of a card: no border, its text `padding` from the left (-1 is
 //! the middle)
 std::unique_ptr<CardLine> make_line(int width, int height,
@@ -166,7 +187,7 @@ int NotificationCards::add(const Notification& note, int first, int wide)
     const int app_column = has_app ? column_of(app_side()) : 0;
     const int name_padding = has_app ? pad / 2 : pad;
     const int name_width = wide - app_column - line;
-    std::string heading_text = note.app_name;
+    std::string heading_text = show_name ? note.app_name : std::string();
     if (show_age) {
         const std::string age = notification_age_text(
                 note.received, std::chrono::system_clock::now());
@@ -516,6 +537,23 @@ NotificationListView::NotificationListView(tiny::Container& host_arg,
                                            std::vector<Notification> notes_arg):
     host(host_arg), notes(std::move(notes_arg)), cards(host_arg)
 {
+    // the cards of a program together, the program with the newest card first
+    std::vector<Notification> ordered;
+    std::vector<bool> taken(notes.size(), false);
+    for (size_t i = 0; i < notes.size(); ++i) {
+        if (taken[i]) {
+            continue;
+        }
+        ordered.push_back(notes[i]);
+        const std::string& key = group_key(notes[i]);
+        for (size_t j = i + 1; !key.empty() && j < notes.size(); ++j) {
+            if (!taken[j] && group_key(notes[j]) == key) {
+                taken[j] = true;
+                ordered.push_back(notes[j]);
+            }
+        }
+    }
+    notes = std::move(ordered);
     cards.show_age = true;
     cards.on_pick = [this](uint32_t id) {
         if (on_pick) {
@@ -541,33 +579,97 @@ NotificationListView::NotificationListView(tiny::Container& host_arg,
 
 NotificationListView::~NotificationListView() = default;
 
+void NotificationListView::add_group_heading(const std::string& name,
+                                             size_t count, int left, int top,
+                                             int wide)
+{
+    const int pad = shell_theme.menu_padding;
+    const int height = header_height();
+    Group group;
+    for (const Notification& note : notes) {
+        if (group_key(note) == name) {
+            group.ids.push_back(note.id);
+        }
+    }
+    const std::string clear_text = "Clear";
+    const int clear_wide = std::min(wide / 2, text_wide(clear_text) + 4 * pad);
+    group.title = make_line(wide - clear_wide, height,
+                            fitted(tiny::get_display(), shell_theme.panel_title,
+                                   name + " (" + std::to_string(count) + ")",
+                                   wide - clear_wide - pad - pad / 2),
+                            pad);
+    group.clear = make_line(clear_wide, height, clear_text, -1);
+    host.add(group.title.get(), left, top);
+    // `add` gives the style of the list, the name of the program is bold
+    group.title->set_style_override(&shell_theme.panel_title);
+    host.add(group.clear.get(), left + wide - clear_wide, top);
+    group.clear->set_events();
+    const size_t index = groups.size();
+    group.clear->on_click.connect([this, index](const XEvent&) {
+        if (on_clear_group) {
+            on_clear_group(groups[index].ids);
+        }
+    });
+    groups.push_back(std::move(group));
+}
+
+std::vector<std::string> NotificationListView::group_headings() const
+{
+    std::vector<std::string> rv;
+    rv.reserve(groups.size());
+    for (const Group& group : groups) {
+        rv.push_back(group.title->get_text());
+    }
+    return rv;
+}
+
+const tiny::LabelButton*
+NotificationListView::group_clear_button(size_t group) const
+{
+    return group < groups.size() ? groups[group].clear.get() : nullptr;
+}
+
 int NotificationListView::build(int left, int top, int room)
 {
     const int line = shell_theme.popup_item_height;
     const int inner = card_width();
     cards.x_offset = left;
     const int first = top;
-    for (const Notification& note : notes) {
+    const int pad = shell_theme.menu_padding;
+    for (size_t i = 0; i < notes.size(); ++i) {
+        const Notification& note = notes[i];
+        const std::string& key = group_key(note);
+        const bool same_as_before =
+                i > 0 && !key.empty() && group_key(notes[i - 1]) == key;
+        // a heading for the cards of a program, when it has more of them
+        size_t in_group = 0;
+        if (!key.empty() && !same_as_before) {
+            for (const Notification& other : notes) {
+                in_group += group_key(other) == key ? 1U : 0U;
+            }
+        }
+        const bool starts_group = in_group > 1;
+        const int heading_height =
+                starts_group ? header_height() + card_gap : 0;
         const int most = NotificationCards::most_height_of(note);
-        if (cards.size() > 0 && top - first + most + card_gap + line > room) {
+        if (cards.size() > 0 &&
+            top - first + heading_height + most + card_gap + line > room) {
             break;
         }
+        if (starts_group) {
+            add_group_heading(key, in_group, left, top, inner);
+            top += heading_height;
+        }
+        cards.show_name = !(same_as_before || starts_group);
         top += cards.add(note, top, inner) + card_gap;
     }
+    cards.show_name = true;
     // a button in the middle of a row of its own, as wide as its text
-    const int pad = shell_theme.menu_padding;
     footer = std::make_unique<tiny::Label>(inner, line + pad);
     host.add(footer.get(), left, top);
     const std::string text = "Dismiss all";
-    int text_wide = 0;
-    if (XftFont* font = shell_theme.panel_widgets.get_font()) {
-        XGlyphInfo extents;
-        XftTextExtentsUtf8(tiny::get_display(), font,
-                           reinterpret_cast<const FcChar8*>(text.c_str()),
-                           static_cast<int>(text.size()), &extents);
-        text_wide = extents.xOff;
-    }
-    const int button_wide = std::min(inner, text_wide + 6 * pad);
+    const int text_wide_px = text_wide(text);
+    const int button_wide = std::min(inner, text_wide_px + 6 * pad);
     clear_line = std::make_unique<tiny::LabelButton>(button_wide, line, text);
     clear_line->set_style_override(&shell_theme.panel_widgets);
     clear_line->on_click.connect([this](const XEvent&) {

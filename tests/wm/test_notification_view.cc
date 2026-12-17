@@ -525,6 +525,100 @@ TEST_F(NotificationViewTest, the_list_has_a_line_that_dismisses_all)
     EXPECT_EQ(cleared, 1);
 }
 
+Notification note_of(const std::string& app, const std::string& summary)
+{
+    Notification n = note(summary);
+    n.app_name = app;
+    return n;
+}
+
+TEST_F(NotificationViewTest, the_list_puts_the_cards_of_a_program_together)
+{
+    store.add(note_of("Mail", "m1"));
+    store.add(note_of("Chat", "c1"));
+    store.add(note_of("Mail", "m2"));
+    // the newest first: m2, c1, m1; Mail has the newest, so it goes first
+    ListInPopup popup(NotificationListView::notes_of(store));
+    NotificationListView& list = popup.view;
+    popup.show();
+    ASSERT_EQ(list.size(), 3u);
+    EXPECT_EQ(list.title(0)->get_text(), "m2");
+    EXPECT_EQ(list.title(1)->get_text(), "m1");
+    EXPECT_EQ(list.title(2)->get_text(), "c1");
+}
+
+TEST_F(NotificationViewTest, a_group_of_two_or_more_has_a_heading_with_a_count)
+{
+    store.add(note_of("Mail", "m1"));
+    store.add(note_of("Chat", "c1"));
+    store.add(note_of("Mail", "m2"));
+    ListInPopup popup(NotificationListView::notes_of(store));
+    NotificationListView& list = popup.view;
+    popup.show();
+    // Chat is alone, it has no heading
+    EXPECT_EQ(list.group_headings(), (Strings{"Mail (2)"}));
+    ASSERT_NE(list.group_clear_button(0), nullptr);
+    EXPECT_EQ(list.group_clear_button(0)->get_text(), "Clear");
+    EXPECT_EQ(list.group_clear_button(1), nullptr);
+    // the name is in the heading, the cards of the group have only the age
+    EXPECT_EQ(list.header(0)->get_text(), "");
+    EXPECT_EQ(list.header(2)->get_text(), "Chat");
+}
+
+TEST_F(NotificationViewTest, the_clear_button_of_a_group_closes_its_cards)
+{
+    const uint32_t first = store.add(note_of("Mail", "m1"));
+    store.add(note_of("Chat", "c1"));
+    const uint32_t second = store.add(note_of("Mail", "m2"));
+    ListInPopup popup(NotificationListView::notes_of(store));
+    NotificationListView& list = popup.view;
+    popup.show();
+    std::vector<std::vector<uint32_t>> cleared;
+    list.on_clear_group = [&](const std::vector<uint32_t>& ids) {
+        cleared.push_back(ids);
+    };
+    click(*list.group_clear_button(0));
+    ASSERT_EQ(cleared.size(), 1u);
+    EXPECT_EQ(cleared[0], (std::vector<uint32_t>{second, first}));
+}
+
+TEST_F(NotificationViewTest, notifications_without_a_name_are_not_grouped)
+{
+    store.add(note("one"));
+    store.add(note("two"));
+    ListInPopup popup(NotificationListView::notes_of(store));
+    popup.show();
+    EXPECT_TRUE(popup.view.group_headings().empty());
+    EXPECT_EQ(popup.view.size(), 2u);
+}
+
+TEST_F(NotificationViewTest, a_program_known_by_its_desktop_file_is_grouped)
+{
+    Notification one = note("one");
+    one.desktop_entry = "mail";
+    Notification two = note("two");
+    two.desktop_entry = "mail";
+    store.add(one);
+    store.add(two);
+    ListInPopup popup(NotificationListView::notes_of(store));
+    popup.show();
+    EXPECT_EQ(popup.view.group_headings(), (Strings{"mail (2)"}));
+}
+
+TEST_F(NotificationViewTest, a_heading_takes_room_a_card_that_does_not_fit_goes)
+{
+    for (size_t i = 0; i < 4; ++i) {
+        store.add(note_of("Mail", "m" + std::to_string(i)));
+    }
+    const int one =
+            tiny::wm::NotificationCards::most_height_of(note("n", "text"));
+    ListInPopup popup(NotificationListView::notes_of(store));
+    const int height = popup.show(2 * one);
+    EXPECT_LE(height, 2 * one);
+    EXPECT_GE(popup.view.size(), 1u);
+    EXPECT_LT(popup.view.size(), 4u);
+}
+
 TEST_F(NotificationViewTest, the_list_has_only_the_cards_that_fit_the_room)
 {
     for (size_t i = 0; i < 6; ++i) {

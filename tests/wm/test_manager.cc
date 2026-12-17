@@ -10163,6 +10163,29 @@ TEST_F(NotificationManagerTest, the_count_opens_the_list_that_dismisses)
     EXPECT_EQ(center->store().count(), 0u);
 }
 
+TEST_F(NotificationManagerTest, the_clear_of_a_group_dismisses_its_cards)
+{
+    start_with_center();
+    const uint32_t mail1 = center->add_of("Mail");
+    const uint32_t mail2 = center->add_of("Mail");
+    const uint32_t chat = center->add_of("Chat");
+    settle();
+    manager->wm_notifications->on_open();
+    ASSERT_NE(manager->get_notification_dialog(), nullptr);
+    ASSERT_EQ(manager->get_notification_dialog()->list()->size(), 3u);
+
+    manager->notification_dialog->on_clear_group({mail1, mail2});
+    EXPECT_EQ(center->store().find(mail1), nullptr);
+    EXPECT_EQ(center->store().find(mail2), nullptr);
+    EXPECT_NE(center->store().find(chat), nullptr);
+    settle();
+
+    // the dialog is made again, with what is left
+    ASSERT_NE(manager->get_notification_dialog(), nullptr);
+    EXPECT_TRUE(manager->get_notification_dialog()->get_maped());
+    EXPECT_EQ(manager->get_notification_dialog()->list()->size(), 1u);
+}
+
 TEST_F(NotificationManagerTest, the_cross_in_the_list_dismisses_one_card)
 {
     start_with_center();
