@@ -3312,14 +3312,13 @@ void Manager::open_notification_dialog()
         };
         notification_dialog->on_action = wm_toasts.on_action;
         notification_dialog->pictures = wm_toasts.pictures;
-        notification_dialog->on_clear = [shown] { shown->store().clear(); };
-        // the cross or the clear of a group: the cards go, the dialog is made
-        // again without them, but not from its own click
-        const auto close_cards = [this,
-                                  shown](const std::vector<uint32_t>& ids) {
-            for (const uint32_t id : ids) {
-                shown->store().close(id, CloseReason::Dismissed);
-            }
+        notification_dialog->on_clear = [this, shown] {
+            group_choices.clear();
+            shown->store().clear();
+        };
+        // a change of the list: the dialog is made again, but not from its
+        // own click
+        const auto reopen_later = [this] {
             timers.cancel(notification_dialog_timer);
             notification_dialog_timer =
                     timers.after(std::chrono::milliseconds(0), [this] {
@@ -3331,13 +3330,27 @@ void Manager::open_notification_dialog()
                         }
                     });
         };
+        // the cross or the clear of a group: the cards go
+        const auto close_cards =
+                [shown, reopen_later](const std::vector<uint32_t>& ids) {
+                    for (const uint32_t id : ids) {
+                        shown->store().close(id, CloseReason::Dismissed);
+                    }
+                    reopen_later();
+                };
         notification_dialog->on_close = [close_cards](uint32_t id) {
             close_cards({id});
         };
+        notification_dialog->on_toggle_group =
+                [this, reopen_later](const std::string& key, bool open) {
+                    group_choices[key] = open;
+                    reopen_later();
+                };
         notification_dialog->on_clear_group = close_cards;
     }
     // the cards under the panel, within the work area of the monitor
     const tiny::Rect& area = work_areas.at(choice.primary);
+    notification_dialog->set_group_choices(group_choices);
     notification_dialog->set_room(area.y + area.height - bottom);
     notification_dialog->realize(root);
     notification_dialog->set_events();

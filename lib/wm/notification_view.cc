@@ -521,8 +521,8 @@ NotificationListView::notes_of(const NotificationStore& store)
 {
     std::vector<Notification> rv;
     const auto& entries = store.entries();
-    for (auto it = entries.rbegin();
-         it != entries.rend() && rv.size() < max_cards; ++it) {
+    rv.reserve(entries.size());
+    for (auto it = entries.rbegin(); it != entries.rend(); ++it) {
         rv.push_back(it->notification);
     }
     return rv;
@@ -580,12 +580,13 @@ NotificationListView::NotificationListView(tiny::Container& host_arg,
 NotificationListView::~NotificationListView() = default;
 
 void NotificationListView::add_group_heading(const std::string& name,
-                                             size_t count, int left, int top,
-                                             int wide)
+                                             size_t count, bool open, int left,
+                                             int top, int wide)
 {
     const int pad = shell_theme.menu_padding;
     const int height = header_height();
     Group group;
+    group.key = name;
     for (const Notification& note : notes) {
         if (group_key(note) == name) {
             group.ids.push_back(note.id);
@@ -595,16 +596,23 @@ void NotificationListView::add_group_heading(const std::string& name,
     const int clear_wide = std::min(wide / 2, text_wide(clear_text) + 4 * pad);
     group.title = make_line(wide - clear_wide, height,
                             fitted(tiny::get_display(), shell_theme.panel_title,
-                                   name + " (" + std::to_string(count) + ")",
+                                   (open ? "- " : "+ ") + name + " (" +
+                                           std::to_string(count) + ")",
                                    wide - clear_wide - pad - pad / 2),
                             pad);
     group.clear = make_line(clear_wide, height, clear_text, -1);
     host.add(group.title.get(), left, top);
     // `add` gives the style of the list, the name of the program is bold
     group.title->set_style_override(&shell_theme.panel_title);
+    group.title->set_events();
     host.add(group.clear.get(), left + wide - clear_wide, top);
     group.clear->set_events();
     const size_t index = groups.size();
+    group.title->on_click.connect([this, index, open](const XEvent&) {
+        if (on_toggle_group) {
+            on_toggle_group(groups[index].key, !open);
+        }
+    });
     group.clear->on_click.connect([this, index](const XEvent&) {
         if (on_clear_group) {
             on_clear_group(groups[index].ids);
@@ -624,6 +632,12 @@ std::vector<std::string> NotificationListView::group_headings() const
 }
 
 const tiny::LabelButton*
+NotificationListView::group_title_button(size_t group) const
+{
+    return group < groups.size() ? groups[group].title.get() : nullptr;
+}
+
+const tiny::LabelButton*
 NotificationListView::group_clear_button(size_t group) const
 {
     return group < groups.size() ? groups[group].clear.get() : nullptr;
@@ -636,6 +650,7 @@ int NotificationListView::build(int left, int top, int room)
     cards.x_offset = left;
     const int first = top;
     const int pad = shell_theme.menu_padding;
+    bool group_open = true;
     for (size_t i = 0; i < notes.size(); ++i) {
         const Notification& note = notes[i];
         const std::string& key = group_key(note);
@@ -649,6 +664,18 @@ int NotificationListView::build(int left, int top, int room)
             }
         }
         const bool starts_group = in_group > 1;
+        if (starts_group) {
+            const auto choice = group_choices.find(key);
+            group_open = choice != group_choices.end() ? choice->second
+                                                       : in_group <= fold_over;
+        }
+        // a folded group has only its first, the newest card
+        if (same_as_before && !group_open) {
+            continue;
+        }
+        if (cards.size() >= max_cards) {
+            break;
+        }
         const int heading_height =
                 starts_group ? header_height() + card_gap : 0;
         const int most = NotificationCards::most_height_of(note);
@@ -657,7 +684,7 @@ int NotificationListView::build(int left, int top, int room)
             break;
         }
         if (starts_group) {
-            add_group_heading(key, in_group, left, top, inner);
+            add_group_heading(key, in_group, group_open, left, top, inner);
             top += heading_height;
         }
         cards.show_name = !(same_as_before || starts_group);

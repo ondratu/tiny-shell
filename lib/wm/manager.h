@@ -1078,6 +1078,9 @@ class Manager : public tiny::Object {
     std::unique_ptr<NotificationDialog> notification_dialog; //!< the last one
     tiny::Timers::Id notification_timer = 0;
     tiny::Timers::Id notification_dialog_timer = 0; //!< made again
+    //! What the user chose for the groups of notifications (by name of the
+    //! program): open or folded
+    std::map<std::string, bool> group_choices;
     //! The names of the program that may raise its windows after a click on
     //! its notification, until `permit_timer`
     std::vector<std::string> activation_permit;

@@ -59,6 +59,13 @@ Notification note(const std::string& summary, const std::string& body = "",
     return n;
 }
 
+Notification note_of(const std::string& app, const std::string& summary)
+{
+    Notification n = note(summary);
+    n.app_name = app;
+    return n;
+}
+
 //! The list in a popup as wide as it is
 struct ListInPopup {
     explicit ListInPopup(std::vector<Notification> notes):
@@ -395,10 +402,35 @@ TEST_F(NotificationViewTest, the_list_has_the_newest_first_and_a_limit)
         store.add(note("n" + std::to_string(i)));
     }
     const auto notes = NotificationListView::notes_of(store);
-    ASSERT_EQ(notes.size(), NotificationListView::max_cards);
+    ASSERT_EQ(notes.size(), NotificationListView::max_cards + 5);
     EXPECT_EQ(notes[0].summary,
               "n" + std::to_string(NotificationListView::max_cards + 4));
     EXPECT_EQ(notes[0].id, store.entries().back().notification.id);
+    ListInPopup popup(notes);
+    popup.show();
+    EXPECT_EQ(popup.view.size(), NotificationListView::max_cards);
+    EXPECT_EQ(popup.view.title(0)->get_text(),
+              "n" + std::to_string(NotificationListView::max_cards + 4));
+}
+
+TEST_F(NotificationViewTest, a_group_counts_all_its_notifications_not_the_shown)
+{
+    const size_t many = NotificationListView::max_cards + 8;
+    for (size_t i = 0; i < many; ++i) {
+        store.add(note_of("Mail", "m" + std::to_string(i)));
+    }
+    ListInPopup popup(NotificationListView::notes_of(store));
+    popup.view.group_choices = {{"Mail", true}}; // open, so the limit works
+    popup.show();
+    EXPECT_EQ(popup.view.size(), NotificationListView::max_cards);
+    EXPECT_EQ(popup.view.group_headings(),
+              (Strings{"- Mail (" + std::to_string(many) + ")"}));
+    size_t cleared = 0;
+    popup.view.on_clear_group = [&](const std::vector<uint32_t>& got) {
+        cleared = got.size();
+    };
+    click(*popup.view.group_clear_button(0));
+    EXPECT_EQ(cleared, many); // also the ones that are not shown
 }
 
 TEST_F(NotificationViewTest, the_list_has_the_same_cards_as_the_popups)
@@ -525,13 +557,6 @@ TEST_F(NotificationViewTest, the_list_has_a_line_that_dismisses_all)
     EXPECT_EQ(cleared, 1);
 }
 
-Notification note_of(const std::string& app, const std::string& summary)
-{
-    Notification n = note(summary);
-    n.app_name = app;
-    return n;
-}
-
 TEST_F(NotificationViewTest, the_list_puts_the_cards_of_a_program_together)
 {
     store.add(note_of("Mail", "m1"));
@@ -556,7 +581,7 @@ TEST_F(NotificationViewTest, a_group_of_two_or_more_has_a_heading_with_a_count)
     NotificationListView& list = popup.view;
     popup.show();
     // Chat is alone, it has no heading
-    EXPECT_EQ(list.group_headings(), (Strings{"Mail (2)"}));
+    EXPECT_EQ(list.group_headings(), (Strings{"- Mail (2)"}));
     ASSERT_NE(list.group_clear_button(0), nullptr);
     EXPECT_EQ(list.group_clear_button(0)->get_text(), "Clear");
     EXPECT_EQ(list.group_clear_button(1), nullptr);
@@ -602,7 +627,83 @@ TEST_F(NotificationViewTest, a_program_known_by_its_desktop_file_is_grouped)
     store.add(two);
     ListInPopup popup(NotificationListView::notes_of(store));
     popup.show();
-    EXPECT_EQ(popup.view.group_headings(), (Strings{"mail (2)"}));
+    EXPECT_EQ(popup.view.group_headings(), (Strings{"- mail (2)"}));
+}
+
+//! `count` cards of Mail and one of Chat, the newest is the Chat
+void add_mails(NotificationStore& store, size_t count)
+{
+    for (size_t i = 0; i < count; ++i) {
+        store.add(note_of("Mail", "m" + std::to_string(i)));
+    }
+    store.add(note_of("Chat", "c"));
+}
+
+TEST_F(NotificationViewTest, a_group_of_three_is_open)
+{
+    add_mails(store, 3);
+    ListInPopup popup(NotificationListView::notes_of(store));
+    popup.show();
+    EXPECT_EQ(popup.view.size(), 4u);
+    EXPECT_EQ(popup.view.group_headings(), (Strings{"- Mail (3)"}));
+}
+
+TEST_F(NotificationViewTest, a_group_of_more_than_three_is_folded_to_the_last)
+{
+    add_mails(store, 4);
+    ListInPopup popup(NotificationListView::notes_of(store));
+    popup.show();
+    // the Chat, and the newest card of Mail (m3)
+    ASSERT_EQ(popup.view.size(), 2u);
+    EXPECT_EQ(popup.view.title(1)->get_text(), "m3");
+    EXPECT_EQ(popup.view.group_headings(), (Strings{"+ Mail (4)"}));
+}
+
+TEST_F(NotificationViewTest, the_heading_of_a_group_folds_and_opens_it)
+{
+    add_mails(store, 4);
+    ListInPopup popup(NotificationListView::notes_of(store));
+    popup.show();
+    std::vector<std::pair<std::string, bool>> toggled;
+    popup.view.on_toggle_group = [&](const std::string& key, bool open) {
+        toggled.emplace_back(key, open);
+    };
+    ASSERT_NE(popup.view.group_title_button(0), nullptr);
+    click(*popup.view.group_title_button(0));
+    // it is folded, so it should be opened
+    ASSERT_EQ(toggled.size(), 1u);
+    EXPECT_EQ(toggled[0], std::make_pair(std::string("Mail"), true));
+}
+
+TEST_F(NotificationViewTest, the_choice_of_the_user_wins_over_the_count)
+{
+    add_mails(store, 4);
+    ListInPopup open(NotificationListView::notes_of(store));
+    open.view.group_choices = {{"Mail", true}};
+    open.show();
+    EXPECT_EQ(open.view.size(), 5u);
+    EXPECT_EQ(open.view.group_headings(), (Strings{"- Mail (4)"}));
+
+    NotificationStore few;
+    add_mails(few, 2);
+    ListInPopup folded(NotificationListView::notes_of(few));
+    folded.view.group_choices = {{"Mail", false}};
+    folded.show();
+    EXPECT_EQ(folded.view.size(), 2u);
+    EXPECT_EQ(folded.view.group_headings(), (Strings{"+ Mail (2)"}));
+}
+
+TEST_F(NotificationViewTest, the_clear_of_a_folded_group_closes_all_its_cards)
+{
+    add_mails(store, 4);
+    ListInPopup popup(NotificationListView::notes_of(store));
+    popup.show();
+    size_t closed = 0;
+    popup.view.on_clear_group = [&](const std::vector<uint32_t>& ids) {
+        closed = ids.size();
+    };
+    click(*popup.view.group_clear_button(0));
+    EXPECT_EQ(closed, 4u);
 }
 
 TEST_F(NotificationViewTest, a_heading_takes_room_a_card_that_does_not_fit_goes)
@@ -613,6 +714,7 @@ TEST_F(NotificationViewTest, a_heading_takes_room_a_card_that_does_not_fit_goes)
     const int one =
             tiny::wm::NotificationCards::most_height_of(note("n", "text"));
     ListInPopup popup(NotificationListView::notes_of(store));
+    popup.view.group_choices = {{"Mail", true}}; // four are folded, open them
     const int height = popup.show(2 * one);
     EXPECT_LE(height, 2 * one);
     EXPECT_GE(popup.view.size(), 1u);

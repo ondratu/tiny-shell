@@ -10186,6 +10186,39 @@ TEST_F(NotificationManagerTest, the_clear_of_a_group_dismisses_its_cards)
     EXPECT_EQ(manager->get_notification_dialog()->list()->size(), 1u);
 }
 
+TEST_F(NotificationManagerTest, the_heading_of_a_group_folds_it_and_opens_it)
+{
+    start_with_center();
+    std::vector<uint32_t> ids;
+    for (int i = 0; i < 4; ++i) {
+        ids.push_back(center->add_of("Mail"));
+    }
+    settle();
+    manager->wm_notifications->on_open();
+    ASSERT_NE(manager->get_notification_dialog(), nullptr);
+    // more than three are folded to the last
+    EXPECT_EQ(manager->get_notification_dialog()->list()->size(), 1u);
+
+    manager->notification_dialog->on_toggle_group("Mail", true);
+    settle();
+    ASSERT_NE(manager->get_notification_dialog(), nullptr);
+    EXPECT_TRUE(manager->get_notification_dialog()->get_maped());
+    EXPECT_EQ(manager->get_notification_dialog()->list()->size(), 4u);
+
+    // the choice is kept when the group gets smaller than the limit
+    manager->notification_dialog->on_close(ids[0]);
+    settle();
+    manager->notification_dialog->on_close(ids[1]);
+    settle();
+    EXPECT_EQ(manager->get_notification_dialog()->list()->size(), 2u);
+    EXPECT_EQ(manager->get_notification_dialog()->list()->group_headings(),
+              (std::vector<std::string>{"- Mail (2)"}));
+
+    manager->notification_dialog->on_toggle_group("Mail", false);
+    settle();
+    EXPECT_EQ(manager->get_notification_dialog()->list()->size(), 1u);
+}
+
 TEST_F(NotificationManagerTest, the_cross_in_the_list_dismisses_one_card)
 {
     start_with_center();

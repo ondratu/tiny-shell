@@ -57,6 +57,11 @@ NotificationDialog::NotificationDialog(const CalendarDate& today,
             on_clear_group(ids);
         }
     };
+    list_view->on_toggle_group = [this](const std::string& key, bool open) {
+        if (on_toggle_group) {
+            on_toggle_group(key, open);
+        }
+    };
     list_view->pictures = [this](const Notification& note, int image_side,
                                  int app_side) {
         return pictures ? pictures(note, image_side, app_side)

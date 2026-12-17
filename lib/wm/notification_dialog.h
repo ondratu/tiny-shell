@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <memory>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -51,6 +52,18 @@ class NotificationDialog : public tiny::Popover {
     //! The button "Clear" of a group of cards was pressed; the dialog stays as
     //! it is
     std::function<void(const std::vector<uint32_t>& ids)> on_clear_group;
+
+    //! The name of a group was pressed; the dialog stays as it is
+    std::function<void(const std::string& key, bool open)> on_toggle_group;
+
+    //! What the user chose for the groups, see `NotificationListView`; before
+    //! `realize`
+    void set_group_choices(const std::map<std::string, bool>& choices)
+    {
+        if (list_view) {
+            list_view->group_choices = choices;
+        }
+    }
 
     //! The pictures of the cards, as of the popups
     std::function<NotificationPictures(const Notification&, int image_side,
