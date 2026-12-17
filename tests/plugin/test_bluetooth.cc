@@ -98,7 +98,9 @@ class BluetoothTest : public HostTest {
                 << "\n"
                    "case \"$1\" in\n"
                    "  show) cat \"$F/${FAKE_SHOW:-show-on.txt}\" ;;\n"
-                   "  devices) cat \"$F/devices-paired.txt\" ;;\n"
+                   "  devices) cat \"$F/devices-${FAKE_DEVICES:-paired}.txt\"; "
+                   "exit "
+                   "${FAKE_DEVICES_STATUS:-0} ;;\n"
                    "  info) cat \"$F/info-$(echo \"$2\" | tr : -).txt\" ;;\n"
                    "  *) cat \"$F/${FAKE_CHANGE:-connect-ok.txt}\"; exit "
                    "${FAKE_STATUS:-0} ;;\n"
@@ -201,9 +203,11 @@ local off = {powered = false, devices = {}}
 local none = {powered = true, devices = {{address = "A", name = "a", connected = false}}}
 local two = {powered = true, devices = {{address = "A", name = "a", connected = true},
     {address = "B", name = "b", connected = true}, {address = "C", name = "c"}}}
-eq(view.panel(nil, {count = true}).visible, false, "no controller")
+local grey = view.panel(nil, {count = true})
+eq(grey.icon, nil, "nothing to show: no icon")
+eq(grey.under, "bluetooth-active", "only the dimmed icon")
+eq(grey.text, "", "no text")
 local p = view.panel(off, {count = true})
-eq(p.visible, true, "off is shown")
 eq(p.icon, "bluetooth-disabled", "off icon")
 eq(p.text, "", "no count when off")
 p = view.panel(none, {count = true})
@@ -220,6 +224,7 @@ TEST_F(BluetoothTest, the_window_lists_the_devices_and_has_the_switches)
 {
     EXPECT_TRUE(run(R"LUA(
 local view = require("view")
+local bluez_clean = require("bluez").clean
 local calls = {}
 local ui = {on = {
     power = function(on) calls[#calls + 1] = "power " .. tostring(on) end,
@@ -251,6 +256,8 @@ eq(utf8.len(long.sections[2].rows[1].label), 41, "a long name is cut after 40 ch
 eq(devices.rows[2].value, "", "nothing to say")
 eq(view.shorten("abc", 5), "abc", "a short name stays")
 eq(view.shorten("abcdef", 5), "abcde…", "a long name is cut")
+eq(view.shorten("ab\255\255\255\255", 5), "ab\255\255\255…", "bytes that are not text are cut by bytes")
+eq(bluez_clean("ab\255c"), "ab?c", "bytes that are not text are not kept")
 eq(devices.rows[3].value, "15 %", "the battery of a device that is not connected")
 yes(not devices.rows[3].marked, "not marked")
 devices.rows[2].on_click()
@@ -291,8 +298,12 @@ yes(window.sections[2].rows[1].dim, "nothing to do on it")
 
 -- no controller
 window = view.popup(nil, ui)
-eq(window.subtitle, "Not available", "no controller")
-eq(window.sections[1].rows[1].label, "There is no Bluetooth controller", "said")
+eq(window.subtitle, "Not Available", "nothing to show")
+eq(window.sections[1].rows[1].label, "Bluetooth is not available", "said")
+ui.reason = "There is no Bluetooth controller"
+window = view.popup(nil, ui)
+eq(window.sections[1].rows[1].label, "There is no Bluetooth controller", "the reason")
+ui.reason = nil
 done()
 )LUA"));
 }
@@ -351,14 +362,61 @@ end)
     }
     lines.clear();
     {
-        const EnvVar none("FAKE_SHOW", "show-none.txt");
+        const EnvVar waiting("FAKE_SHOW", "show-waiting.txt");
         EXPECT_TRUE(run(R"LUA(
-require("bluez").read(function(state)
-    eq(state, nil, "no controller")
+require("bluez").read(function(state, reason)
+    eq(state, nil, "no service")
+    eq(reason, "The Bluetooth service (bluetoothd) does not answer", "the reason")
     done()
 end)
 )LUA"));
     }
+    lines.clear();
+    {
+        const EnvVar none("FAKE_SHOW", "show-none.txt");
+        EXPECT_TRUE(run(R"LUA(
+require("bluez").read(function(state, reason)
+    eq(state, nil, "no controller")
+    eq(reason, "There is no Bluetooth controller", "the reason")
+    done()
+end)
+)LUA"));
+    }
+}
+
+TEST_F(BluetoothTest, devices_with_the_same_name_keep_their_order)
+{
+    const fs::path root = tree.path / "fake";
+    make_program(root / "bin");
+    const fs::path calls = root / "calls.txt";
+    const EnvVar path("PATH", (root / "bin").string() + ":" + getenv("PATH"));
+    const EnvVar log("FAKE_CALLS", calls.string());
+    const EnvVar twins("FAKE_DEVICES", "twins");
+    EXPECT_TRUE(run(R"LUA(
+require("bluez").read(function(state)
+    eq(#state.devices, 2, "two devices")
+    eq(state.devices[1].address, "AA:BB:CC:00:00:06", "by the address")
+    eq(state.devices[2].address, "AA:BB:CC:00:00:07", "then the next")
+    done()
+end)
+)LUA"));
+}
+
+TEST_F(BluetoothTest, a_list_of_devices_that_failed_is_not_an_empty_list)
+{
+    const fs::path root = tree.path / "fake";
+    make_program(root / "bin");
+    const fs::path calls = root / "calls.txt";
+    const EnvVar path("PATH", (root / "bin").string() + ":" + getenv("PATH"));
+    const EnvVar log("FAKE_CALLS", calls.string());
+    const EnvVar status("FAKE_DEVICES_STATUS", "1");
+    EXPECT_TRUE(run(R"LUA(
+require("bluez").read(function(state, reason)
+    eq(state, nil, "no state")
+    eq(reason, "bluetoothctl did not list the devices", "the reason")
+    done()
+end)
+)LUA"));
 }
 
 TEST_F(BluetoothTest, the_changes_are_commands_with_an_address_that_is_checked)
@@ -417,7 +475,7 @@ end)
 )LUA"));
 }
 
-TEST_F(BluetoothTest, the_plugin_shows_a_button_only_with_a_controller)
+TEST_F(BluetoothTest, the_plugin_shows_a_button_and_looks_at_the_controller)
 {
     const fs::path root = tree.path / "fake";
     make_program(root / "bin");
@@ -446,7 +504,7 @@ TEST_F(BluetoothTest, the_plugin_shows_a_button_only_with_a_controller)
     EXPECT_EQ(panel_children(), before); // stopped: the button is gone
 }
 
-TEST_F(BluetoothTest, without_a_controller_there_is_no_button)
+TEST_F(BluetoothTest, without_a_controller_the_button_is_grey)
 {
     const fs::path root = tree.path / "fake";
     make_program(root / "bin");
@@ -462,14 +520,15 @@ TEST_F(BluetoothTest, without_a_controller_there_is_no_button)
     const size_t before = panel_children();
     PluginHost host(services);
     host.apply(tree.find(), config);
-    EXPECT_FALSE(
-            loop.run_until([&] { return panel_children() > before; }, 400ms));
+    // the button is there, so it is seen that the plugin runs
+    EXPECT_TRUE(loop.run_until([&] { return panel_children() > before; }));
     EXPECT_NE(slurp(calls).find("show\n"), std::string::npos);
     EXPECT_EQ(host.error_of("bt"), "");
     host.stop();
 }
 
-TEST_F(BluetoothTest, without_bluetoothctl_the_plugin_says_so_and_does_nothing)
+TEST_F(BluetoothTest,
+       without_bluetoothctl_the_button_is_grey_and_the_log_says_why)
 {
     const fs::path empty = tree.path / "nobin";
     fs::create_directories(empty);
@@ -482,10 +541,38 @@ TEST_F(BluetoothTest, without_bluetoothctl_the_plugin_says_so_and_does_nothing)
     const size_t before = panel_children();
     PluginHost host(services);
     host.apply(tree.find(), config);
-    loop.run_until([&] { return false; }, 200ms);
+    EXPECT_TRUE(loop.run_until([&] { return panel_children() > before; }));
     EXPECT_TRUE(logged("bluetoothctl (BlueZ) is not installed"));
     EXPECT_EQ(host.error_of("bt"), "");
-    EXPECT_EQ(panel_children(), before);
+    host.stop();
+}
+
+TEST_F(BluetoothTest,
+       a_click_on_the_grey_button_opens_the_window_with_the_reason)
+{
+    const fs::path empty = tree.path / "nobin";
+    fs::create_directories(empty);
+    const EnvVar path("PATH", empty.string());
+    tree.add("bt", "tiny.log('replaced below')");
+    for (const auto& entry : fs::directory_iterator(source)) {
+        fs::copy_file(entry.path(), tree.path / "bt" / entry.path().filename(),
+                      fs::copy_options::overwrite_existing);
+    }
+    const auto before = children_of(panel.get_window());
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    const auto after = children_of(panel.get_window());
+    ASSERT_EQ(after.size(), before.size() + 1);
+    XEvent release = make_event(ButtonRelease);
+    release.xbutton.button = Button1;
+    send(after.back(), make_event(EnterNotify));
+    send(after.back(), release);
+    // nothing is asked of a program that is not there, so the window stays
+    loop.run_until([&] { return false; }, 300ms);
+    EXPECT_EQ(host.error_of("bt"), "");
+    for (const std::string& line : lines) {
+        EXPECT_EQ(line.find("attempt to"), std::string::npos) << line;
+    }
     host.stop();
 }
 

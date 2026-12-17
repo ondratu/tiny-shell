@@ -19,8 +19,11 @@ view.NAME_LIMIT = 40  -- characters of the name of a device in the window
 
 -- A name is the choice of the device: not too long for the window
 function view.shorten(text, limit)
-    if utf8.len(text) and utf8.len(text) > limit then
+    local length = utf8.len(text)
+    if length and length > limit then
         return text:sub(1, utf8.offset(text, limit + 1) - 1) .. "…"
+    elseif not length and #text > limit then -- not UTF-8: by the bytes
+        return text:sub(1, limit) .. "…"
     end
     return text
 end
@@ -43,19 +46,20 @@ local function count_connected(state)
     return count
 end
 
--- The icon and the text of the panel; not visible without a controller
+-- The icon, the dimmed icon under it and the text of the panel; without a
+-- state (nothing to show) only the dimmed icon
 function view.panel(state, options)
-    if not state then
-        return {visible = false}
+    if not state then -- grey: the icon is only drawn dimmed
+        return {under = ON, text = ""}
     end
     local count = count_connected(state)
     local text = (options and options.count and state.powered and count > 0) and tostring(count) or ""
-    return {visible = true, icon = state.powered and ON or OFF, text = text}
+    return {icon = state.powered and ON or OFF, text = text}
 end
 
 local function summary(state)
     if not state then
-        return "Not available"
+        return "Not Available"
     elseif not state.powered then
         return "Off"
     end
@@ -111,10 +115,10 @@ function view.popup(state, ui, has_icon)
         sections[#sections + 1] = {heading = "Devices", rows = rows}
     end
     if not state then
-        sections[#sections + 1] = {rows = {{label = "There is no Bluetooth controller", dim = true}}}
+        sections[#sections + 1] = {rows = {{label = ui.reason or "Bluetooth is not available", dim = true}}}
     end
     return {
-        icon = (state and state.powered) and ON or OFF,
+        icon = state and (state.powered and ON or OFF) or ON,
         title = "Bluetooth", subtitle = summary(state),
         sections = sections,
     }

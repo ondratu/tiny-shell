@@ -1,0 +1,2 @@
+Device AA:BB:CC:00:00:07 Twin
+Device AA:BB:CC:00:00:06 Twin
