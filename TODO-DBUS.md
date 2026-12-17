@@ -16,20 +16,21 @@ The base (`lib/dbus/`, `make DBUS=auto|yes|no`, see
 [doc/developers/architecture.md](doc/developers/architecture.md#d-bus)), logind
 (the lock before a sleep, `loginctl lock-session`, the power items of the main
 menu), the status icons of applications (StatusNotifierItem and
-`com.canonical.dbusmenu`) and `org.freedesktop.ScreenSaver` (`Inhibit` and
-`UnInhibit`, see [doc/configuration.md](doc/configuration.md#videos-and-presentations)).
+`com.canonical.dbusmenu`), `org.freedesktop.ScreenSaver` (`Inhibit` and
+`UnInhibit`, see [doc/configuration.md](doc/configuration.md#videos-and-presentations))
+and `org.freedesktop.Notifications` (the cards, the list with the calendar,
+do not disturb; what is left is below).
 
 ## Order of work
 
-1. **`org.freedesktop.Notifications`**: done, see below for what is left.
-2. **`org.freedesktop.Application` activation** in the launcher and the dock
+1. **`org.freedesktop.Application` activation** in the launcher and the dock
    (`DBusActivatable=true`).
-3. **The D-Bus binding of the Lua plugins** (see TODO), then the network plugin
+2. **The D-Bus binding of the Lua plugins** (see TODO), then the network plugin
    over NetworkManager.
-4. **`org.freedesktop.portal.Settings`** (`color-scheme`) after the switching of
+3. **`org.freedesktop.portal.Settings`** (`color-scheme`) after the switching of
    themes is done.
 
-Item 2 is in todo.txt. The others wait until they are needed.
+Item 1 is in todo.txt. The others wait until they are needed.
 
 ## D-Bus services
 
@@ -44,23 +45,20 @@ Item 2 is in todo.txt. The others wait until they are needed.
   other way.
 
 ### Notifications (`org.freedesktop.Notifications`)
-Done: `NotificationService` (`Notify`, `CloseNotification`,
-`GetCapabilities`, `GetServerInformation`, `NotificationClosed`,
-`ActionInvoked`, `ActivationToken`), the cards in the corner (the icon and the
-name of the program, a cross, the summary in bold, the picture `image-data` or
-the icon `app_icon` from the theme), the buttons of the actions, the count
-beside the clock and the list that it opens. What is left:
-- Sounds. `image-path` stays unsupported on purpose: a program could name any
-  file of the user.
-- The look of the settings: where the cards are, how many, how long; do not
-  disturb.
+What is left:
+- Pictures from a path (`image-path`, a file in `app_icon`): a browser sends
+  the icon of the site. They are refused now, because a program could name any
+  file of the user; they need a limit (the size, the formats).
+- The look of the settings: where the cards are, how many, how long.
 - The `resident` hint and the `x-canonical-private-synchronous` style of
   replacing, `category` and `desktop-entry`.
 - Links in a body (`<a href>`); the markup is dropped now.
+- The state of do not disturb in the panel (a status icon at the right) and
+  after a restart of the shell.
 - It should also replace the balloon texts of the XEmbed tray
   (`BEGIN_MESSAGE`): modern applications do not use them.
-- The list opens as a menu; a window with the body of all the lines and the age
-  of them would read better.
+
+Sounds are not planned, see wont.md.
 
 ### Activation of applications (`org.freedesktop.Application`)
 - Applications with `DBusActivatable=true` in the desktop file are started by
