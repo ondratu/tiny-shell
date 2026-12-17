@@ -141,6 +141,26 @@ TEST_F(NotificationDialogTest, the_cross_of_a_card_keeps_it_open)
     EXPECT_EQ(attributes_of(dialog).map_state, IsViewable);
 }
 
+TEST_F(NotificationDialogTest, the_clear_of_a_group_keeps_it_open)
+{
+    std::vector<uint32_t> closed;
+    Notification one = note(7, "seven");
+    one.app_name = "Mail";
+    Notification two = note(8, "eight");
+    two.app_name = "Mail";
+    NotificationDialog dialog(today, WeekStart::Monday, {one, two});
+    dialog.on_clear_group = [&](const std::vector<uint32_t>& ids) {
+        closed = ids;
+    };
+    dialog.realize(root_window());
+    dialog.open_under(300, 30);
+
+    click(*dialog.list()->group_clear_button(0));
+
+    EXPECT_EQ(closed, (std::vector<uint32_t>{7, 8}));
+    EXPECT_EQ(attributes_of(dialog).map_state, IsViewable);
+}
+
 TEST_F(NotificationDialogTest, it_opens_under_a_button_and_stays_on_the_screen)
 {
     NotificationDialog dialog(today, WeekStart::Monday, {note(1, "one")});

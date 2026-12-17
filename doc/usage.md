@@ -138,7 +138,9 @@ with the list of the cards as they were at the left, with how long ago each came
 ("Mail · 3 h ago"): the newest 12, as many as fit the screen, and the calendar
 at the right. A click on a card does the same as a click on the
 popup, even after hours, and starts the program when it is not
-running; the cross dismisses it; "Dismiss all" dismisses everything. A
+running; the cross dismisses it; "Dismiss all" dismisses everything. The
+cards of a program that has more of them are together under a heading with the
+name and the count ("Mail (3)"), and its "Clear" dismisses just them. A
 program may keep a card on the screen until you close it (and does so for
 urgent ones). Another notification daemon (`dunst`, `mako`) that runs already
 keeps the name, and then the shell shows nothing and says so in its messages.

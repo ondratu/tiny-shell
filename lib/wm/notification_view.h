@@ -65,6 +65,10 @@ class NotificationCards {
     //! The name of the program is followed by how long ago the card came
     bool show_age = false;
 
+    //! The name of the program is in the heading of the card; a group of
+    //! cards has it once, in its own heading
+    bool show_name = true;
+
     //! The left of the cards in the host (0 when the host has only them)
     int x_offset = 0;
 
@@ -255,10 +259,21 @@ class NotificationListView {
     //! The line "Dismiss all" was clicked
     std::function<void()> on_clear;
 
+    //! The button "Clear" in the heading of a group was pressed; the ids of
+    //! the cards of the group in the list
+    std::function<void(const std::vector<uint32_t>& ids)> on_clear_group;
+
     //! The pictures of the cards, as of the popups
     std::function<NotificationPictures(const Notification&, int image_side,
                                        int app_side)>
             pictures;
+
+    //! The texts of the headings of the groups ("Mail (3)"), for the tests
+    std::vector<std::string> group_headings() const;
+
+    //! The button of the group number `group` (0 is the first), for the tests;
+    //! null when there is none
+    const tiny::LabelButton* group_clear_button(size_t group) const;
 
     //! The parts of the card number `card` (0 is the newest), for the tests;
     //! null when the card has none
@@ -291,9 +306,20 @@ class NotificationListView {
     const tiny::LabelButton* clear_button() const { return clear_line.get(); }
 
   private:
+    //! The heading of the cards of a program that has more of them
+    struct Group {
+        std::vector<uint32_t> ids;
+        std::unique_ptr<CardLine> title;
+        std::unique_ptr<CardLine> clear;
+    };
+
+    void add_group_heading(const std::string& name, size_t count, int left,
+                           int top, int wide);
+
     tiny::Container& host;
     std::vector<Notification> notes;
     NotificationCards cards;
+    std::vector<Group> groups;
     std::unique_ptr<tiny::Label> footer; //!< behind the button
     std::unique_ptr<tiny::LabelButton> clear_line;
 };

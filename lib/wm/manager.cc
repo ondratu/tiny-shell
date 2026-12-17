@@ -3313,10 +3313,13 @@ void Manager::open_notification_dialog()
         notification_dialog->on_action = wm_toasts.on_action;
         notification_dialog->pictures = wm_toasts.pictures;
         notification_dialog->on_clear = [shown] { shown->store().clear(); };
-        // the cross: the card goes, the dialog is made again without it, but
-        // not from its own click
-        notification_dialog->on_close = [this, shown](uint32_t id) {
-            shown->store().close(id, CloseReason::Dismissed);
+        // the cross or the clear of a group: the cards go, the dialog is made
+        // again without them, but not from its own click
+        const auto close_cards = [this,
+                                  shown](const std::vector<uint32_t>& ids) {
+            for (const uint32_t id : ids) {
+                shown->store().close(id, CloseReason::Dismissed);
+            }
             timers.cancel(notification_dialog_timer);
             notification_dialog_timer =
                     timers.after(std::chrono::milliseconds(0), [this] {
@@ -3328,6 +3331,10 @@ void Manager::open_notification_dialog()
                         }
                     });
         };
+        notification_dialog->on_close = [close_cards](uint32_t id) {
+            close_cards({id});
+        };
+        notification_dialog->on_clear_group = close_cards;
     }
     // the cards under the panel, within the work area of the monitor
     const tiny::Rect& area = work_areas.at(choice.primary);
