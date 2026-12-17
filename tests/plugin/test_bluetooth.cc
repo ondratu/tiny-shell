@@ -1607,9 +1607,9 @@ TEST_F(BluetoothBusTest, a_computer_without_a_bus_is_not_asked_at_every_look)
     fs::create_directories(empty);
     const EnvVar path("PATH", empty.string()); // no bluetoothctl either
     services.connect_bus = [this](BusType,
-                                  std::string& error) -> std::unique_ptr<Bus> {
+                                  std::string& reason) -> std::unique_ptr<Bus> {
         ++connects;
-        error = "no bus here";
+        reason = "no bus here";
         return nullptr;
     };
     start_plugin("for i = 1, 5 do tiny.after(50 * i, look) end");
