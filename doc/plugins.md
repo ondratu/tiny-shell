@@ -63,16 +63,21 @@ Settings: show the name of the Wi-Fi, seconds between the checks.
 
 The icon shows whether Bluetooth is on. A click opens a switch and the paired
 devices with the battery of those that tell it; a click on a device connects it
-or disconnects it. When there is nothing to show (no controller, no BlueZ,
-the service is not running) the icon is grey, and the window says "Not
-Available" and why.
+or disconnects it. While the window is open the controller looks for new
+devices (for a minute), and they are listed under "Nearby": a click on one pairs
+it, trusts it and connects it. A device that asks for a PIN or a code can't be
+paired here yet: pair it with `bluetoothctl` or the tool of your system, and it
+shows in the list. When there is nothing to show (no controller, no BlueZ, the
+service is not running) the icon is grey, and the window says "Not Available"
+and why.
 
-It runs `bluetoothctl` of BlueZ, so it works where BlueZ does, which is Linux.
-The BSD systems have other Bluetooth stacks, so the icon is grey there.
-Pairing a new device is not in it: pair with `bluetoothctl` or the tool of your
-system, and the device shows in the list.
+It works where BlueZ does, which is Linux; the list follows the devices as they
+change. A computer without D-Bus uses `bluetoothctl` and looks every few
+seconds, and does not look for new devices. The BSD systems have other
+Bluetooth stacks, so the icon is grey there.
 
-Settings: show the number of connected devices, seconds between the checks.
+Settings: show the number of connected devices, seconds between the checks (for
+a computer without D-Bus).
 
 ## The system monitor
 

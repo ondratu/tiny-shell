@@ -114,6 +114,22 @@ function view.popup(state, ui, has_icon)
         end
         sections[#sections + 1] = {heading = "Devices", rows = rows}
     end
+    -- the devices around that are not paired, when the controller looks for them
+    if state and state.powered and state.nearby then
+        local rows = {}
+        for _, device in ipairs(state.nearby) do
+            rows[#rows + 1] = {
+                icon = device_icon(device, has_icon), label = view.shorten(device.name, view.NAME_LIMIT),
+                value = "Pair", id = "nearby:" .. device.address,
+                dim = ui.busy or nil,
+                on_click = (not ui.busy) and function() ui.on.pair(device) end or nil,
+            }
+        end
+        if #rows == 0 then
+            rows[1] = {label = state.discovering and "Looking for devices…" or "No new devices found", dim = true}
+        end
+        sections[#sections + 1] = {heading = "Nearby", rows = rows}
+    end
     if not state then
         sections[#sections + 1] = {rows = {{label = ui.reason or "Bluetooth is not available", dim = true}}}
     end
