@@ -1,6 +1,7 @@
 #include "wm/notification_dialog.h"
 
 #include <algorithm>
+#include <string>
 
 #include "wm/shell_theme.h"
 
@@ -11,21 +12,28 @@ namespace {
 //! Between the cards and the calendar: the color of the border shows through
 constexpr int pane_gap = 2;
 
+std::string quiet_text(bool on)
+{
+    return on ? "[x] Do not disturb" : "[ ] Do not disturb";
+}
+
 } // namespace
 
 NotificationDialog::NotificationDialog(const CalendarDate& today,
                                        WeekStart start,
-                                       std::vector<Notification> notes):
+                                       std::vector<Notification> notes,
+                                       bool with_notifications):
     tiny::Popover(CalendarView::width_of(today, start) +
-                          (notes.empty()
-                                   ? 0
-                                   : NotificationListView::width() + pane_gap),
+                          (with_notifications
+                                   ? NotificationListView::width() + pane_gap
+                                   : 0),
                   /* set by realize() */ 1),
-    calendar_view(*this, today, start)
+    calendar_view(*this, today, start),
+    with_column(with_notifications)
 {
     name = "wm_notification_dialog";
     set_style_override(&shell_theme.panel_widgets);
-    if (notes.empty()) {
+    if (notes.empty() || !with_notifications) {
         return;
     }
     list_view = std::make_unique<NotificationListView>(*this, std::move(notes));
@@ -83,11 +91,32 @@ void NotificationDialog::realize(::Window parent_arg, int x, int y)
                      : XDisplayHeight(display, XDefaultScreen(display)) -
                                4 * line;
 
+    // the column of the notifications: the switch, then the cards
     int list_height = 0;
     int calendar_left = 0;
-    if (list_view) {
-        list_height = list_view->build(0, 0, room_left);
-        calendar_left = NotificationListView::width() + pane_gap;
+    if (with_column) {
+        const int wide = NotificationListView::width();
+        quiet_switch = std::make_unique<tiny::LabelButton>(wide, line,
+                                                           quiet_text(quiet));
+        quiet_switch->on_click.connect([this](const XEvent&) {
+            quiet = !quiet;
+            quiet_switch->set_text(quiet_text(quiet));
+            if (on_quiet) {
+                on_quiet(quiet);
+            }
+        });
+        add(quiet_switch.get(), 0, 0);
+        // `add` gives the style of the dialog
+        quiet_switch->set_style_override(&shell_theme.panel_widgets);
+        quiet_switch->set_events();
+        list_height = line;
+        if (list_view) {
+            // the gap between the switch and the cards is the border
+            list_height += pane_gap;
+            list_height += list_view->build(
+                    0, list_height, std::max(0, room_left - list_height));
+        }
+        calendar_left = wide + pane_gap;
     }
     // the calendar keeps the color of a popup, the gaps between the cards
     // (and between the panes) have the color of the border
@@ -98,7 +127,7 @@ void NotificationDialog::realize(::Window parent_arg, int x, int y)
     const int calendar_height = calendar_view.build(calendar_left, 0);
     const int total = std::max(calendar_height, list_height);
     calendar_ground->resize(calendar_width, total);
-    if (list_view && list_height < total) {
+    if (with_column && list_height < total) {
         // under the cards the dialog has the color of a popup, not of a gap
         list_ground = std::make_unique<tiny::Label>(
                 NotificationListView::width(), total - list_height);

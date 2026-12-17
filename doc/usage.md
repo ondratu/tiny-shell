@@ -142,7 +142,10 @@ running; the cross dismisses it; "Dismiss all" dismisses everything. The
 cards of a program that has more of them are together under a heading with the
 name and the count ("Mail (3)"); its "Clear" dismisses just them. More than
 three cards of a program are folded to the newest one; a click on the name
-opens or folds the group. A
+opens or folds the group. The
+switch "Do not disturb" at the top of the list stops the popups: the
+notifications wait in the list, only the urgent ones still appear. It is on
+until you switch it off or the shell ends. A
 program may keep a card on the screen until you close it (and does so for
 urgent ones). Another notification daemon (`dunst`, `mako`) that runs already
 keeps the name, and then the shell shows nothing and says so in its messages.

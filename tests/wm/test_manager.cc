@@ -10186,6 +10186,57 @@ TEST_F(NotificationManagerTest, the_clear_of_a_group_dismisses_its_cards)
     EXPECT_EQ(manager->get_notification_dialog()->list()->size(), 1u);
 }
 
+TEST_F(NotificationManagerTest, the_switch_of_do_not_disturb_ends_the_popups)
+{
+    start_with_center();
+    center->add("popup");
+    settle();
+    ASSERT_EQ(manager->get_notification_toasts().shown().size(), 1u);
+
+    // the dialog is there without notifications as well
+    manager->wm_notifications->on_open();
+    ASSERT_NE(manager->get_notification_dialog(), nullptr);
+    ASSERT_NE(manager->get_notification_dialog()->quiet_button(), nullptr);
+    manager->notification_dialog->on_quiet(true);
+    EXPECT_TRUE(center->notifications.quiet());
+    center->on_changed(); // the service tells it when a popup goes
+    manager->notification_dialog->unmap();
+    settle();
+
+    // the waiting notification and the count stay, the popup goes
+    EXPECT_TRUE(manager->get_notification_toasts().shown().empty());
+    EXPECT_EQ(center->notifications.count(), 1u);
+    center->add("while quiet");
+    settle();
+    EXPECT_TRUE(manager->get_notification_toasts().shown().empty());
+    EXPECT_EQ(manager->get_notification_counter()->get_text(),
+              tiny::wm::NotificationCounter::text_of(2));
+
+    // the dialog shows how it is
+    manager->wm_notifications->on_open();
+    EXPECT_EQ(manager->get_notification_dialog()->quiet_button()->get_text(),
+              "[x] Do not disturb");
+    manager->notification_dialog->on_quiet(false);
+    EXPECT_FALSE(center->notifications.quiet());
+    manager->notification_dialog->unmap();
+    center->add("again");
+    settle();
+    EXPECT_EQ(manager->get_notification_toasts().shown().size(), 1u);
+}
+
+TEST_F(NotificationManagerTest, do_not_disturb_is_kept_for_a_new_center)
+{
+    start_with_center();
+    manager->wm_notifications->on_open();
+    manager->notification_dialog->on_quiet(true);
+    manager->notification_dialog->unmap();
+
+    auto made = std::make_unique<FakeCenter>();
+    FakeCenter* other = made.get();
+    manager->set_notification_center(std::move(made));
+    EXPECT_TRUE(other->notifications.quiet());
+}
+
 TEST_F(NotificationManagerTest, the_heading_of_a_group_folds_it_and_opens_it)
 {
     start_with_center();

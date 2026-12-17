@@ -908,6 +908,8 @@ class Manager : public tiny::Object {
     std::unique_ptr<ClockLabel> wm_clock; //!< null: no clock
     WeekStart week_start = WeekStart::Monday;
     NotificationCount notification_count = NotificationCount::Auto;
+    //! "Do not disturb": the notifications come without popups
+    bool notifications_quiet = false;
     tiny::Timers::Id clock_timer = 0;
     std::unique_ptr<XkbGroups> xkb; //!< the layouts of the keyboard
     std::unique_ptr<KeyboardIndicator> wm_keyboard; //!< null: not shown

@@ -44,7 +44,7 @@ class NotificationDialogTest : public ::testing::Test {
 
 TEST_F(NotificationDialogTest, without_notifications_it_is_only_the_calendar)
 {
-    NotificationDialog dialog(today, WeekStart::Monday, {});
+    NotificationDialog dialog(today, WeekStart::Monday, {}, false);
     dialog.realize(root_window());
 
     EXPECT_EQ(dialog.list(), nullptr);
@@ -52,6 +52,49 @@ TEST_F(NotificationDialogTest, without_notifications_it_is_only_the_calendar)
     EXPECT_EQ(dialog.get_width(), dialog.calendar().width());
     EXPECT_LT(x_of(*dialog.calendar().previous_button()),
               dialog.calendar().width());
+}
+
+TEST_F(NotificationDialogTest, without_cards_the_switch_is_left_of_the_calendar)
+{
+    NotificationDialog dialog(today, WeekStart::Monday, {});
+    dialog.realize(root_window());
+
+    EXPECT_EQ(dialog.list(), nullptr);
+    ASSERT_NE(dialog.quiet_button(), nullptr);
+    EXPECT_EQ(dialog.quiet_button()->get_text(), "[ ] Do not disturb");
+    EXPECT_EQ(dialog.get_width(),
+              NotificationListView::width() + 2 + dialog.calendar().width());
+    EXPECT_LT(x_of(*dialog.quiet_button()),
+              x_of(*dialog.calendar().previous_button()));
+}
+
+TEST_F(NotificationDialogTest, the_switch_flips_and_the_dialog_stays)
+{
+    NotificationDialog dialog(today, WeekStart::Monday, {note(1, "one")});
+    std::vector<bool> values;
+    dialog.on_quiet = [&values](bool value) { values.push_back(value); };
+    dialog.realize(root_window());
+    dialog.open_under(200, 30);
+    ASSERT_NE(dialog.quiet_button(), nullptr);
+
+    click(*dialog.quiet_button());
+    EXPECT_EQ(dialog.quiet_button()->get_text(), "[x] Do not disturb");
+    click(*dialog.quiet_button());
+    EXPECT_EQ(dialog.quiet_button()->get_text(), "[ ] Do not disturb");
+    EXPECT_EQ(values, (std::vector<bool>{true, false}));
+    EXPECT_EQ(attributes_of(dialog).map_state, IsViewable);
+}
+
+TEST_F(NotificationDialogTest, the_switch_is_over_the_cards)
+{
+    NotificationDialog dialog(today, WeekStart::Monday, {note(1, "one")});
+    dialog.set_quiet(true);
+    dialog.realize(root_window());
+
+    ASSERT_NE(dialog.list(), nullptr);
+    EXPECT_EQ(dialog.quiet_button()->get_text(), "[x] Do not disturb");
+    EXPECT_LT(attributes_of(*dialog.quiet_button()).y,
+              attributes_of(*dialog.list()->header(0)).y);
 }
 
 TEST_F(NotificationDialogTest, the_notifications_are_left_of_the_calendar)
