@@ -45,17 +45,9 @@ Item 1 is in todo.txt. The others wait until they are needed.
   other way.
 
 ### Notifications (`org.freedesktop.Notifications`)
-What is left:
-- Pictures from a path (`image-path`, a file in `app_icon`): a browser sends
-  the icon of the site. They are refused now, because a program could name any
-  file of the user; they need a limit (the size, the formats).
-- The look of the settings: where the cards are, how many, how long.
-- The `resident` hint and the `x-canonical-private-synchronous` style of
-  replacing, `category` and `desktop-entry`.
-- Links in a body (`<a href>`); the markup is dropped now.
-- It should also replace the balloon texts of the XEmbed tray
-  (`BEGIN_MESSAGE`): modern applications do not use them.
-
+What is left: pictures from a path (`image-path`, a file in `app_icon`): a
+browser sends the icon of the site. They are refused now, because a program
+could name any file of the user; they need a limit (the size, the formats).
 Sounds are not planned, see wont.md.
 
 ### Activation of applications (`org.freedesktop.Application`)
