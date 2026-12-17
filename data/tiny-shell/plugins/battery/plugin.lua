@@ -1,8 +1,13 @@
--- The battery in the panel. The charge is read where the system keeps it:
--- /sys/class/power_supply on Linux, sysctl on FreeBSD, apm on OpenBSD,
--- envstat on NetBSD. A computer without a battery shows nothing.
+-- The battery in the panel. UPower tells the charge and its changes when it is
+-- on the system bus (upower.lua); else the charge is read where the system
+-- keeps it: /sys/class/power_supply on Linux, sysctl on FreeBSD, apm on
+-- OpenBSD, envstat on NetBSD, every `interval` seconds. A computer without a
+-- battery shows nothing. A low charge is told on the screen (alert.lua).
 --
 -- info = {percent = 0..100, state = "charging" | "discharging" | "full"}
+
+local alert = require("alert")
+local upower = require("upower")
 
 local widget
 local current -- the last info, nil without a battery
@@ -100,6 +105,10 @@ local readers = {
     netbsd = read_netbsd,
 }
 local read = readers[tiny.platform]
+if not read then
+    tiny.log("no battery reader for " .. tiny.platform)
+    read = function(done) done(nil) end
+end
 
 local HIGH = 85 -- from this charge the icon is full
 
@@ -160,27 +169,111 @@ local function show(info)
     end
 end
 
-local function update()
-    read(show)
+-- UPower: asked first while there is a bus; a computer that has none (or has
+-- no UPower) is read as before, and UPower is tried again after a while
+local SAFETY = 300 -- seconds between the looks while UPower tells the changes
+local RETRY = 600  -- seconds until UPower is tried again after it did not answer
+
+local bus          -- the system bus; nil when there is none or it was lost
+local watching     -- the subscription to the changes of UPower
+local retry_at = 0 -- before this time (os.time) UPower is not asked
+local told         -- the level of the warning that was shown last
+local telling = false -- UPower answered the last look, so it tells the changes
+local update
+
+local function drop_bus()
+    if watching then
+        pcall(watching.cancel, watching)
+    end
+    bus, watching = nil, nil
 end
 
-local timer
-local function start()
+-- The bus that has UPower's changes followed, or nil
+local function upower_bus()
+    if os.time() < retry_at then
+        return nil
+    end
+    if not bus then
+        bus = tiny.dbus.system()
+        if not bus then
+            retry_at = os.time() + RETRY
+            return nil
+        end
+    end
+    if not watching then
+        -- a signal comes from UPower itself: it is there, whatever it did before
+        local ok, handle = pcall(upower.watch, bus, function()
+            retry_at = 0
+            update()
+        end)
+        if not ok then -- the bus was lost since it was given
+            drop_bus()
+            return nil
+        end
+        watching = handle
+    end
+    return bus
+end
+
+local function look(done)
+    local connection = upower_bus()
+    if not connection then
+        telling = false
+        return read(done)
+    end
+    upower.read(connection, function(ok, info, lost)
+        telling = ok
+        if ok then
+            return done(info)
+        end
+        if lost then
+            drop_bus() -- the next look asks for a new bus at once
+        else
+            retry_at = os.time() + RETRY
+        end
+        read(done)
+    end)
+end
+
+-- Tells a low charge on the screen once, and again when it is lower
+local function warn(info)
+    local level = alert.level(info)
+    if tiny.setting("warn") and alert.worse(told, level) then
+        local content = alert.content(level, info)
+        content.icon = level_icon(info)
+        content.time = 6000
+        tiny.osd(content)
+    end
+    told = level
+end
+
+local timer, timer_period
+-- The pace of the looks: slow only while UPower answers and tells what changes
+local function retime()
+    local period = (telling and math.max(interval, SAFETY) or interval) * 1000
+    if timer and period == timer_period then
+        return
+    end
     if timer then
         timer:cancel()
     end
-    interval = tiny.setting("interval")
-    timer = tiny.every(interval * 1000, update)
+    timer_period = period
+    timer = tiny.every(period, function() update() end)
 end
 
-if not read then
-    tiny.log("no battery reader for " .. tiny.platform)
-else
-    -- a new setting changes the text and the pace without a new start
-    tiny.on_config(function()
-        start()
-        update()
+function update()
+    look(function(info)
+        show(info)
+        warn(info)
+        retime()
     end)
-    start()
-    update()
 end
+
+-- a new setting changes the text and the pace without a new start
+tiny.on_config(function()
+    interval = tiny.setting("interval")
+    retime()
+    update()
+end)
+retime()
+update()
