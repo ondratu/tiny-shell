@@ -1,0 +1,2 @@
+Attempting to connect to 20:64:DE:19:A0:01
+Failed to connect: org.bluez.Error.Failed
