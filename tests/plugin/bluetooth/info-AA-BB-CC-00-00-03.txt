@@ -1,0 +1,8 @@
+Device AA:BB:CC:00:00:03 (public)
+	Name: Old Keyboard
+	Alias: Old Keyboard
+	Icon: input-keyboard
+	Paired: yes
+	Trusted: no
+	Connected: no
+	Battery Percentage: 0x14 (20)

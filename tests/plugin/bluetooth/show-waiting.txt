@@ -1,0 +1,1 @@
+[1;39mWaiting to connect to bluetoothd...[0m

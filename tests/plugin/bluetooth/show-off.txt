@@ -1,0 +1,14 @@
+Controller 00:11:22:33:44:55 (public)
+	Name: laptop
+	Alias: laptop
+	Class: 0x006c010c (7078156)
+	Powered: no
+	PowerState: off
+	Discoverable: no
+	Pairable: no
+	UUID: Audio Sink                (0000110b-0000-1000-8000-00805f9b34fb)
+	Modalias: usb:v1D6Bp0246d0558
+	Discovering: no
+	Roles: central
+Advertising Features:
+	ActiveInstances: 0x00 (0)

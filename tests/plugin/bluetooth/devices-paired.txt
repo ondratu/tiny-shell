@@ -1,0 +1,7 @@
+[0;94m[NEW][0m Device 20:64:DE:19:A0:01 JBL Headphones
+Device 20:64:DE:19:A0:01 JBL Headphones
+Device AA:BB:CC:00:00:02 Mouse
+Device AA:BB:CC:00:00:03 Old Keyboard
+Device AA:BB:CC:00:00:04 Phone
+Device AA:BB:CC:00:00:05 Gone
+Device not-an-address Bad
