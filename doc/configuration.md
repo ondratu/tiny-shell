@@ -220,7 +220,7 @@ opens from the clock in any case. "Do Not Disturb" is kept in
 `[panel] order` is a list of ids of plugins, the one nearest to the right edge
 first, for example `order = volume;battery;weather`; `tiny-settings` writes it
 when a plugin is switched. Plugins that are not listed follow: battery, volume,
-network, brightness and theme in this order, then the others by their ids. The
+network, bluetooth, brightness and theme in this order, then the others by their ids. The
 status icons stay together whatever the order says.
 
 ## Settings for GTK and Qt (XSETTINGS)

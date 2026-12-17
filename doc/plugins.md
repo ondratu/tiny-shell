@@ -1,12 +1,13 @@
 # Plugins
 
 Plugins add small things to the panel. They are written in
-[Lua](https://www.lua.org/), and seven come with tiny-shell:
+[Lua](https://www.lua.org/), and eight come with tiny-shell:
 
 | Plugin | What it shows | On by default |
 | ------ | ------------- | ------------- |
 | [Battery](#the-battery) | the charge of the battery | yes |
 | [Network](#the-network) | the connection, the Wi-Fi networks | yes |
+| [Bluetooth](#the-bluetooth) | the paired devices, connecting them | yes |
 | [System monitor](#the-system-monitor) | the processor, the memory, the swap, the network | no |
 | [Volume](#the-volume) | the volume and a mixer | yes |
 | [Brightness](#the-brightness) | the brightness of the screen | yes |
@@ -16,7 +17,8 @@ Plugins add small things to the panel. They are written in
 Where they are in the panel, and in which order, is described in
 [The panel](usage.md#the-panel).
 
-They work on Linux, FreeBSD, OpenBSD and NetBSD. How to write your own is in
+They work on Linux, FreeBSD, OpenBSD and NetBSD, except the bluetooth one, which
+needs BlueZ and so Linux. How to write your own is in
 [Writing plugins](developers/plugins.md).
 
 ## The battery
@@ -48,6 +50,22 @@ on a network connects to it and asks for a password when it needs one.
 Not supported yet: hidden networks, enterprise login (802.1X), VPN.
 
 Settings: show the name of the Wi-Fi, seconds between the checks.
+
+## The bluetooth
+
+![Bluetooth in the panel and its window, the light style](static/screenshots/plugin-bluetooth-light.png)
+![Bluetooth in the panel and its window, the dark style](static/screenshots/plugin-bluetooth-dark.png)
+
+The icon shows whether Bluetooth is on. A click opens a switch and the paired
+devices with the battery of those that tell it; a click on a device connects it
+or disconnects it. A computer without a Bluetooth controller shows nothing.
+
+It runs `bluetoothctl` of BlueZ, so it works where BlueZ does, which is Linux.
+The BSD systems have other Bluetooth stacks, so the plugin shows nothing there.
+Pairing a new device is not in it: pair with `bluetoothctl` or the tool of your
+system, and the device shows in the list.
+
+Settings: show the number of connected devices, seconds between the checks.
 
 ## The system monitor
 

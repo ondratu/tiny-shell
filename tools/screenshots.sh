@@ -106,6 +106,31 @@ case "$*" in
 *"radio wifi"*) echo enabled ;;
 esac
 FAKE
+# The bluetooth plugin: a `bluetoothctl` that has no controller, so the button
+# is not in the other pictures (and the devices of this machine are never
+# shown); the picture of the plugin makes the flag file, and then it has a
+# controller with three paired devices
+BT_FLAG=$WORK/bluetooth-on
+export BT_FLAG
+cat >"$WORK/bin/bluetoothctl" <<'FAKE'
+#!/bin/sh
+[ -e "$BT_FLAG" ] || { echo 'No default controller available'; exit 0; }
+case "$1" in
+show) printf 'Controller 00:11:22:33:44:55 (public)\n\tName: laptop\n\tPowered: yes\n' ;;
+devices)
+    echo 'Device 00:11:22:00:00:01 Headphones'
+    echo 'Device 00:11:22:00:00:02 Mouse'
+    echo 'Device 00:11:22:00:00:03 Phone' ;;
+info)
+    case "$2" in
+    *:01) printf 'Device %s (public)\n\tAlias: Headphones\n\tIcon: audio-headset\n\tPaired: yes\n\tConnected: yes\n\tBattery Percentage: 0x55 (85)\n' "$2" ;;
+    *:02) printf 'Device %s (random)\n\tAlias: Mouse\n\tIcon: input-mouse\n\tPaired: yes\n\tConnected: yes\n\tBattery Percentage: 0x3c (60)\n' "$2" ;;
+    *) printf 'Device %s (public)\n\tAlias: Phone\n\tIcon: phone\n\tPaired: yes\n\tConnected: no\n' "$2" ;;
+    esac ;;
+esac
+FAKE
+chmod +x "$WORK/bin/bluetoothctl"
+
 # The volume plugin: a `pactl` that tells of the same sound everywhere
 cat >"$WORK/bin/pactl" <<'FAKE'
 #!/bin/sh
@@ -376,6 +401,22 @@ enabled = no
 enabled = no
 '
 plugin_shots network 360x606+1080+0 1425
+
+# The bluetooth plugin: a controller that is on, with a headset and a mouse
+# connected and a phone that is paired
+: >"$BT_FLAG"
+EXTRA='
+[plugin.network]
+enabled = no
+
+[plugin.battery]
+enabled = no
+
+[plugin.volume]
+enabled = no
+'
+plugin_shots bluetooth 360x256+1080+0 1425
+rm -f "$BT_FLAG"
 
 EXTRA='
 [plugin.network]
