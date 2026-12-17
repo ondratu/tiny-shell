@@ -27,10 +27,15 @@ needs BlueZ and so Linux. How to write your own is in
 ![The battery in the panel and its window, the dark style](static/screenshots/plugin-battery-dark.png)
 
 The icon shows the charge, with a bolt while the computer is on mains; a click
-says whether it charges. A computer without a battery shows nothing. It needs
-`apm` on OpenBSD and `envstat` on NetBSD.
+says whether it charges. A computer without a battery shows nothing. A low
+charge is told on the screen once (and again when it gets lower), and not
+while the computer is on mains.
 
-Settings: show the percentage, seconds between the checks.
+It follows the changes at once when UPower is running; without it the charge is
+read every few seconds. It needs `apm` on OpenBSD and `envstat` on NetBSD.
+
+Settings: show the percentage, warn when the charge is low, seconds between the
+checks (they are for a computer without UPower).
 
 ## The network
 

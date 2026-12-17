@@ -1454,6 +1454,11 @@ TEST_F(HostTest, the_plugins_of_the_shell_are_good_and_start)
         EXPECT_FALSE(info.version.empty()) << info.id;
         all.plugins[info.id].enabled = true; // also the ones that are off
     }
+    // the computer of the test has a bus, but the plugins do not ask it
+    services.connect_bus = [](tiny::dbus::BusType, std::string& error) {
+        error = "no bus here";
+        return std::unique_ptr<tiny::dbus::Bus>();
+    };
     PluginHost host(services);
     host.apply(found, all);
     for (const PluginInfo& info : found) {
