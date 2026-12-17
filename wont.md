@@ -49,3 +49,11 @@ for coming back. Not to be mixed with todo.txt (the work) and backlog.md
   that takes no password, so they are set by somebody who reads the page about
   it, in the file. GNOME has no such settings in its Settings either.
 - **Back when:** a common system needs one of them for an ordinary setup.
+
+## Sounds of notifications
+
+- **Why not:** the hints `sound-file`, `sound-name` and `suppress-sound` need
+  a way to play a sound and a setting to turn it off, and the shell does not
+  need sounds. The notification is shown without the sound.
+- **Back when:** somebody needs it and it can be a plugin or a setting that is
+  off by default.

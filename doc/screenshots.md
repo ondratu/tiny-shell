@@ -27,9 +27,15 @@ A dark panel and dock over the light style:
 
 ## The calendar
 
-A click on the clock opens it, with the notifications at its left.
+A click on the clock opens it.
 
 ![The calendar that the clock opens](static/screenshots/calendar.png)
+
+## The notifications
+
+With notifications of programs the dialog has them at the left of the calendar.
+
+![The notifications and the calendar](static/screenshots/notifications.png)
 
 ## The window switcher
 

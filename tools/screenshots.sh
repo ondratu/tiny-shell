@@ -194,8 +194,8 @@ session() {
         >>"$XDG_CONFIG_HOME/tiny-shell.ini"
     # more sections of the configuration, for the plugins
     printf '%s' "$EXTRA" >>"$XDG_CONFIG_HOME/tiny-shell.ini"
-    # no bus of this machine: no items of logind in the menu, no status icons
-    DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent \
+    # no bus of this machine (but the one of `SESSION_BUS`): no items of logind in the menu, no status icons
+    DBUS_SESSION_BUS_ADDRESS=${SESSION_BUS:-unix:path=/nonexistent} \
         DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent build/tiny-shell &
     SHELL_PID=$!
     sleep 2
@@ -259,6 +259,30 @@ sleep 1
 crop calendar 340x375+550+0
 xdotool key Escape
 finish
+
+# The notifications: the shell has a bus of its own and programs that send
+# the notifications; the dialog of the clock shows them with the calendar
+dbus-daemon --session --nofork --print-address=3 3>"$WORK/bus" >/dev/null 2>&1 &
+PIDS="$PIDS $!"
+sleep 1
+SESSION_BUS=$(cat "$WORK/bus")
+session light
+notify() {
+    DBUS_SESSION_BUS_ADDRESS=$SESSION_BUS gdbus call --session \
+        --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+        --method org.freedesktop.Notifications.Notify "$1" 0 "$2" "$3" "$4" "[]" "{}" 0 >/dev/null
+}
+notify Mail mail-unread Newsletter "This week in X11"
+notify Mail mail-unread "Anna Nováková" "Are we still meeting at five?"
+notify Mail mail-unread "Jan Dvořák" "The invoice is attached"
+notify Updates software-update-available "3 updates are ready" "Open the software manager"
+sleep 8
+xdotool mousemove 720 14 click 1
+sleep 1
+crop notifications 760x456+340+0
+xdotool key Escape
+finish
+unset SESSION_BUS
 
 # The light theme with a dark panel and a dark dock, as they are set
 session light dark dark

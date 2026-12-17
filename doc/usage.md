@@ -120,39 +120,26 @@ same: `[desktop] hot_corner = show-desktop` (Panel & Dock in `tiny-settings`).
 
 ## Notifications of programs
 
-The shell shows the notifications of programs (`notify-send`, mail, chat,
-downloads): up to three cards in the middle under the panel, the newest on top. A
-card has the icon and the name of the program, a cross that dismisses the
-notification, the summary in bold and the first line of
-the text. A picture that the program sends, or its icon, is at the left. A
-click on a card brings back the window of the program (also a minimized one),
-tells the program (its default action, so a browser can choose the tab) and
-closes the card; a card may have buttons of its own. The program is found by
-the desktop file or the name it sends.
+The shell shows the notifications of programs (`notify-send`, mail, chat) as
+cards under the panel: up to three, the newest on top. A click on a card brings
+back the window of the program (and starts the program when it is not running),
+the cross dismisses it, and a card may have buttons of its own. A card goes away
+by itself, but the notification stays in the list, and the count `(3)` is in
+the panel beside the clock (`[panel] notifications` can show it always or
+never).
 
-A card goes away by itself after a few seconds, but the notification stays in
-the list, and the program is not told that it ended: the count `● 3` appears
-in the panel beside the clock (`[panel] notifications` can show it always or
-never). A click on it, or on the clock, opens a dialog
-with the list of the cards as they were at the left, with how long ago each came
-("Mail · 3 h ago"): up to 12 of the newest, as many as fit the screen, and the calendar
-at the right. A click on a card does the same as a click on the
-popup, even after hours, and starts the program when it is not
-running; the cross dismisses it; "Dismiss all" dismisses everything. The
-cards of a program that has more of them are together under a heading with the
-name and the count ("Mail (3)"); its "Clear" dismisses just them. More than
-three cards of a program are folded to the newest one; a click on the name
-opens or folds the group. The
-switch "Do not disturb" at the top of the list stops the popups: the
-notifications wait in the list, only the urgent ones still appear. It is on
-until you switch it off or the shell ends. A
-program may keep a card on the screen until you close it (and does so for
-urgent ones). Another notification daemon (`dunst`, `mako`) that runs already
-keeps the name, and then the shell shows nothing and says so in its messages.
+A click on the count or on the clock opens a dialog: the list of the
+notifications at the left, the calendar at the right
+([screenshot](screenshots.md#the-notifications)). The notifications of a
+program are together under its name ("Mail (3)") with the button "Clear"; more
+than three are folded to the newest, a click on the name opens them. "Dismiss
+All" dismisses everything. The switch "Do Not Disturb" at the top stops the
+cards, only the urgent ones still appear; it stays on until you switch it off or
+the shell ends.
 
-The text is shown as plain text: the markup of programs is left out. A picture
-is shown when the program sends its pixels or names an icon of the icon theme.
-Sounds are ignored.
+The text is plain, the markup is left out; a picture is shown when the program
+sends its pixels or names an icon of the theme. Sounds are ignored. A running
+`dunst` or `mako` keeps the name, and then the shell shows nothing.
 
 ## Startup notification
 
