@@ -106,9 +106,9 @@ case "$*" in
 *"radio wifi"*) echo enabled ;;
 esac
 FAKE
-# The bluetooth plugin: a `bluetoothctl` that has no controller, so the button
-# is not in the other pictures (and the devices of this machine are never
-# shown); the picture of the plugin makes the flag file, and then it has a
+# The bluetooth plugin: a `bluetoothctl` that has no controller (the devices of
+# this machine are never shown; the plugin is switched off in the other
+# pictures); the picture of the plugin makes the flag file, and then it has a
 # controller with three paired devices
 BT_FLAG=$WORK/bluetooth-on
 export BT_FLAG
@@ -219,6 +219,8 @@ session() {
         >>"$XDG_CONFIG_HOME/tiny-shell.ini"
     # more sections of the configuration, for the plugins
     printf '%s' "$EXTRA" >>"$XDG_CONFIG_HOME/tiny-shell.ini"
+    # the bluetooth button (grey when there is no controller) is only in its own pictures
+    [ -e "$BT_FLAG" ] || printf '\n[plugin.bluetooth]\nenabled = no\n' >>"$XDG_CONFIG_HOME/tiny-shell.ini"
     # no bus of this machine (but the one of `SESSION_BUS`): no items of logind in the menu, no status icons
     DBUS_SESSION_BUS_ADDRESS=${SESSION_BUS:-unix:path=/nonexistent} \
         DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent build/tiny-shell &

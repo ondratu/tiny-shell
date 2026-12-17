@@ -58,10 +58,12 @@ Settings: show the name of the Wi-Fi, seconds between the checks.
 
 The icon shows whether Bluetooth is on. A click opens a switch and the paired
 devices with the battery of those that tell it; a click on a device connects it
-or disconnects it. A computer without a Bluetooth controller shows nothing.
+or disconnects it. When there is nothing to show (no controller, no BlueZ,
+the service is not running) the icon is grey, and the window says "Not
+Available" and why.
 
 It runs `bluetoothctl` of BlueZ, so it works where BlueZ does, which is Linux.
-The BSD systems have other Bluetooth stacks, so the plugin shows nothing there.
+The BSD systems have other Bluetooth stacks, so the icon is grey there.
 Pairing a new device is not in it: pair with `bluetoothctl` or the tool of your
 system, and the device shows in the list.
 

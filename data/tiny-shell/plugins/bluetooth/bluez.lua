@@ -6,7 +6,8 @@
 -- A state is a table made by `read`:
 --   powered = true | false          (the controller is on)
 --   devices = {{address, name, icon, connected, battery}}
--- and nil when there is no controller, no BlueZ or no `bluetoothctl`.
+-- and nil, with the reason in words, when there is nothing to show: no
+-- controller, no service of BlueZ or no `bluetoothctl`.
 
 local bluez = {}
 
@@ -23,7 +24,14 @@ end
 
 -- A name that the device chose itself: without the control characters
 function bluez.clean(text)
-    return text and (text:gsub("%c", "?")) or nil
+    if not text then
+        return nil
+    end
+    text = text:gsub("%c", "?")
+    if not utf8.len(text) then -- not text: only the ASCII is kept
+        text = text:gsub("[\128-\255]", "?")
+    end
+    return text
 end
 
 -- A name without the blanks around it; nil when there is none
@@ -114,14 +122,24 @@ function bluez.read(done)
     run({"show"}, function(shown)
         local controller = shown.ok and bluez.parse_show(shown.stdout)
         if not controller then
-            return done(nil)
+            local text = plain(shown.stdout)
+            if shown.error then
+                return done(nil, "bluetoothctl: " .. shown.error)
+            elseif shown.timed_out or text:find("bluetoothd", 1, true) then
+                return done(nil, "The Bluetooth service (bluetoothd) does not answer")
+            end
+            return done(nil, "There is no Bluetooth controller")
         end
         local state = {powered = controller.powered, devices = {}}
         if not controller.powered then
             return done(state)
         end
         run({"devices", "Paired"}, function(listed)
-            local found = listed.ok and bluez.parse_devices(listed.stdout) or {}
+            if not listed.ok then
+                return done(nil, listed.timed_out and "The Bluetooth service (bluetoothd) does not answer"
+                    or "bluetoothctl did not list the devices")
+            end
+            local found = bluez.parse_devices(listed.stdout)
             local index = 0
             local function step()
                 index = index + 1
@@ -130,7 +148,11 @@ function bluez.read(done)
                         if a.connected ~= b.connected then
                             return a.connected
                         end
-                        return (a.name or ""):lower() < (b.name or ""):lower()
+                        local x, y = (a.name or ""):lower(), (b.name or ""):lower()
+                        if x ~= y then
+                            return x < y
+                        end
+                        return a.address < b.address
                     end)
                     return done(state)
                 end
