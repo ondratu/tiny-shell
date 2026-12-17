@@ -22,6 +22,7 @@
 #include "object.h"
 #include "spawn.h"
 #include "wm/manager.h"
+#include "wm/shell_state.h"
 #include "wm/options.h"
 #include "wm/process.h"
 #include "wm/session_status.h"
@@ -3283,6 +3284,37 @@ void Manager::refresh_notifications()
     wm_toasts.update(store, work_areas.at(choice.primary));
 }
 
+void Manager::set_state_file(std::string file)
+{
+    state_path = std::move(file);
+    if (state_path.empty()) {
+        return;
+    }
+    notifications_quiet = read_state(state_path).notifications_quiet;
+    apply_notifications_quiet();
+}
+
+void Manager::apply_notifications_quiet()
+{
+    if (notification_center) {
+        notification_center->store().set_quiet(notifications_quiet);
+        // the popups that are shown go
+        refresh_notifications();
+    }
+    if (wm_notifications) {
+        wm_notifications->set_quiet(notifications_quiet);
+    }
+}
+
+void Manager::set_notifications_quiet(bool quiet)
+{
+    notifications_quiet = quiet;
+    apply_notifications_quiet();
+    if (!state_path.empty() && !write_state(state_path, {quiet})) {
+        fprintf(stderr, "Can't write %s\n", state_path.c_str());
+    }
+}
+
 void Manager::reopen_notification_dialog()
 {
     // the popups are not to flash between the two
@@ -3324,12 +3356,8 @@ void Manager::open_notification_dialog()
             }
         };
         notification_dialog->set_quiet(notifications_quiet);
-        notification_dialog->on_quiet = [this, shown](bool quiet) {
-            notifications_quiet = quiet;
-            shown->store().set_quiet(quiet);
-            if (wm_notifications) {
-                wm_notifications->set_quiet(quiet);
-            }
+        notification_dialog->on_quiet = [this](bool quiet) {
+            set_notifications_quiet(quiet);
         };
         notification_dialog->on_pick = [this, shown](uint32_t id) {
             pick_notification(*shown, id);

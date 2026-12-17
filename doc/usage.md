@@ -135,7 +135,7 @@ program are together under its name ("Mail (3)") with the button "Clear"; more
 than three are folded to the newest, a click on the name opens them. "Dismiss
 All" dismisses everything. The switch "Do Not Disturb" at the top stops the
 cards, only the urgent ones still appear, and the bell in the panel is crossed
-out; it stays on until you switch it off or the shell ends.
+out; it stays on until you switch it off, also after a restart of the shell.
 
 The text is plain, the markup is left out; a picture is shown when the program
 sends its pixels or names an icon of the theme. Sounds are ignored. A running

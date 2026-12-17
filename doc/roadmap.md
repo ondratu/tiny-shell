@@ -28,7 +28,7 @@ what was left out on purpose, with the reason, is in
 - Screen lock: a switch of the user from the lock screen
 - Status icons: tooltips and the overlay icon
 - Notifications over D-Bus, what is left: pictures from a path, the settings
-  (where the cards are, how long), keeping do not disturb (see
+  (where the cards are, how long) (see
   [TODO-DBUS.md](https://github.com/ondratu/tiny-shell/blob/master/TODO-DBUS.md))
 - More in the settings: the repeat of keys and the mouse, default applications
 - A simple animation of minimizing, which can be turned off in the settings

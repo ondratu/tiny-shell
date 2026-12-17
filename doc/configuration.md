@@ -212,7 +212,8 @@ it as "Week starts".
 `[panel] notifications` says when the count of the notifications is in the
 panel, beside the clock: `auto` (the default) when there is a notification,
 `always` or `never`; `tiny-settings` has it as "Notifications". The dialog
-opens from the clock in any case.
+opens from the clock in any case. "Do Not Disturb" is kept in
+`~/.local/state/tiny-shell/state.ini` (`$XDG_STATE_HOME`).
 
 ## The order of the plugins
 
