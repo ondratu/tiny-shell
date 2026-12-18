@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -135,6 +136,19 @@ class SettingsForm {
         PrevSection  //!< Ctrl+Page Up
     };
 
+    /**
+     * The key of the form that a key of the keyboard (an X keysym) is, if
+     * any; with the shift, Tab goes back. The text is not a key: it is typed.
+     */
+    static std::optional<Key> key_for(unsigned long keysym, bool shift);
+
+    /**
+     * The key that a key of the keyboard with the control is: Page Down and
+     * Tab are the next section, Page Up and Shift+Tab the previous one (the
+     * shift turns any of them back).
+     */
+    static std::optional<Key> section_key_for(unsigned long keysym, bool shift);
+
     //! Editing goes on until the user saves (Saved) or gives up (Cancelled)
     enum class Result { Editing, Saved, Cancelled };
 
@@ -242,6 +256,22 @@ class SettingsForm {
         //! Every size multiplied by the factor and rounded
         static Metrics scaled(double factor);
     };
+
+    //! The size of the window and the least size it can have
+    struct WindowSize {
+        int width;
+        int height;
+        int min_width;
+        int min_height;
+    };
+
+    /**
+     * The size of the window at the start, at the scale: as high as the form
+     * (`form_height`), but no more than the screen has room for, and never
+     * less than `min_height` (the form scrolls in the rest).
+     */
+    static WindowSize start_size(double scale, int form_height, int min_height,
+                                 int screen_width, int screen_height);
 
     //! A program of the autostart, as the list of them shows it
     struct Program {
