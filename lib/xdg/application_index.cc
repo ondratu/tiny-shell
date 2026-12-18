@@ -116,6 +116,17 @@ struct Scanner {
 
 } // namespace
 
+std::string message_locale()
+{
+    for (const char* name : {"LC_ALL", "LC_MESSAGES", "LANG"}) {
+        const char* value = getenv(name);
+        if (value != nullptr && *value != '\0') {
+            return value;
+        }
+    }
+    return "";
+}
+
 std::vector<std::string>
 application_dirs(const char* data_home, const char* data_dirs, const char* home)
 {

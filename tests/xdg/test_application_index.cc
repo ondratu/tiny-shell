@@ -416,3 +416,32 @@ TEST_F(ApplicationIndexTest, missing_directory_is_ignored)
     index.scan({(root / "none").string()});
     EXPECT_TRUE(index.applications().empty());
 }
+
+TEST(MessageLocaleTest, the_first_variable_that_is_set_and_not_empty_wins)
+{
+    const char* const names[] = {"LC_ALL", "LC_MESSAGES", "LANG"};
+    std::string saved[3];
+    bool had[3];
+    for (int i = 0; i < 3; ++i) {
+        const char* value = getenv(names[i]);
+        had[i] = value != nullptr;
+        saved[i] = had[i] ? value : "";
+        unsetenv(names[i]);
+    }
+    EXPECT_EQ(tiny::xdg::message_locale(), "");
+    setenv("LANG", "cs_CZ.UTF-8", 1);
+    EXPECT_EQ(tiny::xdg::message_locale(), "cs_CZ.UTF-8");
+    setenv("LC_MESSAGES", "de_DE", 1);
+    EXPECT_EQ(tiny::xdg::message_locale(), "de_DE");
+    setenv("LC_ALL", "", 1); // empty is unset
+    EXPECT_EQ(tiny::xdg::message_locale(), "de_DE");
+    setenv("LC_ALL", "fr_FR", 1);
+    EXPECT_EQ(tiny::xdg::message_locale(), "fr_FR");
+    for (int i = 0; i < 3; ++i) {
+        if (had[i]) {
+            setenv(names[i], saved[i].c_str(), 1);
+        } else {
+            unsetenv(names[i]);
+        }
+    }
+}
