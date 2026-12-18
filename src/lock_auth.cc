@@ -18,12 +18,11 @@
 
 #include <csignal>
 #include <cstdio>
-#include <cstring>
 #include <string>
 
+#include "app/command_line.h"
 #include "app/lock_auth.h"
 #include "app/lock_protocol.h"
-#include "spawn.h"
 
 namespace {
 
@@ -44,29 +43,10 @@ int main(int argc, char* argv[])
 {
     tiny::app::AuthSettings settings;
     bool probe = false;
-    for (int i = 1; i < argc; ++i) {
-        const std::string option = argv[i];
-        const bool has_value = i + 1 < argc;
-        if (option == "--probe") {
-            probe = true;
-        } else if (option == "--method" && has_value) {
-            if (!tiny::app::method_from_name(argv[++i], settings.method)) {
-                usage();
-                return usage_status;
-            }
-        } else if (option == "--service" && has_value) {
-            settings.pam_service = argv[++i];
-        } else if (option == "--checker" && has_value) {
-            settings.checker = argv[++i];
-        } else if (option == "--pwcheck" && has_value) {
-            settings.pwcheck = argv[++i];
-        } else {
-            usage();
-            return usage_status;
-        }
-    }
-    if (settings.pwcheck.find('/') == std::string::npos) { // next to us
-        settings.pwcheck = tiny::sibling_program(argv[0], settings.pwcheck);
+    if (!tiny::app::parse_auth_arguments(tiny::app::arguments_of(argc, argv),
+                                         argv[0], settings, probe)) {
+        usage();
+        return usage_status;
     }
 
     signal(SIGPIPE, SIG_IGN); // a lock that is gone is an error of write()

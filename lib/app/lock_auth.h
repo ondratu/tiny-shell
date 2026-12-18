@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "app/lock_check.h"
 #include "app/lock_protocol.h"
@@ -26,6 +27,18 @@ struct AuthSettings {
     std::string checker; //!< "" is `unix_chkpwd`, searched
     std::string pwcheck = "tiny-lock-pwcheck"; //!< a name or a path
 };
+
+/**
+ * @short The command line of `tiny-lock-auth`: `[--method m] [--service s]
+ * [--checker path] [--pwcheck path] [--probe]`.
+ *
+ * What the arguments say goes to `settings` (which has what the program
+ * starts with) and `probe`. A `pwcheck` that is a name is looked for next to
+ * `program`. False when an argument is wrong or has no value.
+ */
+bool parse_auth_arguments(const std::vector<std::string>& args,
+                          const char* program, AuthSettings& settings,
+                          bool& probe);
 
 //! A way of checking that is chosen
 struct Backend {

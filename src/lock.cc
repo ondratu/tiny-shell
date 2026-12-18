@@ -19,23 +19,22 @@
 
 #include <X11/Xlib.h>
 
-#include <chrono>
 #include <clocale>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <unistd.h>
 #include <exception>
 #include <string>
 #include <vector>
 
 #include "app/app_colors.h"
+#include "app/command_line.h"
+#include "app/lock_arguments.h"
 #include "app/lock_auth.h"
 #include "app/lock_check.h"
 #include "app/lock_screen.h"
 #include "display.h"
-#include "spawn.h"
 #include "theme.h"
 #include "wm/config.h"
 
@@ -71,39 +70,24 @@ void usage(const char* program)
 
 int main(int argc, char** argv)
 {
-    bool probe = false;
-    for (int i = 1; i < argc; ++i) {
-        if (strcmp(argv[i], "--probe") == 0) {
-            probe = true;
-        } else {
-            const bool help = strcmp(argv[i], "--help") == 0;
-            usage(argv[0]);
-            return help ? EXIT_SUCCESS : cant_lock;
-        }
+    const tiny::app::LockAction action = tiny::app::parse_lock_arguments(
+            tiny::app::arguments_of(argc, argv));
+    if (action == tiny::app::LockAction::Help ||
+        action == tiny::app::LockAction::Error) {
+        usage(argv[0]);
+        return action == tiny::app::LockAction::Help ? EXIT_SUCCESS : cant_lock;
     }
+    const bool probe = action == tiny::app::LockAction::Probe;
     setlocale(LC_CTYPE, "");
     setlocale(LC_TIME, ""); // the names of the days and the months
     signal(SIGPIPE, SIG_IGN);
 
-    std::vector<std::string> problems;
-    const tiny::wm::Config config = tiny::wm::load_config(
-            tiny::wm::config_files(getenv("XDG_CONFIG_HOME"),
-                                   getenv("XDG_CONFIG_DIRS"), getenv("HOME")),
-            &problems);
-    for (const std::string& problem : problems) {
-        fprintf(stderr, "%s: %s\n", argv[0], problem.c_str());
-    }
+    const tiny::wm::Config config =
+            tiny::app::load_user_config(argv[0], stderr);
 
     // what tiny-lock-auth is told (it is next to this program)
-    std::vector<std::string> command = {
-            tiny::sibling_program(argv[0], "tiny-lock-auth"), "--method",
-            config.lock_auth, "--service", config.lock_pam_service};
-    if (!config.lock_checker.empty()) {
-        command.insert(command.end(), {"--checker", config.lock_checker});
-    }
-    if (!config.lock_pwcheck.empty()) {
-        command.insert(command.end(), {"--pwcheck", config.lock_pwcheck});
-    }
+    const std::vector<std::string> command =
+            tiny::app::lock_auth_command(argv[0], config);
 
     // Fail closed: if the password can't be checked, nothing is locked,
     // because the screen could not be unlocked
@@ -137,18 +121,8 @@ int main(int argc, char** argv)
         tiny::theme.init();
         int status = EXIT_SUCCESS;
         {
-            // the date is the one of the panel, without its time
-            tiny::app::LockOptions options;
-            options.date_format =
-                    tiny::app::date_format_of(config.clock_format);
-            // the lock goes black when the display would go off, as the window
-            // of the shell does when it is not locked (some X servers do
-            // nothing for DPMS)
-            if (config.display_off_minutes > 0) {
-                options.blank_after =
-                        std::chrono::minutes(config.display_off_minutes);
-                options.from_last_input = true;
-            }
+            const tiny::app::LockOptions options =
+                    tiny::app::lock_options_of(config);
             tiny::app::LockScreen screen(tiny::get_display(), command,
                                          tiny::app::user_full_name(), options);
             if (screen.lock()) {

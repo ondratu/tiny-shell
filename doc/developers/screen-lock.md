@@ -15,7 +15,7 @@ tiny-shell ──spawn──► tiny-lock ──pipe──► tiny-lock-auth ─
 | Program | Source | Logic | Rights | Links |
 | ------- | ------ | ----- | ------ | ----- |
 | `tiny-shell` | `src/main.cc` | `lib/wm/lock_guard.*`, `lib/wm/sleep_request.*`, `lib/wm/logind.*`, the action `lock` in `lib/wm/manager.cc` | none | X, libdbus-1 (optional) |
-| `tiny-lock` | `src/lock.cc` | `lib/app/lock_screen.*`, `lib/app/lock_session.*` | none | X, no libpam |
+| `tiny-lock` | `src/lock.cc` | `lib/app/lock_screen.*`, `lib/app/lock_session.*`, `lib/app/lock_arguments.*` | none | X, no libpam |
 | `tiny-lock-auth` | `src/lock_auth.cc` | `lib/app/lock_auth.*`, `lib/app/lock_pam.*`, `lib/app/lock_protocol.*`, `lib/app/lock_check.*` | none | libpam (optional) |
 | `tiny-lock-pwcheck` | `src/lock_pwcheck.cc` | `lib/app/pwcheck.*`, `lib/app/lock_check.*` | set-group-ID `shadow` or set-user-ID root | libcrypt |
 

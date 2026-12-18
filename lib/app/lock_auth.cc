@@ -3,6 +3,7 @@
 #include <unistd.h>
 
 #include "app/lock_pam.h"
+#include "spawn.h"
 
 namespace tiny::app {
 
@@ -30,6 +31,35 @@ const char* method_name(Method method)
         default:
             return "auto";
     }
+}
+
+bool parse_auth_arguments(const std::vector<std::string>& args,
+                          const char* program, AuthSettings& settings,
+                          bool& probe)
+{
+    for (size_t i = 0; i < args.size(); ++i) {
+        const std::string& option = args[i];
+        const bool has_value = i + 1 < args.size();
+        if (option == "--probe") {
+            probe = true;
+        } else if (option == "--method" && has_value) {
+            if (!method_from_name(args[++i], settings.method)) {
+                return false;
+            }
+        } else if (option == "--service" && has_value) {
+            settings.pam_service = args[++i];
+        } else if (option == "--checker" && has_value) {
+            settings.checker = args[++i];
+        } else if (option == "--pwcheck" && has_value) {
+            settings.pwcheck = args[++i];
+        } else {
+            return false;
+        }
+    }
+    if (settings.pwcheck.find('/') == std::string::npos) { // next to us
+        settings.pwcheck = sibling_program(program, settings.pwcheck);
+    }
+    return true;
 }
 
 namespace {
