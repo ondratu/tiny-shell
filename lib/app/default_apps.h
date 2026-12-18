@@ -10,12 +10,15 @@
 
 namespace tiny::app {
 
+//! The member of the values that has the id of a desktop file
+using ValueMember = std::string SettingsForm::Values::*;
+
 //! A kind of the default applications that the form sets, with its field and
 //! the member of the values that has the id of the desktop file
 struct DefaultKindRow {
     SettingsForm::Field field;
     xdg::DefaultKind kind;
-    std::string SettingsForm::Values::* value;
+    ValueMember value;
 };
 
 //! The file manager, the web browser and the viewer of pictures
