@@ -553,6 +553,20 @@ Config parse_config(const std::vector<ConfigSource>& sources,
 Config load_config(const std::vector<std::string>& files,
                    std::vector<std::string>* problems = nullptr);
 
+/**
+ * @short Whether `loaded` has a scale or a font that `current` does not have.
+ *
+ * These are applied only when the shell starts: a reload does not change
+ * them.
+ */
+bool restart_settings_differ(const Config& current, const Config& loaded);
+
+/**
+ * @short The settings that a running shell has after it reads the files
+ * again: `loaded`, with the scale and the font as `current` has them.
+ */
+Config reloaded_config(const Config& current, Config loaded);
+
 //! A value of the ini file to write
 struct IniValue {
     std::string section;

@@ -230,3 +230,55 @@ TEST_F(XResourcesDisplayTest, the_database_of_the_connection_can_be_released)
 
     set_resource_manager(before);
 }
+
+namespace {
+
+tiny::wm::Config xft(const char* antialias, const char* hinting,
+                     const char* rgba)
+{
+    tiny::wm::Config config;
+    config.xft_antialias = antialias;
+    config.xft_hinting = hinting;
+    config.xft_rgba = rgba;
+    return config;
+}
+
+} // namespace
+
+TEST(XftReloadTest, options_that_did_not_change_publish_nothing)
+{
+    EXPECT_TRUE(tiny::wm::xft_reload_changes(xft("yes", "", "rgb"),
+                                             xft("yes", "", "rgb"))
+                        .empty());
+    EXPECT_TRUE(tiny::wm::xft_reload_changes(xft("", "", ""), xft("", "", ""))
+                        .empty());
+}
+
+TEST(XftReloadTest, a_changed_option_publishes_all_that_are_set_now)
+{
+    const Changes changes = tiny::wm::xft_reload_changes(
+            xft("yes", "", ""), xft("yes", "full", ""));
+
+    EXPECT_EQ(changes, xft_resources(xft("yes", "full", "")));
+}
+
+TEST(XftReloadTest, an_option_that_is_not_set_any_more_removes_its_resources)
+{
+    const Changes changes = tiny::wm::xft_reload_changes(xft("yes", "full", ""),
+                                                         xft("yes", "", ""));
+
+    Changes expected = xft_resources(xft("yes", "", ""));
+    for (auto& change : xft_resources(XftOption::Hinting, "")) {
+        expected.push_back(std::move(change));
+    }
+    EXPECT_EQ(changes, expected);
+    EXPECT_FALSE(xft_resources(XftOption::Hinting, "").empty());
+}
+
+TEST(XftReloadTest, an_option_that_was_never_set_removes_nothing)
+{
+    const Changes changes =
+            tiny::wm::xft_reload_changes(xft("", "", ""), xft("yes", "", ""));
+
+    EXPECT_EQ(changes, xft_resources(XftOption::Antialias, "yes"));
+}

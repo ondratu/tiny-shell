@@ -413,37 +413,14 @@ void reload_config(tiny::wm::Manager& manager,
 {
     const tiny::wm::Config config =
             tiny::app::load_user_config(program, stderr);
-    if (config.scale != current.scale || config.font != current.font ||
-        config.font_size != current.font_size ||
-        config.font_style != current.font_style) {
+    if (tiny::wm::restart_settings_differ(current, config)) {
         fprintf(stderr, "%s: the scale and the font are used after a restart\n",
                 program);
     }
-    if (config.xft_antialias != current.xft_antialias ||
-        config.xft_hinting != current.xft_hinting ||
-        config.xft_rgba != current.xft_rgba) {
-        // an option that is not set any more removes its resources
-        std::vector<tiny::wm::ResourceChange> changes =
-                tiny::wm::xft_resources(config);
-        const std::string* const before[] = {&current.xft_antialias,
-                                             &current.xft_hinting,
-                                             &current.xft_rgba};
-        const std::string* const now[] = {
-                &config.xft_antialias, &config.xft_hinting, &config.xft_rgba};
-        for (const auto option :
-             {tiny::wm::XftOption::Antialias, tiny::wm::XftOption::Hinting,
-              tiny::wm::XftOption::Rgba}) {
-            const auto i = static_cast<size_t>(option);
-            if (now[i]->empty() && !before[i]->empty()) {
-                for (auto& change : tiny::wm::xft_resources(option, "")) {
-                    changes.push_back(std::move(change));
-                }
-            }
-        }
-        if (!changes.empty() &&
-            !tiny::wm::publish_resources(tiny::get_display(), changes)) {
-            fprintf(stderr, "%s: can't change RESOURCE_MANAGER\n", program);
-        }
+    const auto xft = tiny::wm::xft_reload_changes(current, config);
+    if (!xft.empty() &&
+        !tiny::wm::publish_resources(tiny::get_display(), xft)) {
+        fprintf(stderr, "%s: can't change RESOURCE_MANAGER\n", program);
     }
     if (config.cursor_theme != current.cursor_theme ||
         config.cursor_size != current.cursor_size) {
@@ -452,15 +429,7 @@ void reload_config(tiny::wm::Manager& manager,
     }
     apply_config(manager, plugins, day_night, config, &current, program);
     // what only a restart applies stays as it was, so it is reported again
-    const double scale = current.scale;
-    const std::string font = current.font;
-    const double font_size = current.font_size;
-    const std::string font_style = current.font_style;
-    current = config;
-    current.scale = scale;
-    current.font = font;
-    current.font_size = font_size;
-    current.font_style = font_style;
+    current = tiny::wm::reloaded_config(current, config);
 }
 
 } // namespace
