@@ -98,6 +98,8 @@ the second column says.
 | `ip`, `iw` | the network plugin on Linux without NetworkManager |
 | `ifconfig`, `netstat` | the network and system monitor plugins on the BSD systems |
 | `bluetoothctl` | the bluetooth plugin (BlueZ, Linux) when there is no D-Bus; with it BlueZ is asked directly |
+| `udisksd` (UDisks2) | the removable media plugin (Linux), over D-Bus; nothing is shown without it |
+| `xdg-open` | the removable media plugin opens the folder of a mounted volume with it |
 | `sysctl`, `apm`, `envstat`, `top`, `vmstat`, `swapctl`, `swapinfo` | the battery and system monitor plugins on the BSD systems (each uses those that it has) |
 | `gtk-update-icon-cache` | `make install` refreshes the cache of the icons when it is there |
 | `update-desktop-database` | `make install` refreshes the cache of the desktop files when it is there |
@@ -125,6 +127,7 @@ plugins.
 | `nmcli` | `network-manager` | not used | not used | not used |
 | `ip`, `iw` | `iproute2`, `iw` | not used | not used | not used |
 | `bluetoothctl` | `bluez` | not used | not used | not used |
+| `udisksd` | `udisks2` | not used | not used | not used |
 | `gtk-update-icon-cache` | `libgtk-3-bin` | `gtk-update-icon-cache` (`graphics/gtk-update-icon-cache`) | `gtk4-update-icon-cache` (`x11/gtk+4,-guic`) | `gtk3+` (`x11/gtk3`) |
 | `update-desktop-database` | `desktop-file-utils` | `desktop-file-utils` (`devel/desktop-file-utils`) | `desktop-file-utils` (`devel/desktop-file-utils`) | `desktop-file-utils` (`sysutils/desktop-file-utils`) |
 

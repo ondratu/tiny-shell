@@ -1,13 +1,14 @@
 # Plugins
 
 Plugins add small things to the panel. They are written in
-[Lua](https://www.lua.org/), and eight come with tiny-shell:
+[Lua](https://www.lua.org/), and nine come with tiny-shell:
 
 | Plugin | What it shows | On by default |
 | ------ | ------------- | ------------- |
 | [Battery](#the-battery) | the charge of the battery | yes |
 | [Network](#the-network) | the connection, the Wi-Fi networks | yes |
 | [Bluetooth](#the-bluetooth) | the paired devices, connecting them | yes |
+| [Removable media](#the-removable-media) | USB disks and memory cards: mounting, opening, safe removal | yes |
 | [System monitor](#the-system-monitor) | the processor, the memory, the swap, the network | no |
 | [Volume](#the-volume) | the volume and a mixer | yes |
 | [Brightness](#the-brightness) | the brightness of the screen | yes |
@@ -17,9 +18,9 @@ Plugins add small things to the panel. They are written in
 Where they are in the panel, and in which order, is described in
 [The panel](usage.md#the-panel).
 
-They work on Linux, FreeBSD, OpenBSD and NetBSD, except the bluetooth one, which
-needs BlueZ and so Linux. How to write your own is in
-[Writing plugins](developers/plugins.md).
+They work on Linux, FreeBSD, OpenBSD and NetBSD, except the bluetooth and the
+removable media ones, which need BlueZ and UDisks and so Linux. How to write
+your own is in [Writing plugins](developers/plugins.md).
 
 ## The battery
 
@@ -78,6 +79,25 @@ Bluetooth stacks, so the icon is grey there.
 
 Settings: show the number of connected devices, seconds between the checks (for
 a computer without D-Bus).
+
+## The removable media
+
+The icon is in the panel while a USB disk or a memory card is plugged in, and
+goes away when it is taken out. A click opens a window with the drives and
+their volumes. A click on a volume mounts it and opens its folder in the
+file manager of your system (`xdg-open` knows which one it is, so there must
+be one for folders); a volume that is mounted already is just opened. "Safely remove" under a drive unmounts all
+its volumes and switches it off (or ejects it), and the shell says on the screen
+when it can be pulled out. When something is wrong (a program has a file open on
+the volume, you may not mount it) the window says so.
+
+It talks to UDisks (`udisksd`) over D-Bus and hears when a disk comes and goes.
+The system disks that UDisks marks as such are not listed, nor are encrypted
+volumes. Without D-Bus or UDisks the icon is never shown; it works where UDisks
+does, which is Linux. When `udisksd` is installed but not running, the plugin
+starts it (over D-Bus), as a file manager does.
+
+Settings: open the folder after mounting.
 
 ## The system monitor
 

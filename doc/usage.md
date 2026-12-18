@@ -11,7 +11,7 @@ dialog under the middle of the panel with the calendar and the
 [notifications](#notifications-of-programs);
 when there are any, their count is beside it). At the right, from the edge:
 
-- the status icons of the plugins: battery, volume, network, bluetooth, brightness, theme;
+- the status icons of the plugins: battery, volume, network, bluetooth, brightness, theme, removable media;
 - the [layout of the keyboard](configuration.md#the-keyboard) (a click opens a
   menu of the layouts);
 - the other [plugins](plugins.md);
