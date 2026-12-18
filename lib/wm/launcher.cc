@@ -28,18 +28,6 @@ void fit(tiny::Widget& widget, const tiny::Rect& r)
     }
 }
 
-// The language of the names in the desktop files
-std::string message_locale()
-{
-    for (const char* name : {"LC_ALL", "LC_MESSAGES", "LANG"}) {
-        const char* value = getenv(name);
-        if (value != nullptr && *value != '\0') {
-            return value;
-        }
-    }
-    return "";
-}
-
 } // namespace
 
 Launcher::Launcher():
@@ -345,7 +333,7 @@ void Launcher::load()
             xdg::data_dirs_with(data_dirs_env, local_share);
     const char* data_dirs = with_local.empty() ? nullptr : with_local.c_str();
     index.scan(xdg::application_dirs(data_home, data_dirs, home),
-               message_locale());
+               xdg::message_locale());
     icon_theme = std::make_unique<xdg::IconTheme>(
             xdg::icon_dirs(data_home, data_dirs, home),
             xdg::pixmap_dirs(data_home, data_dirs, home));

@@ -57,6 +57,13 @@ std::vector<std::string> default_data_dirs();
 bool executable_exists(std::string_view program, std::string_view path);
 
 /**
+ * @short The language of the names in the desktop files: the first of
+ * `$LC_ALL`, `$LC_MESSAGES` and `$LANG` that is set and not empty, else an
+ * empty string. Pass it to `ApplicationIndex::scan`.
+ */
+std::string message_locale();
+
+/**
  * @short The applications the user can start, sorted by name.
  *
  * A file in an earlier directory hides the file with the same id in a later
