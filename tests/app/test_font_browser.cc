@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <X11/keysym.h>
+
 #include <string>
 #include <vector>
 
@@ -766,4 +768,59 @@ TEST(FontBrowserSearchTest, the_scrolling_goes_to_the_top_with_a_new_search)
     b.type("Font");
 
     EXPECT_EQ(b.scroll(), 0);
+}
+
+TEST(FontBrowserStartTest, the_window_starts_with_four_columns_and_three_rows)
+{
+    const auto m = metrics();
+
+    EXPECT_EQ(m.start_width(2000), 4 * 100 + 2 * 10);
+    EXPECT_EQ(m.start_height(2000), 3 * 50 + 2 * 10);
+}
+
+TEST(FontBrowserStartTest, a_small_screen_limits_the_window)
+{
+    const auto m = metrics();
+
+    EXPECT_EQ(m.start_width(300), 300);
+    // the height leaves a quarter of the screen to the panel and the border
+    EXPECT_EQ(m.start_height(200), 150);
+}
+
+TEST(FontBrowserStartTest, the_least_size_is_one_cell_with_its_margins)
+{
+    const auto m = metrics();
+
+    EXPECT_EQ(m.min_width(), 100 + 2 * 10);
+    EXPECT_EQ(m.min_height(), 50);
+}
+
+TEST(FontBrowserKeyForTest,
+     the_keys_of_the_keyboard_are_the_keys_of_the_browser)
+{
+    const std::pair<unsigned long, Key> expected[] = {
+            {XK_Left, Key::Left},      {XK_Right, Key::Right},
+            {XK_Up, Key::Up},          {XK_Down, Key::Down},
+            {XK_Page_Up, Key::PageUp}, {XK_Page_Down, Key::PageDown},
+            {XK_Home, Key::Home},      {XK_End, Key::End},
+            {XK_Return, Key::Return},  {XK_KP_Enter, Key::Return},
+            {XK_BackSpace, Key::Back}, {XK_Escape, Key::Escape}};
+    for (const auto& [keysym, key] : expected) {
+        for (const View view : {View::Overview, View::Detail, View::Info}) {
+            EXPECT_EQ(FontBrowser::key_for(keysym, view), key) << keysym;
+        }
+    }
+}
+
+TEST(FontBrowserKeyForTest, i_is_the_button_info_in_the_detail_only)
+{
+    EXPECT_EQ(FontBrowser::key_for(XK_i, View::Detail), Key::Info);
+    EXPECT_FALSE(FontBrowser::key_for(XK_i, View::Overview));
+    EXPECT_FALSE(FontBrowser::key_for(XK_i, View::Info));
+}
+
+TEST(FontBrowserKeyForTest, a_letter_is_not_a_key)
+{
+    EXPECT_FALSE(FontBrowser::key_for(XK_a, View::Overview));
+    EXPECT_FALSE(FontBrowser::key_for(0, View::Detail));
 }

@@ -47,10 +47,6 @@ constexpr const char* title = "Fonts";
 //! More fonts than this are closed and opened again when they are needed
 constexpr size_t font_cache_limit = 128;
 
-//! The cells that are visible at the start, and the share of the screen
-constexpr int start_columns = 4;
-constexpr int start_rows = 3;
-
 //! The sizes of the window by the scale of the shell, and the sizes of the
 //! specimen in points by the DPI of the display (`Xft.dpi`, which the shell
 //! sets to 96 times the scale)
@@ -80,14 +76,11 @@ class FontsApp : public tiny::XftWindow {
                               FC_PIXEL_SIZE, XftTypeDouble,
                               static_cast<double>(metrics.name_size), nullptr);
 
-        const int margin = metrics.margin;
-        const int w = std::min(start_columns * metrics.cell_width + 2 * margin,
-                               DisplayWidth(display, screen));
-        const int h = std::min(start_rows * metrics.cell_height + 2 * margin,
-                               DisplayHeight(display, screen) * 3 / 4);
+        const int w = metrics.start_width(DisplayWidth(display, screen));
+        const int h = metrics.start_height(DisplayHeight(display, screen));
         browser.resize(w, h);
-        create({title, "tiny-fonts", "TinyFonts", w, h,
-                metrics.cell_width + 2 * margin, metrics.cell_height, 0, true});
+        create({title, "tiny-fonts", "TinyFonts", w, h, metrics.min_width(),
+                metrics.min_height(), 0, true});
     }
 
     ~FontsApp() override
@@ -127,33 +120,11 @@ class FontsApp : public tiny::XftWindow {
             paste(tiny::Clipboard::Which::Clipboard, e.time);
             return;
         }
-        if (browser.view() == FontBrowser::View::Detail && symbol == XK_i &&
-            (e.state & ControlMask) == 0) {
-            if (browser.key(FontBrowser::Key::Info)) {
+        if (const auto key = FontBrowser::key_for(symbol, browser.view())) {
+            if (browser.key(*key)) {
                 update();
             }
             return;
-        }
-        static const std::pair<KeySym, FontBrowser::Key> keys[] = {
-                {XK_Left, FontBrowser::Key::Left},
-                {XK_Right, FontBrowser::Key::Right},
-                {XK_Up, FontBrowser::Key::Up},
-                {XK_Down, FontBrowser::Key::Down},
-                {XK_Page_Up, FontBrowser::Key::PageUp},
-                {XK_Page_Down, FontBrowser::Key::PageDown},
-                {XK_Home, FontBrowser::Key::Home},
-                {XK_End, FontBrowser::Key::End},
-                {XK_Return, FontBrowser::Key::Return},
-                {XK_KP_Enter, FontBrowser::Key::Return},
-                {XK_BackSpace, FontBrowser::Key::Back},
-                {XK_Escape, FontBrowser::Key::Escape}};
-        for (const auto& [code, key] : keys) {
-            if (symbol == code) {
-                if (browser.key(key)) {
-                    update();
-                }
-                return;
-            }
         }
         if (browser.type(typed)) { // the search of the overview
             update();

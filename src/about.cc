@@ -10,8 +10,6 @@
 #include <X11/extensions/Xrender.h>
 #include <X11/keysym.h>
 
-#include <algorithm>
-#include <cmath>
 #include <clocale>
 #include <cstdio>
 #include <cstdlib>
@@ -38,21 +36,11 @@ namespace {
 
 constexpr const char* program = "tiny-about";
 
-//! The sizes at the scale 1
-constexpr int margin = 24;
-constexpr int logo_size = 96;
-constexpr int title_size = 26;
-constexpr int line_size = 14;
-constexpr int line_gap = 6;
-constexpr int button_width = 120;
-constexpr int button_height = 32;
-constexpr int window_width = 380;
-
 class AboutApp : public tiny::XftWindow {
   public:
     AboutApp(tiny::Display& display_arg, double scale, tiny::Variant variant):
         XftWindow(display_arg),
-        factor(scale),
+        sizes(tiny::app::AboutMetrics::scaled(scale)),
         lines(tiny::app::about_lines(tiny::wm::version_number(),
                                      tiny::wm::system_info())),
         colors(tiny::app::app_colors(variant)),
@@ -62,12 +50,8 @@ class AboutApp : public tiny::XftWindow {
         selected(alloc_rgb(colors.selected)),
         dim(alloc_rgb(colors.dim))
     {
-        const int lines_height =
-                static_cast<int>(lines.size()) * (px(line_size) + px(line_gap));
-        const int w = px(window_width);
-        const int h = px(margin) + px(logo_size) + px(margin) + px(title_size) +
-                      px(line_gap) + lines_height + px(margin) +
-                      px(button_height) + px(margin);
+        const int w = sizes.window_width;
+        const int h = sizes.window_height(lines.size());
         create({tiny::app::about_title, program, "TinyAbout", w, h, w, h, 0,
                 false});
         load_logo();
@@ -90,10 +74,7 @@ class AboutApp : public tiny::XftWindow {
     {
         KeySym symbol = NoSymbol;
         lookup(e, symbol);
-        const bool control = (e.state & ControlMask) != 0;
-        if (symbol == XK_Escape || symbol == XK_Return ||
-            symbol == XK_KP_Enter ||
-            (control && (symbol == XK_q || symbol == XK_w))) {
+        if (tiny::app::about_closes(symbol, (e.state & ControlMask) != 0)) {
             quit();
         }
     }
@@ -110,30 +91,30 @@ class AboutApp : public tiny::XftWindow {
     void paint() override
     {
         fill(white, {0, 0, width, height});
-        int y = px(margin);
+        int y = sizes.margin;
         if (logo != None) {
             draw_logo(y);
         }
-        y += px(logo_size) + px(margin);
+        y += sizes.logo_size + sizes.margin;
 
         XftFont* title_font = font_by_name("sans:bold:pixelsize=" +
-                                           std::to_string(px(title_size)));
-        XftFont* line_font = font("sans", px(line_size));
+                                           std::to_string(sizes.title_size));
+        XftFont* line_font = font("sans", sizes.line_size);
         if (title_font != nullptr) {
             text_at(title_font, black,
                     (width - text_width(title_font, tiny::app::about_title)) /
                             2,
                     y + title_font->ascent, tiny::app::about_title);
         }
-        y += px(title_size) + 2 * px(line_gap);
+        y += sizes.title_size + 2 * sizes.line_gap;
         if (line_font != nullptr) {
             for (const std::string& line : lines) {
                 const std::string shown =
-                        fit(line_font, line, width - 2 * px(margin));
+                        fit(line_font, line, width - 2 * sizes.margin);
                 text_at(line_font, dim,
                         (width - text_width(line_font, shown)) / 2,
                         y + line_font->ascent, shown);
-                y += px(line_size) + px(line_gap);
+                y += sizes.line_size + sizes.line_gap;
             }
         }
         const tiny::Rect r = button_rect();
@@ -149,17 +130,7 @@ class AboutApp : public tiny::XftWindow {
     }
 
   private:
-    int px(int value) const
-    {
-        return std::max(1, static_cast<int>(std::lround(value * factor)));
-    }
-
-    tiny::Rect button_rect() const
-    {
-        return {(width - px(button_width)) / 2,
-                height - px(margin) - px(button_height), px(button_width),
-                px(button_height)};
-    }
+    tiny::Rect button_rect() const { return sizes.button(width, height); }
 
     //! The icon `tiny-shell` of the hicolor theme, if it is installed
     void load_logo()
@@ -172,7 +143,7 @@ class AboutApp : public tiny::XftWindow {
             pixmaps.push_back(dir + "/pixmaps");
         }
         const tiny::xdg::IconTheme theme(icon_dirs, pixmaps);
-        const int size = px(logo_size);
+        const int size = sizes.logo_size;
         const std::string file = theme.find("tiny-shell", size);
         const auto loaded = file.empty() ? std::nullopt
                                          : tiny::image::load_image(file, size);
@@ -209,7 +180,7 @@ class AboutApp : public tiny::XftWindow {
         XRenderFreePicture(display, target);
     }
 
-    double factor;
+    tiny::app::AboutMetrics sizes;
     std::vector<std::string> lines;
     Pixmap logo_pixmap = None;
     Picture logo = None;

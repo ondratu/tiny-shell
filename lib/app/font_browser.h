@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <string>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -67,6 +68,15 @@ class FontBrowser {
 
         //! Every size multiplied by the factor and rounded
         static Metrics scaled(double factor);
+
+        //! The window at the start shows this many cells, but no more than
+        //! the screen has room for (the height: three quarters of it)
+        int start_width(int screen_width) const;
+        int start_height(int screen_height) const;
+
+        //! The least size of the window: one column of cells
+        int min_width() const { return cell_width + 2 * margin; }
+        int min_height() const { return cell_height; }
     };
 
     //! A line of the specimen: a text in the family at a size
@@ -81,6 +91,13 @@ class FontBrowser {
      * points: 8, 12, 16, 20, 24, 32, 64 and 128 pixels at 96 dpi.
      */
     static std::vector<Line> specimen(const Metrics& metrics);
+
+    /**
+     * The key of the browser that a key of the keyboard (an X keysym) is, if
+     * any. `i` is the button Info, in the detail only: in the overview it is a
+     * letter of the search.
+     */
+    static std::optional<Key> key_for(unsigned long keysym, View view);
 
     FontBrowser(std::vector<std::string> families, const Metrics& metrics);
 

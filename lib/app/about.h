@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "widget.h"
 #include "wm/system_info.h"
 
 namespace tiny::app {
@@ -27,5 +28,29 @@ inline constexpr const char* about_license = "BSD 2-Clause License";
  */
 std::vector<std::string> about_lines(const std::string& version,
                                      const wm::SystemInfo& info);
+
+//! The sizes of the about window in pixels
+struct AboutMetrics {
+    int margin = 24;
+    int logo_size = 96;
+    int title_size = 26;
+    int line_size = 14;
+    int line_gap = 6;
+    int button_width = 120;
+    int button_height = 32;
+    int window_width = 380;
+
+    //! Every size multiplied by the factor, rounded, and at least a pixel
+    static AboutMetrics scaled(double factor);
+
+    //! The height of the window with this many lines of text
+    int window_height(size_t lines) const;
+
+    //! The button Close, at the bottom of a window of this size
+    Rect button(int width, int height) const;
+};
+
+//! Whether the key closes the window: Escape, Return, Ctrl+Q and Ctrl+W
+bool about_closes(unsigned long keysym, bool control);
 
 } // namespace tiny::app
