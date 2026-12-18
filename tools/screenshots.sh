@@ -221,9 +221,9 @@ session() {
     printf '%s' "$EXTRA" >>"$XDG_CONFIG_HOME/tiny-shell.ini"
     # the bluetooth button (grey when there is no controller) is only in its own pictures
     [ -e "$BT_FLAG" ] || printf '\n[plugin.bluetooth]\nenabled = no\n' >>"$XDG_CONFIG_HOME/tiny-shell.ini"
-    # no bus of this machine (but the one of `SESSION_BUS`): no items of logind in the menu, no status icons
+    # no bus of this machine (but the ones of `SESSION_BUS` and `SYSTEM_BUS`): no items of logind in the menu, no status icons
     DBUS_SESSION_BUS_ADDRESS=${SESSION_BUS:-unix:path=/nonexistent} \
-        DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent build/tiny-shell &
+        DBUS_SYSTEM_BUS_ADDRESS=${SYSTEM_BUS:-unix:path=/nonexistent} build/tiny-shell &
     SHELL_PID=$!
     sleep 2
     case $TERMINAL in
@@ -332,7 +332,9 @@ shoot fonts
 xdotool key ctrl+q
 sleep 1
 # (the plugins of the repository: neither the patched copies nor the ones of
-# the user who runs this)
+# the user who runs this; and the bluetooth plugin is on, as it is by default:
+# the sessions above switched it off)
+sed -i '/^\[plugin.bluetooth\]$/,/^$/d' "$XDG_CONFIG_HOME/tiny-shell.ini"
 XDG_DATA_HOME="$WORK/settings-data" \
     XDG_DATA_DIRS="$ROOT/data:/usr/local/share:/usr/share" \
     tiny-settings >/dev/null 2>&1 &
@@ -419,6 +421,33 @@ enabled = no
 '
 plugin_shots bluetooth 360x256+1080+0 1425
 rm -f "$BT_FLAG"
+
+# The removable media plugin: a bus of its own with a UDisks that tells of two
+# sticks (needs python3 with dbus-python and PyGObject; without it the
+# pictures are not made)
+if python3 -c 'import dbus, gi' 2>/dev/null; then
+    dbus-daemon --session --nofork --print-address=3 3>"$WORK/system-bus" >/dev/null 2>&1 &
+    PIDS="$PIDS $!"
+    sleep 1
+    SYSTEM_BUS=$(cat "$WORK/system-bus")
+    DBUS_SYSTEM_BUS_ADDRESS=$SYSTEM_BUS python3 tools/fake_udisks.py &
+    PIDS="$PIDS $!"
+    sleep 1
+    EXTRA='
+[plugin.network]
+enabled = no
+
+[plugin.battery]
+enabled = no
+
+[plugin.volume]
+enabled = no
+'
+    plugin_shots removable-media 360x280+1080+0 1425
+    SYSTEM_BUS=
+else
+    echo "python3 with dbus-python is needed for the pictures of the removable media plugin, left out" >&2
+fi
 
 EXTRA='
 [plugin.network]
