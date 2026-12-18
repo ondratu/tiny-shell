@@ -82,6 +82,9 @@ a computer without D-Bus).
 
 ## The removable media
 
+![Removable media in the panel and its window, the light style](static/screenshots/plugin-removable-media-light.png)
+![Removable media in the panel and its window, the dark style](static/screenshots/plugin-removable-media-dark.png)
+
 The icon is in the panel while a USB disk or a memory card is plugged in, and
 goes away when it is taken out. A click opens a window with the drives and
 their volumes. A click on a volume mounts it and opens its folder in the
