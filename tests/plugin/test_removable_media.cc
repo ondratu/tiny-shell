@@ -91,6 +91,11 @@ class MediaTest : public HostTest {
         }
         EXPECT_EQ(host.error_of("media"), "");
         EXPECT_TRUE(finished) << "the script did not finish";
+        if (!finished) {
+            for (const std::string& line : lines) {
+                ADD_FAILURE() << "log: " << line;
+            }
+        }
         host.stop();
         return finished;
     }
