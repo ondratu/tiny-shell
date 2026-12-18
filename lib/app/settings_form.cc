@@ -6,6 +6,8 @@
 #include <iterator>
 #include <utility>
 
+#include <X11/keysym.h>
+
 #include "app/command_page.h"
 #include "ini.h"
 #include "style.h"
@@ -120,6 +122,60 @@ constexpr SettingsForm::Field fields[] = {
         SettingsForm::Field::ImageViewer};
 
 } // namespace
+
+SettingsForm::WindowSize SettingsForm::start_size(double scale, int form_height,
+                                                  int min_height,
+                                                  int screen_width,
+                                                  int screen_height)
+{
+    // the height at the scale 1, and the width
+    constexpr int start_height = 600;
+    constexpr int start_width = 560;
+    const int wanted_width = tiny::scaled(start_width, scale);
+    const int width = std::min(wanted_width, screen_width);
+    // a screen that is lower than the form: the rest scrolls (with room for
+    // the title bar and the panel)
+    const int height =
+            std::min(std::max(tiny::scaled(start_height, scale), form_height),
+                     std::max(min_height, screen_height * 80 / 100));
+    // (the least width is never more than the screen lets the window be)
+    return {width, height, std::min(width, wanted_width * 9 / 10), min_height};
+}
+
+std::optional<SettingsForm::Key> SettingsForm::key_for(unsigned long keysym,
+                                                       bool shift)
+{
+    if (keysym == XK_Tab && shift) {
+        return Key::BackTab;
+    }
+    static const std::pair<unsigned long, Key> keys[] = {
+            {XK_Up, Key::Up},          {XK_Down, Key::Down},
+            {XK_Left, Key::Left},      {XK_Right, Key::Right},
+            {XK_Delete, Key::Delete},  {XK_KP_Delete, Key::Delete},
+            {XK_Page_Up, Key::PageUp}, {XK_Page_Down, Key::PageDown},
+            {XK_Home, Key::Home},      {XK_End, Key::End},
+            {XK_Return, Key::Return},  {XK_KP_Enter, Key::Return},
+            {XK_BackSpace, Key::Back}, {XK_Escape, Key::Escape},
+            {XK_Tab, Key::Tab},        {XK_ISO_Left_Tab, Key::BackTab}};
+    for (const auto& [code, key] : keys) {
+        if (keysym == code) {
+            return key;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<SettingsForm::Key>
+SettingsForm::section_key_for(unsigned long keysym, bool shift)
+{
+    if (keysym != XK_Page_Down && keysym != XK_Page_Up && keysym != XK_Tab &&
+        keysym != XK_ISO_Left_Tab) {
+        return std::nullopt;
+    }
+    const bool back =
+            keysym == XK_Page_Up || keysym == XK_ISO_Left_Tab || shift;
+    return back ? Key::PrevSection : Key::NextSection;
+}
 
 SettingsForm::Metrics SettingsForm::Metrics::scaled(double factor)
 {

@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <X11/keysym.h>
+
 #include <set>
 
 #include <string>
@@ -3916,4 +3918,99 @@ TEST(SettingsFormDefaultAppsTest,
         EXPECT_FALSE(form.problem(Field::FileManager).empty()) << wrong;
         EXPECT_FALSE(form.problem().empty()) << wrong;
     }
+}
+
+TEST(SettingsFormKeyForTest, the_keys_of_the_keyboard_are_the_keys_of_the_form)
+{
+    const std::pair<unsigned long, Key> expected[] = {
+            {XK_Up, Key::Up},          {XK_Down, Key::Down},
+            {XK_Left, Key::Left},      {XK_Right, Key::Right},
+            {XK_Delete, Key::Delete},  {XK_KP_Delete, Key::Delete},
+            {XK_Page_Up, Key::PageUp}, {XK_Page_Down, Key::PageDown},
+            {XK_Home, Key::Home},      {XK_End, Key::End},
+            {XK_Return, Key::Return},  {XK_KP_Enter, Key::Return},
+            {XK_BackSpace, Key::Back}, {XK_Escape, Key::Escape},
+            {XK_Tab, Key::Tab},        {XK_ISO_Left_Tab, Key::BackTab}};
+    for (const auto& [keysym, key] : expected) {
+        EXPECT_EQ(SettingsForm::key_for(keysym, false), key) << keysym;
+    }
+}
+
+TEST(SettingsFormKeyForTest, the_shift_turns_tab_back)
+{
+    EXPECT_EQ(SettingsForm::key_for(XK_Tab, true), Key::BackTab);
+    EXPECT_EQ(SettingsForm::key_for(XK_Down, true), Key::Down);
+}
+
+TEST(SettingsFormKeyForTest, a_letter_is_text_and_not_a_key)
+{
+    EXPECT_FALSE(SettingsForm::key_for(XK_a, false));
+    EXPECT_FALSE(SettingsForm::key_for(XK_space, true));
+}
+
+TEST(SettingsFormKeyForTest,
+     with_the_control_the_pages_and_the_tab_change_the_section)
+{
+    EXPECT_EQ(SettingsForm::section_key_for(XK_Page_Down, false),
+              Key::NextSection);
+    EXPECT_EQ(SettingsForm::section_key_for(XK_Tab, false), Key::NextSection);
+    EXPECT_EQ(SettingsForm::section_key_for(XK_Page_Up, false),
+              Key::PrevSection);
+    EXPECT_EQ(SettingsForm::section_key_for(XK_ISO_Left_Tab, false),
+              Key::PrevSection);
+    EXPECT_EQ(SettingsForm::section_key_for(XK_Tab, true), Key::PrevSection);
+    EXPECT_EQ(SettingsForm::section_key_for(XK_Page_Down, true),
+              Key::PrevSection);
+}
+
+TEST(SettingsFormKeyForTest, no_other_key_changes_the_section)
+{
+    EXPECT_FALSE(SettingsForm::section_key_for(XK_Home, false));
+    EXPECT_FALSE(SettingsForm::section_key_for(XK_a, true));
+}
+
+TEST(SettingsFormStartSizeTest, the_window_starts_at_the_size_of_the_scale)
+{
+    const auto size = SettingsForm::start_size(1, 500, 300, 3000, 2000);
+
+    EXPECT_EQ(size.width, 560);
+    EXPECT_EQ(size.height, 600);
+    EXPECT_EQ(size.min_width, 504);
+    EXPECT_EQ(size.min_height, 300);
+}
+
+TEST(SettingsFormStartSizeTest, a_bigger_scale_makes_a_bigger_window)
+{
+    const auto size = SettingsForm::start_size(2, 500, 300, 3000, 2000);
+
+    EXPECT_EQ(size.width, 1120);
+    EXPECT_EQ(size.height, 1200);
+    EXPECT_EQ(size.min_width, 1008);
+}
+
+TEST(SettingsFormStartSizeTest,
+     a_form_higher_than_the_start_makes_the_window_higher)
+{
+    EXPECT_EQ(SettingsForm::start_size(1, 900, 300, 3000, 2000).height, 900);
+}
+
+TEST(SettingsFormStartSizeTest,
+     a_low_screen_limits_the_height_and_the_form_scrolls)
+{
+    // four fifths of the screen, with room for the title bar and the panel
+    EXPECT_EQ(SettingsForm::start_size(1, 900, 300, 3000, 500).height, 400);
+}
+
+TEST(SettingsFormStartSizeTest, the_window_is_never_lower_than_the_least_height)
+{
+    EXPECT_EQ(SettingsForm::start_size(1, 900, 450, 3000, 400).height, 450);
+}
+
+TEST(SettingsFormStartSizeTest,
+     a_narrow_screen_limits_the_width_and_the_least_one)
+{
+    const auto size = SettingsForm::start_size(1, 500, 300, 400, 2000);
+
+    EXPECT_EQ(size.width, 400);
+    EXPECT_EQ(size.min_width, 400);
 }
