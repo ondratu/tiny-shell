@@ -25,10 +25,9 @@ do not disturb; what is left is below).
 
 1. **`org.freedesktop.Application` activation** in the launcher and the dock
    (`DBusActivatable=true`).
-2. **The network plugin over NetworkManager** (the D-Bus binding of the Lua
-   plugins, `tiny.dbus`, is done).
+2. **The network plugin over NetworkManager.**
 3. **`org.freedesktop.portal.Settings`** (`color-scheme`) after the switching of
-   themes is done.
+   themes.
 
 Item 1 is in todo.txt. The others wait until they are needed.
 
@@ -65,12 +64,9 @@ Sounds are not planned, see wont.md.
 ### Panel applets (later, with the Lua plugins)
 - MPRIS (`org.mpris.MediaPlayer2.*`) as a client: the player in the panel,
   Play/Pause/Next and the media keys (a plugin takes them with `tiny.on_key`).
-- `org.freedesktop.UPower` (the battery plugin: done, with `/sys` and the tools
-  of the BSD systems where there is no UPower), `org.bluez` (the bluetooth
-  plugin: done, it hears the changes, looks for devices and pairs one that needs
-  no PIN; a PIN or a code is left, the agent refuses it now),
-  `org.freedesktop.NetworkManager`: clients for applets. This is a panel, not a
-  window manager.
+- `org.bluez`: pairing with a PIN or a code is left (the agent refuses it now).
+  `org.freedesktop.NetworkManager`: a client for the applet. This is a panel,
+  not a window manager.
 - **The network plugin over `org.freedesktop.NetworkManager`.** The plugin
   `network` (data/tiny-shell/plugins/network, `nm.lua`) talks to NetworkManager
   through `nmcli` now, with a few things that D-Bus does better and that the

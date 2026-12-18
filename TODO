@@ -201,9 +201,9 @@ next steps:
     widget (rows, a field to type in, scrolling and the faders of a mixer are
     there), a widget that is as wide as its text
     (the panel does not move a widget when a child changes its size yet) or
-    gives its place back when hidden, and `tiny.http` without curl. (The generic
-    D-Bus binding, `tiny.dbus`, is done, and so are the plugins of UPower
-    (battery) and bluez; NetworkManager and MPRIS are below and in TODO-DBUS.md.)
+    gives its place back when hidden, and `tiny.http` without curl. (The plugins
+    over D-Bus that are left, NetworkManager and MPRIS, are below and in
+    TODO-DBUS.md.)
   - A plugin that reloads when its files change (now it needs to be switched off
     and on, or the version to change), and a "Reload" in the list of
     tiny-settings; the errors of a plugin in the list (now only the log of the
