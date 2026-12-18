@@ -11,6 +11,23 @@
 
 namespace tiny::app {
 
+WallpaperTarget wallpaper_target(const WallpaperRequest& request,
+                                 const wm::Config& config,
+                                 const std::vector<std::string>& data_dirs,
+                                 const char* home)
+{
+    Variant variant = config.style;
+    if (!request.style.empty()) {
+        variant_from_name(request.style, variant);
+    }
+    return {expand_home(request.file.empty()
+                                ? wm::wallpaper_of(config, variant, data_dirs)
+                                : request.file,
+                        home),
+            wallpaper_fit(request.mode.empty() ? config.wallpaper_mode
+                                               : request.mode)};
+}
+
 namespace {
 
 //! Ignores the errors of the requests, like the one of a pixmap that is gone

@@ -36,6 +36,26 @@ WallpaperRequest parse_wallpaper_args(const std::vector<std::string>& args);
 
 std::string wallpaper_usage(const char* program);
 
+//! What `tiny-wallpaper` draws: the file (empty when there is none) and how
+//! it covers the screen
+struct WallpaperTarget {
+    std::string file;
+    image::Fit fit = image::Fit::Fill;
+};
+
+/**
+ * @short What the arguments and the configuration say about the picture.
+ *
+ * What the arguments do not say is taken from the configuration: the file is
+ * its `[wallpaper] file`, or the default one of the style (the style of the
+ * arguments when they name one), and the mode its `[wallpaper] mode`. `~/` in
+ * the file is the `home`.
+ */
+WallpaperTarget wallpaper_target(const WallpaperRequest& request,
+                                 const wm::Config& config,
+                                 const std::vector<std::string>& data_dirs,
+                                 const char* home);
+
 /**
  * @short Make the picture the background of the root window.
  *
