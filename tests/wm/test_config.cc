@@ -1736,3 +1736,46 @@ TEST(ConfigTest, the_order_of_the_panel_is_a_list_of_plugins)
                       .panel_order,
               std::vector<std::string>{"b"});
 }
+
+TEST(ConfigReloadTest, a_change_of_the_scale_or_the_font_needs_a_restart)
+{
+    const Config current = parse_config({});
+    const std::pair<const char*, const char*> changes[] = {
+            {"[display]\nscale = 2\n", "scale"},
+            {"[theme]\nfont = Mono\n", "font"},
+            {"[theme]\nfont_size = 20\n", "size"},
+            {"[theme]\nfont_style = Bold\n", "style"}};
+    for (const auto& [text, what] : changes) {
+        EXPECT_TRUE(tiny::wm::restart_settings_differ(
+                current, parse_config({{"a", text}})))
+                << what;
+    }
+}
+
+TEST(ConfigReloadTest, the_same_scale_and_font_need_nothing)
+{
+    EXPECT_FALSE(tiny::wm::restart_settings_differ(
+            parse_config({{"a", "[display]\nscale = 2\n"}}),
+            parse_config({{"a", "[display]\nscale = 2\n"},
+                          {"b", "[panel]\nclock_format = %R\n"}})));
+}
+
+TEST(ConfigReloadTest, a_reload_keeps_the_scale_and_the_font_of_the_start)
+{
+    const Config current =
+            parse_config({{"a", "[display]\nscale = 1.5\n[theme]\nfont = Mono\n"
+                                "font_size = 14\nfont_style = Bold\n"}});
+    const Config loaded =
+            parse_config({{"a", "[display]\nscale = 2\n[theme]\nfont = Serif\n"
+                                "font_size = 20\nfont_style = Italic\n"
+                                "[panel]\nclock_format = %R\n"}});
+
+    const Config now = tiny::wm::reloaded_config(current, loaded);
+
+    EXPECT_DOUBLE_EQ(now.scale, 1.5);
+    EXPECT_EQ(now.font, "Mono");
+    EXPECT_DOUBLE_EQ(now.font_size, 14);
+    EXPECT_EQ(now.font_style, "Bold");
+    EXPECT_EQ(now.clock_format, "%R"); // the rest is what was loaded
+    EXPECT_FALSE(tiny::wm::restart_settings_differ(now, now));
+}

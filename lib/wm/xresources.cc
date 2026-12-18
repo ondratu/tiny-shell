@@ -72,6 +72,31 @@ std::vector<ResourceChange> xft_resources(XftOption option,
     return {{"Xft.rgba", value}};
 }
 
+std::vector<ResourceChange> xft_reload_changes(const Config& before,
+                                               const Config& now)
+{
+    if (before.xft_antialias == now.xft_antialias &&
+        before.xft_hinting == now.xft_hinting &&
+        before.xft_rgba == now.xft_rgba) {
+        return {};
+    }
+    std::vector<ResourceChange> changes = xft_resources(now);
+    const std::string* const was[] = {&before.xft_antialias,
+                                      &before.xft_hinting, &before.xft_rgba};
+    const std::string* const is[] = {&now.xft_antialias, &now.xft_hinting,
+                                     &now.xft_rgba};
+    for (const auto option :
+         {XftOption::Antialias, XftOption::Hinting, XftOption::Rgba}) {
+        const auto i = static_cast<size_t>(option);
+        if (is[i]->empty() && !was[i]->empty()) {
+            for (auto& change : xft_resources(option, "")) {
+                changes.push_back(std::move(change));
+            }
+        }
+    }
+    return changes;
+}
+
 std::vector<ResourceChange> xft_resources(const Config& config)
 {
     std::vector<ResourceChange> rv;

@@ -43,6 +43,17 @@ std::vector<ResourceChange> xft_resources(XftOption option,
 std::vector<ResourceChange> xft_resources(const Config& config);
 
 /**
+ * @short The resources for a reload of the settings: `before` is what was
+ * published, `now` what the files say.
+ *
+ * Nothing when the options of `[xft]` are the same. Else the options that
+ * are set now, and the resources of an option that was set and is not any
+ * more are removed (the programs then keep what the system says).
+ */
+std::vector<ResourceChange> xft_reload_changes(const Config& before,
+                                               const Config& now);
+
+/**
  * @short The resource `Xft.dpi` for the scale of the shell.
  *
  * 96 dpi times the scale, as XSETTINGS tells it, also at the scale 1: the

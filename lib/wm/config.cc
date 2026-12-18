@@ -1046,6 +1046,22 @@ Config load_config(const std::vector<std::string>& files,
     return parse_config(sources, problems);
 }
 
+bool restart_settings_differ(const Config& current, const Config& loaded)
+{
+    return loaded.scale != current.scale || loaded.font != current.font ||
+           loaded.font_size != current.font_size ||
+           loaded.font_style != current.font_style;
+}
+
+Config reloaded_config(const Config& current, Config loaded)
+{
+    loaded.scale = current.scale;
+    loaded.font = current.font;
+    loaded.font_size = current.font_size;
+    loaded.font_style = current.font_style;
+    return loaded;
+}
+
 namespace {
 
 bool fail(std::string* error, const std::string& what)
