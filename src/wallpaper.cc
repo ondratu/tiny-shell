@@ -37,17 +37,9 @@ int main(int argc, char** argv)
     const tiny::wm::Config config = tiny::wm::load_config(
             tiny::wm::config_files(getenv("XDG_CONFIG_HOME"),
                                    getenv("XDG_CONFIG_DIRS"), getenv("HOME")));
-    tiny::Variant variant = config.style;
-    if (!request.style.empty()) {
-        tiny::variant_from_name(request.style, variant);
-    }
-    const std::string file = tiny::app::expand_home(
-            request.file.empty()
-                    ? tiny::wm::wallpaper_of(config, variant,
-                                             tiny::xdg::default_data_dirs())
-                    : request.file,
-            getenv("HOME"));
-    if (file.empty()) {
+    const tiny::app::WallpaperTarget target = tiny::app::wallpaper_target(
+            request, config, tiny::xdg::default_data_dirs(), getenv("HOME"));
+    if (target.file.empty()) {
         fprintf(stderr,
                 "%s: no wallpaper, give a FILE or set [wallpaper] file\n",
                 argv[0]);
@@ -60,12 +52,9 @@ int main(int argc, char** argv)
         return 1;
     }
     std::string why;
-    const bool done = tiny::app::apply_wallpaper(
-            display, XDefaultRootWindow(display), file,
-            tiny::app::wallpaper_fit(request.mode.empty()
-                                             ? config.wallpaper_mode
-                                             : request.mode),
-            &why);
+    const bool done =
+            tiny::app::apply_wallpaper(display, XDefaultRootWindow(display),
+                                       target.file, target.fit, &why);
     if (done) {
         // the pixmap stays in the server when this program is gone; after a
         // failure nothing is retained, so no empty client is left behind

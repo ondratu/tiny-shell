@@ -395,3 +395,88 @@ TEST_F(WallpaperTest, there_is_no_thumbnail_of_what_is_not_a_picture)
                                                 50, 50));
     EXPECT_FALSE(tiny::app::wallpaper_thumbnail(write_png(), nullptr, 0, 50));
 }
+
+namespace {
+
+tiny::wm::Config config_with(bool set, const std::string& file,
+                             const std::string& mode)
+{
+    tiny::wm::Config config;
+    config.wallpaper_set = set;
+    config.wallpaper_file = file;
+    config.wallpaper_mode = mode;
+    return config;
+}
+
+const std::vector<std::string> no_data_dirs = {"/nonexistent"};
+
+} // namespace
+
+TEST(WallpaperTargetTest, without_arguments_the_configuration_decides)
+{
+    const auto target = tiny::app::wallpaper_target(
+            {}, config_with(true, "/a.png", "tile"), no_data_dirs, nullptr);
+
+    EXPECT_EQ(target.file, "/a.png");
+    EXPECT_EQ(target.fit, Fit::Tile);
+}
+
+TEST(WallpaperTargetTest, the_arguments_win_over_the_configuration)
+{
+    tiny::app::WallpaperRequest request;
+    request.file = "/b.png";
+    request.mode = "center";
+
+    const auto target = tiny::app::wallpaper_target(
+            request, config_with(true, "/a.png", "tile"), no_data_dirs,
+            nullptr);
+
+    EXPECT_EQ(target.file, "/b.png");
+    EXPECT_EQ(target.fit, Fit::Center);
+}
+
+TEST(WallpaperTargetTest, a_home_path_is_expanded)
+{
+    tiny::app::WallpaperRequest request;
+    request.file = "~/p.png";
+
+    EXPECT_EQ(tiny::app::wallpaper_target(request, {}, no_data_dirs, "/home/u")
+                      .file,
+              "/home/u/p.png");
+}
+
+TEST(WallpaperTargetTest, no_file_anywhere_is_an_empty_file)
+{
+    EXPECT_EQ(tiny::app::wallpaper_target({}, {}, no_data_dirs, nullptr).file,
+              "");
+}
+
+TEST(WallpaperTargetTest, the_style_of_the_arguments_picks_the_default_picture)
+{
+    const std::filesystem::path root =
+            std::filesystem::temp_directory_path() /
+            ("tiny-wp-target" + std::to_string(getpid()));
+    std::filesystem::remove_all(root);
+    const auto dir = root / "backgrounds/tiny-shell";
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir / "tiny-shell-hazel-day-1920x1080.jpg") << "x";
+    std::ofstream(dir / "tiny-shell-hazel-night-1920x1080.jpg") << "x";
+    tiny::app::WallpaperRequest request;
+    request.style = "light";
+
+    const auto light =
+            tiny::app::wallpaper_target(request, {}, {root.string()}, nullptr);
+    request.style = "dark";
+    const auto dark =
+            tiny::app::wallpaper_target(request, {}, {root.string()}, nullptr);
+    request.style = "nonsense"; // the style of the configuration stays
+    const auto kept =
+            tiny::app::wallpaper_target(request, {}, {root.string()}, nullptr);
+
+    EXPECT_EQ(light.file,
+              (dir / "tiny-shell-hazel-day-1920x1080.jpg").string());
+    EXPECT_EQ(dark.file,
+              (dir / "tiny-shell-hazel-night-1920x1080.jpg").string());
+    EXPECT_EQ(kept.file, dark.file); // the default style is dark
+    std::filesystem::remove_all(root);
+}
