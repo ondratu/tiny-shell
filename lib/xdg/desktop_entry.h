@@ -32,6 +32,8 @@ struct DesktopEntry {
     std::string startup_wm_class; //!< WM_CLASS of the windows (StartupWMClass)
     std::vector<std::string> categories;
     std::vector<std::string> keywords;
+    //! The MIME types it opens (MimeType)
+    std::vector<std::string> mime_types;
     //! Desktops that show it (OnlyShowIn), empty for every one
     std::vector<std::string> only_show_in;
     //! Desktops that do not show it (NotShowIn)
