@@ -7216,8 +7216,13 @@ class DockModeTest : public ManagerTest {
         WmWindow* covering = manager->wm_windows.at(clients.back()->window);
         manager->active = covering;
         manager->update_dock_visibility();
+        // where the pointer of Xvfb is does not count
+        manager->is_pointer_at_dock = [this] { return pointer_at_dock; };
         return covering;
     }
+
+    // Whether the pointer is over the dock or the strip under it
+    bool pointer_at_dock = false;
 
     bool dock_shown()
     {
@@ -7348,7 +7353,7 @@ TEST_F(DockModeTest, the_pointer_at_the_edge_shows_the_dock)
     pointer_reaches_the_edge();
 
     EXPECT_TRUE(dock_shown());
-    EXPECT_FALSE(strip_shown());
+    EXPECT_TRUE(strip_shown()); // under the dock, the pointer is on it
 }
 
 TEST_F(DockModeTest, the_pointer_at_the_edge_shows_the_dock_over_a_full_screen)
@@ -7365,6 +7370,43 @@ TEST_F(DockModeTest, the_pointer_at_the_edge_shows_the_dock_over_a_full_screen)
     EXPECT_TRUE(dock_shown());
     EXPECT_TRUE(
             stacked_under(covering->frame(), manager->wm_dock.get_window()));
+}
+
+TEST_F(DockModeTest, the_pointer_that_rests_at_the_edge_keeps_the_dock)
+{
+    cover_the_dock();
+
+    pointer_reaches_the_edge(); // the dock is above it, not under it
+    pass(tiny::wm::dock_hide_delay * 2);
+
+    EXPECT_TRUE(dock_shown());
+}
+
+TEST_F(DockModeTest, the_pointer_that_leaves_the_edge_hides_the_dock)
+{
+    cover_the_dock();
+    pointer_reaches_the_edge();
+
+    send(manager->wm_dock_reveal, LeaveNotify);
+    pass(tiny::wm::dock_hide_delay);
+
+    EXPECT_FALSE(dock_shown());
+    EXPECT_TRUE(strip_shown());
+}
+
+TEST_F(DockModeTest, a_tooltip_over_the_strip_under_the_pointer_keeps_the_dock)
+{
+    cover_the_dock();
+    pointer_reaches_the_edge();
+    pointer_at_dock = true;
+
+    send(manager->wm_dock_reveal, LeaveNotify); // the tooltip came over it
+    pass(tiny::wm::dock_hide_delay);
+    EXPECT_TRUE(dock_shown());
+
+    pointer_at_dock = false; // the pointer went away over the tooltip
+    pass(tiny::wm::dock_hide_delay * 2);
+    EXPECT_FALSE(dock_shown());
 }
 
 TEST_F(DockModeTest, a_dock_that_hid_again_is_under_a_full_screen_window)
@@ -7395,6 +7437,51 @@ TEST_F(DockModeTest,
     EXPECT_TRUE(dock_shown());
     EXPECT_TRUE(
             stacked_under(manager->wm_dock.get_window(), covering->frame()));
+}
+
+TEST_F(DockModeTest, the_pointer_counts_over_the_dock_and_down_to_the_edge)
+{
+    start();
+    const tiny::Rect dock = manager->dock_area();
+    const int x = dock.x + dock.width / 2;
+    const int bottom = manager->screen_height - 1;
+    const auto at = [this](int pointer_x, int pointer_y) {
+        XWarpPointer(dsp(), None, root_window(), 0, 0, 0, 0, pointer_x,
+                     pointer_y);
+        XSync(dsp(), False);
+        return manager->is_pointer_at_dock();
+    };
+
+    EXPECT_TRUE(at(x, dock.y));
+    EXPECT_TRUE(at(x, bottom)); // the strip under the dock
+    EXPECT_FALSE(at(x, dock.y - 1));
+    EXPECT_FALSE(at(dock.x - 1, bottom));
+    EXPECT_FALSE(at(dock.x + dock.width, bottom));
+}
+
+TEST_F(DockModeTest, the_pointer_that_goes_from_the_edge_to_the_dock_keeps_it)
+{
+    cover_the_dock();
+    pointer_reaches_the_edge();
+
+    send(manager->wm_dock_reveal, LeaveNotify);
+    send(manager->wm_dock, EnterNotify);
+    pass(tiny::wm::dock_hide_delay);
+
+    EXPECT_TRUE(dock_shown());
+}
+
+TEST_F(DockModeTest, the_pointer_that_goes_from_the_dock_to_the_edge_keeps_it)
+{
+    cover_the_dock();
+    pointer_reaches_the_edge();
+    send(manager->wm_dock, EnterNotify);
+
+    pointer_leaves_the_dock();
+    send(manager->wm_dock_reveal, EnterNotify);
+    pass(tiny::wm::dock_hide_delay);
+
+    EXPECT_TRUE(dock_shown());
 }
 
 TEST_F(DockModeTest, the_dock_does_not_show_at_once)

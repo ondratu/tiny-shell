@@ -57,7 +57,7 @@ bool overlaps(const Rect& a, const Rect& b);
  *
  * With `AutoHide` it is hidden when the active window covers a part of it
  * (`covered`) unless the pointer has been brought to the edge of the screen
- * (`revealed`; it stays until the pointer leaves the dock).
+ * (`revealed`; it stays until the pointer leaves the dock and the edge).
  */
 bool dock_shown(DockMode mode, bool covered, bool revealed);
 
