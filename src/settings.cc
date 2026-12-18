@@ -43,7 +43,6 @@
 #include <clocale>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <exception>
 #include <map>
 #include <optional>
@@ -60,8 +59,10 @@
 #include "app/app_colors.h"
 #include "app/command_line.h"
 #include "app/command_page.h"
+#include "app/default_apps.h"
 #include "app/plugin_list.h"
 #include "app/settings_form.h"
+#include "app/settings_values.h"
 #include "app/wallpaper.h"
 #include "text.h"
 #include "text_field.h"
@@ -82,16 +83,6 @@
 
 namespace {
 
-//! What the form has for `[display] off_after`: "" leaves the X server as it
-//! is
-std::string display_off_value(int minutes)
-{
-    if (minutes < 0) {
-        return "";
-    }
-    return minutes == 0 ? "never" : std::to_string(minutes);
-}
-
 using tiny::app::SettingsForm;
 
 constexpr const char* title = "Settings";
@@ -99,97 +90,8 @@ constexpr const char* title = "Settings";
 //! More fonts than this are closed and opened again when they are needed
 constexpr size_t font_cache_limit = 64;
 
-//! The initial height of the window, at the scale 1
-constexpr int start_height = 600;
-constexpr int start_width = 560;
-
 constexpr const char* hint =
         "Applies after login; the text options in new programs at once.";
-
-constexpr tiny::wm::XftOption xft_options[] = {tiny::wm::XftOption::Antialias,
-                                               tiny::wm::XftOption::Hinting,
-                                               tiny::wm::XftOption::Rgba};
-
-//! The value of an option of `[xft]` in the form
-const std::string& xft_value(const SettingsForm::Values& v,
-                             tiny::wm::XftOption option)
-{
-    switch (option) {
-        case tiny::wm::XftOption::Antialias:
-            return v.antialias;
-        case tiny::wm::XftOption::Hinting:
-            return v.hinting;
-        case tiny::wm::XftOption::Rgba:
-            break;
-    }
-    return v.rgba;
-}
-
-//! The value of the form for `[theme] style`
-std::string style_value(const tiny::wm::Config& config)
-{
-    if (config.style_auto) {
-        return "auto";
-    }
-    return config.style == tiny::Variant::Light ? "light" : "";
-}
-
-//! The value of a form for the look of the panel or the dock ("" is auto)
-std::string look_value(tiny::Look look)
-{
-    return look == tiny::Look::Auto ? "" : tiny::look_name(look);
-}
-
-//! The value of a form for the place of the clock ("" is the center)
-std::string clock_position_value(tiny::wm::ClockPosition position)
-{
-    switch (position) {
-        case tiny::wm::ClockPosition::Left:
-            return "left";
-        case tiny::wm::ClockPosition::Right:
-            return "right";
-        case tiny::wm::ClockPosition::Center:
-            break;
-    }
-    return "";
-}
-
-//! The value of a form for the first day of the week ("" is Monday)
-std::string week_start_value(tiny::wm::WeekStart start)
-{
-    return start == tiny::wm::WeekStart::Sunday ? "sunday" : "";
-}
-
-//! The value of a form for the count of notifications ("" is auto)
-std::string notification_count_value(tiny::wm::NotificationCount count)
-{
-    switch (count) {
-        case tiny::wm::NotificationCount::Shown:
-            return "always";
-        case tiny::wm::NotificationCount::Hidden:
-            return "never";
-        case tiny::wm::NotificationCount::Auto:
-            break;
-    }
-    return "";
-}
-
-//! The three kinds of default applications, with the field of each
-using ValueMember = std::string SettingsForm::Values::*;
-
-struct DefaultKindRow {
-    SettingsForm::Field field;
-    tiny::xdg::DefaultKind kind;
-    ValueMember value;
-};
-
-constexpr DefaultKindRow default_kinds[] = {
-        {SettingsForm::Field::FileManager, tiny::xdg::DefaultKind::FileManager,
-         &SettingsForm::Values::file_manager},
-        {SettingsForm::Field::WebBrowser, tiny::xdg::DefaultKind::WebBrowser,
-         &SettingsForm::Values::web_browser},
-        {SettingsForm::Field::ImageViewer, tiny::xdg::DefaultKind::ImageViewer,
-         &SettingsForm::Values::image_viewer}};
 
 //! The applications that are installed
 std::vector<tiny::xdg::Application> installed_applications()
@@ -218,27 +120,13 @@ std::vector<std::string> association_files()
             desktops == nullptr ? "" : desktops);
 }
 
-//! The form values with the default applications that the files name now
-SettingsForm::Values
-with_default_applications(SettingsForm::Values values,
-                          const std::vector<tiny::xdg::Application>& apps)
-{
-    const std::vector<std::string> files = association_files();
-    for (const auto& kind : default_kinds) {
-        values.*kind.value = tiny::xdg::default_application(
-                files, apps, tiny::xdg::default_kind_types(kind.kind).front());
-    }
-    return values;
-}
-
 //! The keyboard that the form starts from: the one of the settings or, when
 //! they have none, the one that the X server has now
 tiny::wm::KeyboardNames start_keyboard(::Display* display,
                                        const tiny::wm::Config& config)
 {
-    if (!config.keyboard_layout.empty()) {
-        return {config.keyboard_layout, config.keyboard_variant,
-                config.keyboard_options};
+    if (const auto names = tiny::app::keyboard_of_config(config)) {
+        return *names;
     }
     return tiny::wm::read_keyboard_names(display);
 }
@@ -257,64 +145,10 @@ class SettingsApp : public tiny::XftWindow {
                                          XDefaultRootWindow(display_arg))),
         keyboard(start_keyboard(display_arg, config)),
         installed(installed_applications()),
-        initial(with_default_applications(
-                tiny::app::with_commands(
-                        {config.font,
-                         config.terminal_line,
-                         tiny::number_text(config.scale),
-                         tiny::number_text(config.font_size),
-                         config.font_style,
-                         config.xft_antialias,
-                         config.xft_hinting,
-                         config.xft_rgba,
-                         tiny::wm::wallpaper_of(config, config.style,
-                                                tiny::xdg::default_data_dirs()),
-                         config.wallpaper_mode,
-                         config.clock_format,
-                         config.dock_mode == tiny::wm::DockMode::AutoHide
-                                 ? ""
-                                 : tiny::wm::dock_mode_name(config.dock_mode),
-                         SettingsForm::monitor_value(monitors,
-                                                     config.monitor_primary),
-                         SettingsForm::monitor_value(monitors,
-                                                     config.monitor_secondary),
-                         config.monitor_placement == tiny::wm::Placement::Keep
-                                 ? ""
-                                 : tiny::wm::placement_name(
-                                           config.monitor_placement),
-                         config.lock_delay_minutes < 0
-                                 ? ""
-                                 : std::to_string(config.lock_delay_minutes),
-                         display_off_value(config.display_off_minutes),
-                         config.display_dpms ? "yes" : "no",
-                         style_value(config),
-                         tiny::wm::day_time_text(config.light_from),
-                         tiny::wm::day_time_text(config.light_to),
-                         look_value(config.panel_style),
-                         look_value(config.dock_style),
-                         config.dock_bar == tiny::wm::DockBar::Full
-                                 ? ""
-                                 : tiny::wm::dock_bar_name(config.dock_bar),
-                         look_value(config.lock_style),
-                         look_value(config.launcher_style),
-                         config.session_autostart ? "yes" : "no",
-                         config.session_confirm ? "yes" : "no",
-                         tiny::wm::keyboard_switch_of(keyboard.options),
-                         config.keyboard_indicator ? "yes" : "no",
-                         config.cursor_theme,
-                         config.cursor_size > 0
-                                 ? std::to_string(config.cursor_size)
-                                 : "",
-                         config.system_tray ? "yes" : "no",
-                         config.applications_menu ? "yes" : "no",
-                         config.lock_before_sleep ? "yes" : "no",
-                         config.xsettings ? "yes" : "no",
-                         config.hot_corner,
-                         clock_position_value(config.clock_position),
-                         week_start_value(config.week_start),
-                         notification_count_value(config.notification_count)},
-                        config),
-                installed)),
+        initial(tiny::app::with_default_applications(
+                tiny::app::settings_values(config, monitors, keyboard,
+                                           tiny::xdg::default_data_dirs()),
+                association_files(), installed)),
         form(initial, std::move(families), metrics, tiny::xdg::font_styles),
         ui_family(config.font),
         colors(tiny::app::app_colors(
@@ -344,8 +178,10 @@ class SettingsApp : public tiny::XftWindow {
 
         form.set_plugins_supported(tiny::plugin::PluginHost::available());
         form.set_monitors(monitors);
-        for (const auto& kind : default_kinds) {
-            form.set_applications(kind.field, application_options(kind));
+        for (const auto& kind : tiny::app::default_kind_rows) {
+            form.set_applications(
+                    kind.field, tiny::app::application_options(
+                                        kind, installed, initial.*kind.value));
         }
         form.set_cursor_themes(tiny::wm::installed_cursor_themes(
                 tiny::xdg::default_data_dirs(), getenv("HOME")));
@@ -353,19 +189,14 @@ class SettingsApp : public tiny::XftWindow {
             return text_width(ui_font, text);
         });
 
-        const int w = std::min(tiny::scaled(start_width, scale),
-                               DisplayWidth(display, screen));
-        // a screen that is lower than the form: the rest scrolls (with room
-        // for the title bar and the panel)
-        const int h = std::min(
-                std::max(tiny::scaled(start_height, scale), form.form_height()),
-                std::max(form.min_height(),
-                         DisplayHeight(display, screen) * 80 / 100));
+        const auto size = SettingsForm::start_size(
+                scale, form.form_height(), form.min_height(),
+                DisplayWidth(display, screen), DisplayHeight(display, screen));
+        const int w = size.width;
+        const int h = size.height;
         form.resize(w, h);
-        // (the least width is never more than the screen lets the window be)
-        create({title, "tiny-settings", "TinySettings", w, h,
-                std::min(w, tiny::scaled(start_width, scale) * 9 / 10),
-                form.min_height(), 0, true});
+        create({title, "tiny-settings", "TinySettings", w, h, size.min_width,
+                size.min_height, 0, true});
     }
 
   protected:
@@ -395,13 +226,9 @@ class SettingsApp : public tiny::XftWindow {
                 // nothing to copy leaves the clipboard as it is
                 clipboard().own(tiny::Clipboard::Which::Clipboard,
                                 form.text(form.focus()), e.time);
-            } else if (symbol == XK_Page_Down || symbol == XK_Page_Up ||
-                       symbol == XK_Tab || symbol == XK_ISO_Left_Tab) {
-                const bool back = symbol == XK_Page_Up ||
-                                  symbol == XK_ISO_Left_Tab ||
-                                  (e.state & ShiftMask) != 0;
-                if (form.key(back ? SettingsForm::Key::PrevSection
-                                  : SettingsForm::Key::NextSection)) {
+            } else if (const auto key = SettingsForm::section_key_for(
+                               symbol, (e.state & ShiftMask) != 0)) {
+                if (form.key(*key)) {
                     act();
                 }
             }
@@ -411,32 +238,12 @@ class SettingsApp : public tiny::XftWindow {
             paste(tiny::Clipboard::Which::Clipboard, e.time);
             return;
         }
-        static const std::pair<KeySym, SettingsForm::Key> keys[] = {
-                {XK_Up, SettingsForm::Key::Up},
-                {XK_Down, SettingsForm::Key::Down},
-                {XK_Left, SettingsForm::Key::Left},
-                {XK_Right, SettingsForm::Key::Right},
-                {XK_Delete, SettingsForm::Key::Delete},
-                {XK_KP_Delete, SettingsForm::Key::Delete},
-                {XK_Page_Up, SettingsForm::Key::PageUp},
-                {XK_Page_Down, SettingsForm::Key::PageDown},
-                {XK_Home, SettingsForm::Key::Home},
-                {XK_End, SettingsForm::Key::End},
-                {XK_Return, SettingsForm::Key::Return},
-                {XK_KP_Enter, SettingsForm::Key::Return},
-                {XK_BackSpace, SettingsForm::Key::Back},
-                {XK_Escape, SettingsForm::Key::Escape},
-                {XK_Tab, SettingsForm::Key::Tab},
-                {XK_ISO_Left_Tab, SettingsForm::Key::BackTab}};
-        for (const auto& [code, key] : keys) {
-            if (symbol == code) {
-                const bool back =
-                        key == SettingsForm::Key::Tab && (e.state & ShiftMask);
-                if (form.key(back ? SettingsForm::Key::BackTab : key)) {
-                    act();
-                }
-                return;
+        if (const auto key =
+                    SettingsForm::key_for(symbol, (e.state & ShiftMask) != 0)) {
+            if (form.key(*key)) {
+                act();
             }
+            return;
         }
         if (form.type(typed)) {
             act();
@@ -479,17 +286,7 @@ class SettingsApp : public tiny::XftWindow {
         autostart = tiny::xdg::autostart_items(
                 config_dirs, desktops == nullptr ? "" : desktops,
                 path == nullptr ? "" : path);
-        std::vector<SettingsForm::Program> programs;
-        for (const tiny::xdg::AutostartItem& item : autostart) {
-            const bool skipped =
-                    item.state == tiny::xdg::AutostartItem::State::Skipped;
-            programs.push_back(
-                    {item.app.id, item.name.empty() ? item.app.id : item.name,
-                     item.system,
-                     item.state == tiny::xdg::AutostartItem::State::On,
-                     skipped ? item.reason : ""});
-        }
-        form.set_programs(std::move(programs));
+        form.set_programs(tiny::app::autostart_programs(autostart));
     }
 
     //! The commands of the files of the system: the page of the commands shows
@@ -560,74 +357,8 @@ class SettingsApp : public tiny::XftWindow {
     //! when a file can't be written
     bool save_programs(std::string& why)
     {
-        const auto& programs = form.programs();
-        for (size_t i = 0; i < programs.size() && i < autostart.size(); ++i) {
-            const bool was =
-                    autostart[i].state == tiny::xdg::AutostartItem::State::On;
-            if (programs[i].enabled != was &&
-                !tiny::xdg::set_autostart_enabled(config_dirs.front(),
-                                                  autostart[i],
-                                                  programs[i].enabled)) {
-                why = "can't write " + programs[i].id + " in " +
-                      config_dirs.front() + "/autostart.";
-                return false;
-            }
-        }
-        return true;
-    }
-
-    //! The programs that a default-application field offers: the ones that
-    //! can be seen in a menu and open the kind, and the one that is the
-    //! default now, even if it is not one of them (a hidden handler)
-    std::vector<SettingsForm::AppOption>
-    application_options(const DefaultKindRow& kind)
-    {
-        std::vector<SettingsForm::AppOption> options;
-        for (const tiny::xdg::Application* app : tiny::xdg::applications_for(
-                     installed,
-                     tiny::xdg::default_kind_types(kind.kind).front())) {
-            if (app->entry.visible()) {
-                options.emplace_back(app->id, app->entry.name);
-            }
-        }
-        const std::string& now = initial.*kind.value;
-        const auto known = std::find_if(
-                options.begin(), options.end(),
-                [&](const auto& option) { return option.first == now; });
-        const auto app =
-                std::find_if(installed.begin(), installed.end(),
-                             [&](const auto& a) { return a.id == now; });
-        if (!now.empty() && known == options.end() && app != installed.end()) {
-            options.emplace_back(
-                    now, app->entry.name.empty() ? now : app->entry.name);
-        }
-        return options;
-    }
-
-    //! Make the applications that the user chose the default ones (what
-    //! `mimeapps.list` is, not the file of the shell); the ones left as they
-    //! were are not touched
-    bool save_default_applications(const SettingsForm::Values& v,
-                                   std::string& why)
-    {
-        for (const auto& kind : default_kinds) {
-            const std::string& id = v.*kind.value;
-            if (id == initial.*kind.value || id.empty()) {
-                continue;
-            }
-            const auto app =
-                    std::find_if(installed.begin(), installed.end(),
-                                 [&](const auto& a) { return a.id == id; });
-            if (app == installed.end()) {
-                why = id + " is not installed.";
-                return false;
-            }
-            if (!tiny::xdg::set_default_application(*app, kind.kind, "xdg-mime",
-                                                    &why)) {
-                return false;
-            }
-        }
-        return true;
+        return tiny::app::save_autostart(config_dirs.front(), autostart,
+                                         form.programs(), why);
     }
 
     //! Paint after something changed, and act on what the user asked for
@@ -666,205 +397,27 @@ class SettingsApp : public tiny::XftWindow {
                 form.reject("Not saved: " + why);
                 return false;
             }
-            if (!save_default_applications(v, why)) {
+            if (!tiny::app::save_default_applications(initial, v, installed,
+                                                      "xdg-mime", why)) {
                 form.reject("Not saved: " + why);
                 return false;
             }
             std::vector<tiny::wm::IniValue> changed;
             plugin_values(changed);
-            if (v.font != initial.font) {
-                changed.push_back({"theme", "font", v.font});
-            }
-            if (v.scale != initial.scale) {
-                changed.push_back({"display", "scale", v.scale});
-            }
-            if (v.size != initial.size) {
-                changed.push_back({"theme", "font_size", v.size});
-            }
-            if (v.style != initial.style) {
-                changed.push_back({"theme", "font_style", v.style});
-            }
-            for (const tiny::wm::XftOption option : xft_options) {
-                if (xft_value(v, option) != xft_value(initial, option)) {
-                    changed.push_back({"xft", tiny::wm::xft_key(option),
-                                       xft_value(v, option)});
-                }
-            }
-            if (v.terminal != initial.terminal) {
-                changed.push_back({"commands", "terminal", v.terminal});
-            }
-            const bool wallpaper_changed =
-                    v.wallpaper != initial.wallpaper ||
-                    v.wallpaper_mode != initial.wallpaper_mode;
-            if (v.wallpaper != initial.wallpaper) {
-                changed.push_back({"wallpaper", "file", v.wallpaper});
-            }
-            if (v.wallpaper_mode != initial.wallpaper_mode) {
-                changed.push_back({"wallpaper", "mode", v.wallpaper_mode});
-            }
-            if (v.clock_format != initial.clock_format) {
-                changed.push_back({"panel", "clock_format", v.clock_format});
-            }
-            if (v.clock_position != initial.clock_position) {
-                changed.push_back({"panel", "clock_position",
-                                   v.clock_position.empty()
-                                           ? "center"
-                                           : v.clock_position});
-            }
-            if (v.week_start != initial.week_start) {
-                changed.push_back(
-                        {"panel", "week_start",
-                         v.week_start.empty() ? "monday" : v.week_start});
-            }
-            if (v.notifications != initial.notifications) {
-                changed.push_back(
-                        {"panel", "notifications",
-                         v.notifications.empty() ? "auto" : v.notifications});
-            }
-            if (v.dock != initial.dock) {
-                // the first choice, "", is auto-hide
-                changed.push_back(
-                        {"dock", "mode", v.dock.empty() ? "autohide" : v.dock});
-            }
-            if (v.theme != initial.theme) {
-                changed.push_back(
-                        {"theme", "style", v.theme.empty() ? "dark" : v.theme});
-            }
-            if (v.light_from != initial.light_from) {
-                changed.push_back({"theme", "light_from", v.light_from});
-            }
-            if (v.light_to != initial.light_to) {
-                changed.push_back({"theme", "light_to", v.light_to});
-            }
-            if (v.panel_style != initial.panel_style) {
-                changed.push_back(
-                        {"panel", "style",
-                         v.panel_style.empty() ? "auto" : v.panel_style});
-            }
-            if (v.dock_style != initial.dock_style) {
-                changed.push_back(
-                        {"dock", "style",
-                         v.dock_style.empty() ? "auto" : v.dock_style});
-            }
-            if (v.dock_bar != initial.dock_bar) {
-                changed.push_back({"dock", "bar",
-                                   v.dock_bar.empty() ? "full" : v.dock_bar});
-            }
-            if (v.launcher_style != initial.launcher_style) {
-                changed.push_back(
-                        {"launcher", "style",
-                         v.launcher_style.empty() ? "auto" : v.launcher_style});
-            }
-            if (v.lock_style != initial.lock_style) {
-                changed.push_back(
-                        {"lock", "style",
-                         v.lock_style.empty() ? "auto" : v.lock_style});
-            }
-            if (v.lock_delay != initial.lock_delay) {
-                // the first choice, "", is never
-                changed.push_back(
-                        {"lock", "delay",
-                         v.lock_delay.empty() ? "never" : v.lock_delay});
-            }
-            if (v.display_off != initial.display_off) {
-                // the first choice, "", leaves the X server as it is
-                changed.push_back({"display", "off_after", v.display_off});
-            }
-            if (v.display_dpms != initial.display_dpms) {
-                changed.push_back({"display", "dpms", v.display_dpms});
-            }
-            if (v.session_autostart != initial.session_autostart) {
-                changed.push_back(
-                        {"session", "autostart", v.session_autostart});
-            }
-            if (v.session_confirm != initial.session_confirm) {
-                changed.push_back({"session", "confirm", v.session_confirm});
-            }
             std::string layout;
             std::string variant;
             tiny::wm::keyboard_lists(form.layouts(), layout, variant);
-            const bool layouts_changed =
-                    layout != initial_layout || variant != initial_variant ||
-                    v.keyboard_switch != initial.keyboard_switch;
-            const bool indicator_changed =
-                    v.keyboard_indicator != initial.keyboard_indicator;
-            keyboard_changed = layouts_changed || indicator_changed;
-            if (layouts_changed) {
-                // the other options of the file stay, the switch is replaced
-                changed.push_back({"keyboard", "layout", layout});
-                changed.push_back({"keyboard", "variant", variant});
-                changed.push_back(
-                        {"keyboard", "options",
-                         tiny::wm::keyboard_options_with_switch(
-                                 keyboard.options, v.keyboard_switch)});
-            }
-            if (indicator_changed) {
-                changed.push_back(
-                        {"keyboard", "indicator", v.keyboard_indicator});
-            }
-            const bool cursor_changed =
-                    v.cursor_theme != initial.cursor_theme ||
-                    v.cursor_size != initial.cursor_size;
-            if (v.cursor_theme != initial.cursor_theme) {
-                changed.push_back({"theme", "cursor_theme", v.cursor_theme});
-            }
-            if (v.cursor_size != initial.cursor_size) {
-                changed.push_back(
-                        {"theme", "cursor_size",
-                         v.cursor_size.empty() ? "0" : v.cursor_size});
-            }
-            if (v.primary_monitor != initial.primary_monitor) {
-                changed.push_back({"monitors", "primary",
-                                   v.primary_monitor.empty()
-                                           ? "auto"
-                                           : v.primary_monitor});
-            }
-            if (v.secondary_monitor != initial.secondary_monitor) {
-                changed.push_back({"monitors", "secondary",
-                                   v.secondary_monitor.empty()
-                                           ? "auto"
-                                           : v.secondary_monitor});
-            }
-            if (v.monitor_placement != initial.monitor_placement) {
-                changed.push_back({"monitors", "placement",
-                                   v.monitor_placement.empty()
-                                           ? "keep"
-                                           : v.monitor_placement});
-            }
-            if (v.system_tray != initial.system_tray) {
-                changed.push_back({"panel", "system_tray", v.system_tray});
-            }
-            if (v.applications_menu != initial.applications_menu) {
-                changed.push_back(
-                        {"panel", "applications_menu", v.applications_menu});
-            }
-            if (v.lock_before_sleep != initial.lock_before_sleep) {
-                changed.push_back(
-                        {"lock", "before_sleep", v.lock_before_sleep});
-            }
-            if (v.xsettings != initial.xsettings) {
-                changed.push_back({"theme", "xsettings", v.xsettings});
-            }
-            if (v.hot_corner != initial.hot_corner) {
-                changed.push_back(
-                        {"desktop", "hot_corner",
-                         v.hot_corner.empty() ? "off" : v.hot_corner});
-            }
-            auto commands = tiny::app::command_changes(initial, v);
-            // the shell can follow these while it runs
-            const bool switches_changed =
-                    !commands.empty() || v.system_tray != initial.system_tray ||
-                    v.applications_menu != initial.applications_menu ||
-                    v.lock_before_sleep != initial.lock_before_sleep ||
-                    v.xsettings != initial.xsettings ||
-                    v.hot_corner != initial.hot_corner ||
-                    v.clock_format != initial.clock_format ||
-                    v.clock_position != initial.clock_position ||
-                    v.week_start != initial.week_start ||
-                    v.notifications != initial.notifications;
-            for (auto& change : commands) {
+            auto changes = tiny::app::settings_changes(
+                    initial, v,
+                    {layout, variant, initial_layout, initial_variant,
+                     keyboard.options});
+            for (auto& change : changes.values) {
                 changed.push_back(std::move(change));
             }
+            const bool keyboard_changed = changes.keyboard;
+            const bool wallpaper_changed = changes.wallpaper;
+            const bool cursor_changed = changes.cursor;
+            const bool switches_changed = changes.switches;
             if ((changed.empty() ||
                  tiny::wm::save_values(file, changed, &why)) &&
                 remove_plugins(why)) {
@@ -898,15 +451,8 @@ class SettingsApp : public tiny::XftWindow {
     //! for, the file has the values and tiny-shell publishes them at login
     void publish_xft(const SettingsForm::Values& v)
     {
-        std::vector<tiny::wm::ResourceChange> changes;
-        for (const tiny::wm::XftOption option : xft_options) {
-            if (xft_value(v, option) != xft_value(initial, option)) {
-                for (auto& c :
-                     tiny::wm::xft_resources(option, xft_value(v, option))) {
-                    changes.push_back(std::move(c));
-                }
-            }
-        }
+        const std::vector<tiny::wm::ResourceChange> changes =
+                tiny::app::xft_changes(initial, v);
         if (!changes.empty() &&
             !tiny::wm::publish_resources(display, changes)) {
             fprintf(stderr, "tiny-settings: can't change RESOURCE_MANAGER\n");
@@ -1683,9 +1229,8 @@ class SettingsApp : public tiny::XftWindow {
     //! see whether the user changed them
     std::string initial_layout;
     std::string initial_variant;
-    bool keyboard_changed = false; //!< the keyboard settings were changed
-    bool plugins_changed = false;  //!< the plugins were switched or set
-    std::string plugin_user_dir;   //!< where the plugins of the user are
+    bool plugins_changed = false; //!< the plugins were switched or set
+    std::string plugin_user_dir;  //!< where the plugins of the user are
     //! The plugins as the files say now
     std::vector<SettingsForm::PluginRow> plugins_initial;
     std::vector<std::string> plugin_order; //!< `[panel] order`
