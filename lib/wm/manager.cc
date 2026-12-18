@@ -110,7 +110,9 @@ Manager::Manager(::Display* display_arg, ::Window root_arg):
     wm_dock_reveal.resize(primary.width, shell_theme.dock_reveal);
     wm_dock_reveal.set_events();
     // the dock shows after the pointer has rested at the edge a moment, and
-    // hides after the pointer has been off it a moment
+    // hides after the pointer has been off it and off the edge a moment (the
+    // strip stays under the shown dock: the pointer at the edge is not over
+    // the dock)
     wm_dock_reveal.on_reach.connect([this](const XEvent&) {
         timers.cancel(dock_hide_timer);
         dock_hide_timer = 0;
@@ -127,6 +129,9 @@ Manager::Manager(::Display* display_arg, ::Window root_arg):
     wm_dock_reveal.on_leave.connect([this](const XEvent&) {
         timers.cancel(dock_show_timer);
         dock_show_timer = 0;
+        if (dock_revealed && !dock_hide_timer) {
+            arm_dock_hide();
+        }
     });
     Object::connect_window(EnterNotify, wm_dock.get_window(),
                            [this](const XEvent&) {
@@ -244,6 +249,23 @@ Manager::Manager(::Display* display_arg, ::Window root_arg):
                       &buttons);
         return (buttons & (Button1Mask | Button2Mask | Button3Mask |
                            Button4Mask | Button5Mask)) != 0;
+    };
+    is_pointer_at_dock = [this]() {
+        ::Window pointer_root;
+        ::Window child;
+        int x;
+        int y;
+        int unused;
+        unsigned int buttons;
+        if (!XQueryPointer(display, root, &pointer_root, &child, &x, &y,
+                           &unused, &unused, &buttons)) {
+            return false; // on another screen
+        }
+        // the dock and the strip under it, down to the edge of the screen
+        const tiny::Rect dock = dock_area();
+        const tiny::Rect& screen = monitors[choice.primary].area;
+        return x >= dock.x && x < dock.x + dock.width && y >= dock.y &&
+               y < screen.y + screen.height;
     };
     is_alt_down = [this]() {
         char keys[32];
@@ -2457,10 +2479,13 @@ void Manager::arm_dock_hide()
 
 bool Manager::dock_busy()
 {
-    // a menu of the dock, or an icon that is being dragged, keeps it
+    // a menu of the dock, or an icon that is being dragged, keeps it; so does
+    // the pointer that is still there (a tooltip or a toast that came over
+    // the strip under it made it leave)
     return wm_dock.get_menu().get_maped() ||
            wm_dock.get_windows_menu().get_maped() ||
-           (dock_revealed && is_button_down && is_button_down());
+           (dock_revealed && is_button_down && is_button_down()) ||
+           (dock_revealed && is_pointer_at_dock && is_pointer_at_dock());
 }
 
 void Manager::set_dock_mode(DockMode mode)
@@ -2547,11 +2572,13 @@ void Manager::update_dock_visibility()
     } else if (!shown && wm_dock.get_maped()) {
         wm_dock.unmap();
     }
-    // the strip is there only while the dock hides
-    const bool strip = dock_mode == DockMode::AutoHide && !shown;
+    // the strip is there while the dock hides, and under the dock that it
+    // brought back: the pointer at the edge, below the dock, still keeps it
+    const bool strip =
+            dock_mode == DockMode::AutoHide && (!shown || dock_revealed);
     if (strip) {
-        // as wide as the dock: the pointer that reveals it is then over it
-        // and leaves it, so it hides again
+        // as wide as the dock: the pointer that goes up from it is over the
+        // dock
         const tiny::Rect area = dock_area();
         const tiny::Rect& primary = monitors[choice.primary].area;
         XMoveResizeWindow(display, wm_dock_reveal.get_window(), area.x,

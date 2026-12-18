@@ -304,7 +304,8 @@ class Manager : public tiny::Object {
      *
      * With `AutoHide` the dock is hidden while the active window covers it,
      * and shown again, also over a full screen window, when the pointer
-     * reaches the bottom edge of the screen (until it leaves the dock).
+     * reaches the bottom edge of the screen (until it leaves the dock and the
+     * edge).
      */
     void set_dock_mode(DockMode mode);
 
@@ -971,6 +972,8 @@ class Manager : public tiny::Object {
     int drag_start_y = 0;
     //! Is a pointer button held (a test replaces it)
     std::function<bool()> is_button_down;
+    //! Is the pointer over the dock or the strip under it (a test replaces it)
+    std::function<bool()> is_pointer_at_dock;
     struct GrabbedKey {
         KeyCode code = 0;
         unsigned int modifiers = 0;
