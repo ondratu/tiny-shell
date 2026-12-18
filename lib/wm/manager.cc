@@ -764,6 +764,9 @@ void Manager::restack_layers()
     };
     raise_layer([](const Window* w) { return w->is_above(); });
     raise_layer([](const Window* w) { return w->is_fullscreen(); });
+    if (dock_revealed) { // the pointer asked for it, also over a full screen
+        XRaiseWindow(display, wm_dock.get_window());
+    }
     for (const ::Window popup : wm_popups) {
         XRaiseWindow(display, popup);
     }
@@ -2448,6 +2451,7 @@ void Manager::arm_dock_hide()
         }
         dock_revealed = false;
         update_dock_visibility();
+        restack_layers(); // a dock that stays is not over a full screen now
     });
 }
 
@@ -2461,6 +2465,7 @@ bool Manager::dock_busy()
 
 void Manager::set_dock_mode(DockMode mode)
 {
+    const bool was_revealed = dock_revealed;
     dock_mode = mode;
     dock_revealed = false;
     timers.cancel(dock_show_timer);
@@ -2468,6 +2473,9 @@ void Manager::set_dock_mode(DockMode mode)
     dock_show_timer = 0;
     dock_hide_timer = 0;
     update_dock_visibility();
+    if (was_revealed) { // it is not over a full screen window any more
+        restack_layers();
+    }
 }
 
 bool Manager::changes_stacking(int type, ::Window window) const
