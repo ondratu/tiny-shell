@@ -20,7 +20,6 @@
 #include <clocale>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <exception>
 #include <string>
 #include <utility>
@@ -28,6 +27,7 @@
 
 #include "clipboard.h"
 #include "display.h"
+#include "app/command_line.h"
 #include "app/font_browser.h"
 #include "style.h"
 #include "app/app_colors.h"
@@ -481,25 +481,18 @@ class FontsApp : public tiny::XftWindow {
 
 int main(int argc, char** argv)
 {
-    if (argc > 1) {
-        const bool help = std::strcmp(argv[1], "--help") == 0;
-        fprintf(help ? stdout : stderr,
-                "usage: %s\nShows the fonts of the system. Click a font to "
-                "see its specimen.\n",
-                argv[0]);
-        return help ? EXIT_SUCCESS : 2;
+    if (const auto rv = tiny::app::no_arguments(
+                tiny::app::arguments_of(argc, argv), argv[0],
+                "Shows the fonts of the system. Click a font to see its "
+                "specimen.\n",
+                stdout, stderr)) {
+        return *rv;
     }
     setlocale(LC_CTYPE, "");
 
     // the scale of the shell, so that the window fits a high-DPI screen
-    std::vector<std::string> problems;
-    const tiny::wm::Config config = tiny::wm::load_config(
-            tiny::wm::config_files(getenv("XDG_CONFIG_HOME"),
-                                   getenv("XDG_CONFIG_DIRS"), getenv("HOME")),
-            &problems);
-    for (const std::string& problem : problems) {
-        fprintf(stderr, "%s: %s\n", argv[0], problem.c_str());
-    }
+    const tiny::wm::Config config =
+            tiny::app::load_user_config(argv[0], stderr);
 
     try {
         tiny::Display::init();

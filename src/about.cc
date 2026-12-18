@@ -15,12 +15,12 @@
 #include <clocale>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <exception>
 #include <string>
 #include <vector>
 
 #include "app/about.h"
+#include "app/command_line.h"
 #include "display.h"
 #include "image/image.h"
 #include "image/pixmap.h"
@@ -227,24 +227,16 @@ class AboutApp : public tiny::XftWindow {
 
 int main(int argc, char** argv)
 {
-    if (argc > 1) {
-        const bool help = std::strcmp(argv[1], "--help") == 0;
-        fprintf(help ? stdout : stderr,
-                "usage: %s\nShows the version of Tiny Shell and of the "
-                "system.\n",
-                argv[0]);
-        return help ? EXIT_SUCCESS : 2;
+    if (const auto rv = tiny::app::no_arguments(
+                tiny::app::arguments_of(argc, argv), argv[0],
+                "Shows the version of Tiny Shell and of the system.\n", stdout,
+                stderr)) {
+        return *rv;
     }
     setlocale(LC_CTYPE, "");
 
-    std::vector<std::string> problems;
-    const tiny::wm::Config config = tiny::wm::load_config(
-            tiny::wm::config_files(getenv("XDG_CONFIG_HOME"),
-                                   getenv("XDG_CONFIG_DIRS"), getenv("HOME")),
-            &problems);
-    for (const std::string& problem : problems) {
-        fprintf(stderr, "%s: %s\n", argv[0], problem.c_str());
-    }
+    const tiny::wm::Config config =
+            tiny::app::load_user_config(argv[0], stderr);
 
     try {
         tiny::Display::init();

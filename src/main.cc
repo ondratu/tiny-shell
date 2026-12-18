@@ -13,6 +13,7 @@
 
 #include <unistd.h>
 
+#include "app/command_line.h"
 #include "object.h"
 #include "plugin/host.h"
 #include "spawn.h"
@@ -410,14 +411,8 @@ void reload_config(tiny::wm::Manager& manager,
                    tiny::wm::DayNight& day_night, tiny::wm::Config& current,
                    const char* program)
 {
-    const std::vector<std::string> files =
-            tiny::wm::config_files(getenv("XDG_CONFIG_HOME"),
-                                   getenv("XDG_CONFIG_DIRS"), getenv("HOME"));
-    std::vector<std::string> problems;
-    const tiny::wm::Config config = tiny::wm::load_config(files, &problems);
-    for (const std::string& problem : problems) {
-        fprintf(stderr, "%s: %s\n", program, problem.c_str());
-    }
+    const tiny::wm::Config config =
+            tiny::app::load_user_config(program, stderr);
     if (config.scale != current.scale || config.font != current.font ||
         config.font_size != current.font_size ||
         config.font_style != current.font_style) {
@@ -481,14 +476,7 @@ int main(int argc, char** argv)
     tiny::wm::Config config;
     if (options.action == tiny::wm::Options::Action::Run ||
         options.action == tiny::wm::Options::Action::Info) {
-        files = tiny::wm::config_files(getenv("XDG_CONFIG_HOME"),
-                                       getenv("XDG_CONFIG_DIRS"),
-                                       getenv("HOME"));
-        std::vector<std::string> problems;
-        config = tiny::wm::load_config(files, &problems);
-        for (const std::string& problem : problems) {
-            fprintf(stderr, "%s: %s\n", argv[0], problem.c_str());
-        }
+        config = tiny::app::load_user_config(argv[0], stderr, &files);
     }
 
     if (const auto rv = print_and_exit(options, argv[0], config, files)) {
