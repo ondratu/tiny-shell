@@ -58,6 +58,7 @@
 #include "entry.h"
 #include "plugin/host.h"
 #include "app/app_colors.h"
+#include "app/command_line.h"
 #include "app/command_page.h"
 #include "app/plugin_list.h"
 #include "app/settings_form.h"
@@ -1712,10 +1713,9 @@ class SettingsApp : public tiny::XftWindow {
 
 int main(int argc, char** argv)
 {
-    if (argc > 1) {
-        const bool help = std::strcmp(argv[1], "--help") == 0;
-        fprintf(help ? stdout : stderr,
-                "usage: %s\nChanges the font (its size and style), the "
+    if (const auto rv = tiny::app::no_arguments(
+                tiny::app::arguments_of(argc, argv), argv[0],
+                "Changes the font (its size and style), the "
                 "terminal, the scale of tiny-shell, the rendering of text "
                 "(antialiasing, hinting, subpixel order) and the wallpaper "
                 "(the path of a PNG or JPEG and how it covers the screen).\n"
@@ -1723,22 +1723,16 @@ int main(int argc, char** argv)
                 "user and are used\nafter the next login; the rendering of "
                 "text is also used by the programs that start later and the "
                 "wallpaper is drawn at once.\n",
-                argv[0]);
-        return help ? EXIT_SUCCESS : 2;
+                stdout, stderr)) {
+        return *rv;
     }
     // the characters only: the numbers of the file always have a decimal point
     setlocale(LC_CTYPE, "");
     setlocale(LC_COLLATE, ""); // the order of the names of the programs
 
     // the values in use now: the files of the system and of the user together
-    std::vector<std::string> problems;
-    const tiny::wm::Config config = tiny::wm::load_config(
-            tiny::wm::config_files(getenv("XDG_CONFIG_HOME"),
-                                   getenv("XDG_CONFIG_DIRS"), getenv("HOME")),
-            &problems);
-    for (const std::string& problem : problems) {
-        fprintf(stderr, "%s: %s\n", argv[0], problem.c_str());
-    }
+    const tiny::wm::Config config =
+            tiny::app::load_user_config(argv[0], stderr);
 
     try {
         tiny::Display::init();
