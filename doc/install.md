@@ -83,6 +83,7 @@ the second column says.
 | ------- | ------------- |
 | `xterm`, or what `[commands] terminal` names | Terminal in the main menu, Super + T, applications with `Terminal=true` |
 | `xkill` | Force Quit in the main menu |
+| `xdg-mime` (xdg-utils) | the default programs for folders, web pages and pictures in tiny-settings |
 | `setxkbmap` | the layouts of `[keyboard]` |
 | `xrandr` | the position of the secondary monitor |
 | `systemctl`, `shutdown`, `zzz` | restart, shutdown and sleep where logind does not do it, see [Configuration](configuration.md#restart-shutdown-and-sleep) |

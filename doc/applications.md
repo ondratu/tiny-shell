@@ -30,7 +30,7 @@ nothing.
 | Displays | the scale (after the next login), the primary monitor and where the secondary one is; each monitor shows its number meanwhile |
 | Keyboard | up to four layouts, the keys that switch them, the indicator in the panel, the list of the shortcuts |
 | Power | when the display goes off, the commands of the main menu |
-| Applications | the terminal, whether GTK and Qt programs follow the theme |
+| Applications | the terminal, the programs that open folders, web pages and pictures, whether GTK and Qt programs follow the theme |
 | Session | the [autostart programs](session.md#switching-programs-on-and-off), a confirmation before logout |
 | Security | when the screen locks, the lock before sleep, the look of the lock screen |
 | Plugins | the [plugins](plugins.md#switching-plugins-on-and-off) and their settings |
@@ -39,6 +39,12 @@ nothing.
 
 The favorites of the dock and how the lock checks the password are set only in
 the file.
+
+The programs for folders, web pages and pictures are not kept in the file of the
+shell: **Save** runs `xdg-mime`, which writes `~/.config/mimeapps.list`, so every
+program that follows the freedesktop.org specification (`xdg-open`, browsers,
+file dialogs) uses the same choice. A field offers the installed programs that
+can open that kind of files and starts with the one that `mimeapps.list` names.
 
 ## Fonts
 

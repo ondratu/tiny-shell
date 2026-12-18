@@ -76,6 +76,7 @@
 #include "xdg/autostart.h"
 #include "xdg/dirs.h"
 #include "xdg/font_list.h"
+#include "xdg/mime_apps.h"
 #include "xft_window.h"
 
 namespace {
@@ -172,6 +173,61 @@ std::string notification_count_value(tiny::wm::NotificationCount count)
     return "";
 }
 
+//! The three kinds of default applications, with the field of each
+struct DefaultKindRow {
+    SettingsForm::Field field;
+    tiny::xdg::DefaultKind kind;
+    std::string SettingsForm::Values::* value;
+};
+
+constexpr DefaultKindRow default_kinds[] = {
+        {SettingsForm::Field::FileManager, tiny::xdg::DefaultKind::FileManager,
+         &SettingsForm::Values::file_manager},
+        {SettingsForm::Field::WebBrowser, tiny::xdg::DefaultKind::WebBrowser,
+         &SettingsForm::Values::web_browser},
+        {SettingsForm::Field::ImageViewer, tiny::xdg::DefaultKind::ImageViewer,
+         &SettingsForm::Values::image_viewer}};
+
+//! The applications that are installed
+std::vector<tiny::xdg::Application> installed_applications()
+{
+    const char* desktops = getenv("XDG_CURRENT_DESKTOP");
+    const char* path = getenv("PATH");
+    tiny::xdg::ApplicationIndex index;
+    index.scan(tiny::xdg::application_dirs(getenv("XDG_DATA_HOME"),
+                                           getenv("XDG_DATA_DIRS"),
+                                           getenv("HOME")),
+               tiny::xdg::message_locale(), desktops == nullptr ? "" : desktops,
+               path == nullptr ? "" : path);
+    return index.applications();
+}
+
+//! The files of the associations of the user and of the system
+std::vector<std::string> association_files()
+{
+    const char* desktops = getenv("XDG_CURRENT_DESKTOP");
+    return tiny::xdg::mimeapps_files(
+            tiny::xdg::config_dir_list(getenv("XDG_CONFIG_HOME"),
+                                       getenv("XDG_CONFIG_DIRS"),
+                                       getenv("HOME")),
+            tiny::xdg::data_dir_list(getenv("XDG_DATA_HOME"),
+                                     getenv("XDG_DATA_DIRS"), getenv("HOME")),
+            desktops == nullptr ? "" : desktops);
+}
+
+//! The form values with the default applications that the files name now
+SettingsForm::Values
+with_default_applications(SettingsForm::Values values,
+                          const std::vector<tiny::xdg::Application>& apps)
+{
+    const std::vector<std::string> files = association_files();
+    for (const auto& kind : default_kinds) {
+        values.*kind.value = tiny::xdg::default_application(
+                files, apps, tiny::xdg::default_kind_types(kind.kind).front());
+    }
+    return values;
+}
+
 //! The keyboard that the form starts from: the one of the settings or, when
 //! they have none, the one that the X server has now
 tiny::wm::KeyboardNames start_keyboard(::Display* display,
@@ -197,59 +253,65 @@ class SettingsApp : public tiny::XftWindow {
         monitors(tiny::wm::read_monitors(display_arg,
                                          XDefaultRootWindow(display_arg))),
         keyboard(start_keyboard(display_arg, config)),
-        initial(tiny::app::with_commands(
-                {config.font,
-                 config.terminal_line,
-                 tiny::number_text(config.scale),
-                 tiny::number_text(config.font_size),
-                 config.font_style,
-                 config.xft_antialias,
-                 config.xft_hinting,
-                 config.xft_rgba,
-                 tiny::wm::wallpaper_of(config, config.style,
-                                        tiny::xdg::default_data_dirs()),
-                 config.wallpaper_mode,
-                 config.clock_format,
-                 config.dock_mode == tiny::wm::DockMode::AutoHide
-                         ? ""
-                         : tiny::wm::dock_mode_name(config.dock_mode),
-                 SettingsForm::monitor_value(monitors, config.monitor_primary),
-                 SettingsForm::monitor_value(monitors,
-                                             config.monitor_secondary),
-                 config.monitor_placement == tiny::wm::Placement::Keep
-                         ? ""
-                         : tiny::wm::placement_name(config.monitor_placement),
-                 config.lock_delay_minutes < 0
-                         ? ""
-                         : std::to_string(config.lock_delay_minutes),
-                 display_off_value(config.display_off_minutes),
-                 config.display_dpms ? "yes" : "no",
-                 style_value(config),
-                 tiny::wm::day_time_text(config.light_from),
-                 tiny::wm::day_time_text(config.light_to),
-                 look_value(config.panel_style),
-                 look_value(config.dock_style),
-                 config.dock_bar == tiny::wm::DockBar::Full
-                         ? ""
-                         : tiny::wm::dock_bar_name(config.dock_bar),
-                 look_value(config.lock_style),
-                 look_value(config.launcher_style),
-                 config.session_autostart ? "yes" : "no",
-                 config.session_confirm ? "yes" : "no",
-                 tiny::wm::keyboard_switch_of(keyboard.options),
-                 config.keyboard_indicator ? "yes" : "no",
-                 config.cursor_theme,
-                 config.cursor_size > 0 ? std::to_string(config.cursor_size)
-                                        : "",
-                 config.system_tray ? "yes" : "no",
-                 config.applications_menu ? "yes" : "no",
-                 config.lock_before_sleep ? "yes" : "no",
-                 config.xsettings ? "yes" : "no",
-                 config.hot_corner,
-                 clock_position_value(config.clock_position),
-                 week_start_value(config.week_start),
-                 notification_count_value(config.notification_count)},
-                config)),
+        installed(installed_applications()),
+        initial(with_default_applications(
+                tiny::app::with_commands(
+                        {config.font,
+                         config.terminal_line,
+                         tiny::number_text(config.scale),
+                         tiny::number_text(config.font_size),
+                         config.font_style,
+                         config.xft_antialias,
+                         config.xft_hinting,
+                         config.xft_rgba,
+                         tiny::wm::wallpaper_of(config, config.style,
+                                                tiny::xdg::default_data_dirs()),
+                         config.wallpaper_mode,
+                         config.clock_format,
+                         config.dock_mode == tiny::wm::DockMode::AutoHide
+                                 ? ""
+                                 : tiny::wm::dock_mode_name(config.dock_mode),
+                         SettingsForm::monitor_value(monitors,
+                                                     config.monitor_primary),
+                         SettingsForm::monitor_value(monitors,
+                                                     config.monitor_secondary),
+                         config.monitor_placement == tiny::wm::Placement::Keep
+                                 ? ""
+                                 : tiny::wm::placement_name(
+                                           config.monitor_placement),
+                         config.lock_delay_minutes < 0
+                                 ? ""
+                                 : std::to_string(config.lock_delay_minutes),
+                         display_off_value(config.display_off_minutes),
+                         config.display_dpms ? "yes" : "no",
+                         style_value(config),
+                         tiny::wm::day_time_text(config.light_from),
+                         tiny::wm::day_time_text(config.light_to),
+                         look_value(config.panel_style),
+                         look_value(config.dock_style),
+                         config.dock_bar == tiny::wm::DockBar::Full
+                                 ? ""
+                                 : tiny::wm::dock_bar_name(config.dock_bar),
+                         look_value(config.lock_style),
+                         look_value(config.launcher_style),
+                         config.session_autostart ? "yes" : "no",
+                         config.session_confirm ? "yes" : "no",
+                         tiny::wm::keyboard_switch_of(keyboard.options),
+                         config.keyboard_indicator ? "yes" : "no",
+                         config.cursor_theme,
+                         config.cursor_size > 0
+                                 ? std::to_string(config.cursor_size)
+                                 : "",
+                         config.system_tray ? "yes" : "no",
+                         config.applications_menu ? "yes" : "no",
+                         config.lock_before_sleep ? "yes" : "no",
+                         config.xsettings ? "yes" : "no",
+                         config.hot_corner,
+                         clock_position_value(config.clock_position),
+                         week_start_value(config.week_start),
+                         notification_count_value(config.notification_count)},
+                        config),
+                installed)),
         form(initial, std::move(families), metrics, tiny::xdg::font_styles),
         ui_family(config.font),
         colors(tiny::app::app_colors(
@@ -279,6 +341,9 @@ class SettingsApp : public tiny::XftWindow {
 
         form.set_plugins_supported(tiny::plugin::PluginHost::available());
         form.set_monitors(monitors);
+        for (const auto& kind : default_kinds) {
+            form.set_applications(kind.field, application_options(kind));
+        }
         form.set_cursor_themes(tiny::wm::installed_cursor_themes(
                 tiny::xdg::default_data_dirs(), getenv("HOME")));
         form.set_measure([this](const std::string& text) {
@@ -508,6 +573,60 @@ class SettingsApp : public tiny::XftWindow {
         return true;
     }
 
+    //! The programs that a default-application field offers: the ones that
+    //! can be seen in a menu and open the kind, and the one that is the
+    //! default now, even if it is not one of them (a hidden handler)
+    std::vector<SettingsForm::AppOption>
+    application_options(const DefaultKindRow& kind)
+    {
+        std::vector<SettingsForm::AppOption> options;
+        for (const tiny::xdg::Application* app : tiny::xdg::applications_for(
+                     installed,
+                     tiny::xdg::default_kind_types(kind.kind).front())) {
+            if (app->entry.visible()) {
+                options.emplace_back(app->id, app->entry.name);
+            }
+        }
+        const std::string& now = initial.*kind.value;
+        const auto known = std::find_if(
+                options.begin(), options.end(),
+                [&](const auto& option) { return option.first == now; });
+        const auto app =
+                std::find_if(installed.begin(), installed.end(),
+                             [&](const auto& a) { return a.id == now; });
+        if (!now.empty() && known == options.end() && app != installed.end()) {
+            options.emplace_back(
+                    now, app->entry.name.empty() ? now : app->entry.name);
+        }
+        return options;
+    }
+
+    //! Make the applications that the user chose the default ones (what
+    //! `mimeapps.list` is, not the file of the shell); the ones left as they
+    //! were are not touched
+    bool save_default_applications(const SettingsForm::Values& v,
+                                   std::string& why)
+    {
+        for (const auto& kind : default_kinds) {
+            const std::string& id = v.*kind.value;
+            if (id == initial.*kind.value || id.empty()) {
+                continue;
+            }
+            const auto app =
+                    std::find_if(installed.begin(), installed.end(),
+                                 [&](const auto& a) { return a.id == id; });
+            if (app == installed.end()) {
+                why = id + " is not installed.";
+                return false;
+            }
+            if (!tiny::xdg::set_default_application(*app, kind.kind, "xdg-mime",
+                                                    &why)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     //! Paint after something changed, and act on what the user asked for
     void act()
     {
@@ -541,6 +660,10 @@ class SettingsApp : public tiny::XftWindow {
             // file stay there, so a later change of that file is still seen
             const SettingsForm::Values v = form.clean_values();
             if (!config_dirs.empty() && !save_programs(why)) {
+                form.reject("Not saved: " + why);
+                return false;
+            }
+            if (!save_default_applications(v, why)) {
                 form.reject("Not saved: " + why);
                 return false;
             }
@@ -1364,6 +1487,9 @@ class SettingsApp : public tiny::XftWindow {
                     {SettingsForm::Field::Size, "Size"},
                     {SettingsForm::Field::Style, "Style"},
                     {SettingsForm::Field::Terminal, "Terminal"},
+                    {SettingsForm::Field::FileManager, "Folders"},
+                    {SettingsForm::Field::WebBrowser, "Web"},
+                    {SettingsForm::Field::ImageViewer, "Pictures"},
                     {SettingsForm::Field::Scale, "Scale"},
                     {SettingsForm::Field::Antialias, "Antialias"},
                     {SettingsForm::Field::Hinting, "Hinting"},
@@ -1548,7 +1674,8 @@ class SettingsApp : public tiny::XftWindow {
     bool numbers_shown = false;
     //! The keyboard that the form started with: the files or else the server
     tiny::wm::KeyboardNames keyboard;
-    SettingsForm::Values initial; //!< what the files say now
+    std::vector<tiny::xdg::Application> installed; //!< the installed ones
+    SettingsForm::Values initial;                  //!< what the files say now
     //! The layouts and the variants of `keyboard` as the form makes them, to
     //! see whether the user changed them
     std::string initial_layout;
@@ -1599,6 +1726,7 @@ int main(int argc, char** argv)
     }
     // the characters only: the numbers of the file always have a decimal point
     setlocale(LC_CTYPE, "");
+    setlocale(LC_COLLATE, ""); // the order of the names of the programs
 
     // the values in use now: the files of the system and of the user together
     std::vector<std::string> problems;
