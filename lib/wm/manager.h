@@ -303,8 +303,8 @@ class Manager : public tiny::Object {
      * @short When the dock is shown, see `DockMode`.
      *
      * With `AutoHide` the dock is hidden while the active window covers it,
-     * and shown again when the pointer reaches the bottom edge of the screen
-     * (until it leaves the dock).
+     * and shown again, also over a full screen window, when the pointer
+     * reaches the bottom edge of the screen (until it leaves the dock).
      */
     void set_dock_mode(DockMode mode);
 

@@ -7351,6 +7351,52 @@ TEST_F(DockModeTest, the_pointer_at_the_edge_shows_the_dock)
     EXPECT_FALSE(strip_shown());
 }
 
+TEST_F(DockModeTest, the_pointer_at_the_edge_shows_the_dock_over_a_full_screen)
+{
+    WmWindow* covering = cover_the_dock();
+    covering->set_fullscreen(true);
+    manager->restack_layers();
+    manager->update_dock_visibility();
+    ASSERT_FALSE(dock_shown());
+
+    pointer_reaches_the_edge();
+    manager->restack_layers(); // also after the next change of the stacking
+
+    EXPECT_TRUE(dock_shown());
+    EXPECT_TRUE(
+            stacked_under(covering->frame(), manager->wm_dock.get_window()));
+}
+
+TEST_F(DockModeTest, a_dock_that_hid_again_is_under_a_full_screen_window)
+{
+    WmWindow* covering = cover_the_dock();
+    covering->set_fullscreen(true);
+    manager->restack_layers();
+    pointer_reaches_the_edge();
+    manager->active = nullptr; // nothing covers it now, it stays shown
+
+    pointer_leaves_for_good();
+
+    EXPECT_TRUE(dock_shown());
+    EXPECT_TRUE(
+            stacked_under(manager->wm_dock.get_window(), covering->frame()));
+}
+
+TEST_F(DockModeTest,
+       a_change_of_the_mode_puts_a_full_screen_window_over_the_dock)
+{
+    WmWindow* covering = cover_the_dock();
+    covering->set_fullscreen(true);
+    manager->restack_layers();
+    pointer_reaches_the_edge();
+
+    manager->set_dock_mode(tiny::wm::DockMode::On);
+
+    EXPECT_TRUE(dock_shown());
+    EXPECT_TRUE(
+            stacked_under(manager->wm_dock.get_window(), covering->frame()));
+}
+
 TEST_F(DockModeTest, the_dock_does_not_show_at_once)
 {
     cover_the_dock();

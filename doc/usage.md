@@ -93,8 +93,9 @@ an icon stands for each of its windows.
   Favorites** or **Remove from Favorites**, and **Close Window**.
 
 `[dock] mode` says when the dock is shown: **autohide** (the default) hides it
-when a window covers it and shows it when the pointer rests at the bottom edge
-of the screen, **on** always shows it, **off** never. `[dock] bar` makes the bar
+when a window covers it and shows it, also over a full screen window, when the
+pointer rests at the bottom edge of the screen, **on** always shows it, **off**
+never. `[dock] bar` makes the bar
 under the icons `full`, `half` high or `none`. Both are in `tiny-settings`.
 
 ## The window menu
