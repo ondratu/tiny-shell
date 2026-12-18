@@ -1343,7 +1343,7 @@ TEST(SettingsFormSectionTest, every_field_is_in_one_section)
             ++count;
         }
     }
-    EXPECT_EQ(count, 44u);
+    EXPECT_EQ(count, 47u);
 }
 
 TEST(SettingsFormSectionTest, the_sections_go_from_the_look_to_the_system)
@@ -3800,4 +3800,120 @@ TEST(SettingsFormClockTest, the_count_of_notifications_is_auto_always_or_never)
     EXPECT_NE(SettingsForm(initial, families, SettingsForm::Metrics())
                       .problem(Field::Notifications),
               "");
+}
+
+// The default applications: folders, web and pictures
+
+namespace {
+
+const SettingsForm::AppOption browser_a = {"a.desktop", "Alpha Browser"};
+const SettingsForm::AppOption browser_b = {"b.desktop", "Beta Browser"};
+
+SettingsForm
+default_apps_form(const SettingsForm::Values& v = V("Gamma", "xterm -e", "1"))
+{
+    SettingsForm form = make(v);
+    form.set_applications(Field::WebBrowser, {browser_a, browser_b});
+    return form;
+}
+
+} // namespace
+
+TEST(SettingsFormDefaultAppsTest, the_fields_are_in_the_applications_section)
+{
+    EXPECT_EQ(SettingsForm::section_fields(SettingsForm::Section::Applications),
+              (std::vector<Field>{Field::Terminal, Field::FileManager,
+                                  Field::WebBrowser, Field::ImageViewer,
+                                  Field::Xsettings}));
+    for (const Field f :
+         {Field::FileManager, Field::WebBrowser, Field::ImageViewer}) {
+        EXPECT_TRUE(SettingsForm::is_choice(f));
+        EXPECT_STRNE(SettingsForm::hint(f), "");
+    }
+}
+
+TEST(SettingsFormDefaultAppsTest, a_choice_goes_through_the_applications)
+{
+    SettingsForm::Values v = V("Gamma", "xterm -e", "1");
+    v.web_browser = "a.desktop";
+    SettingsForm form = default_apps_form(v);
+
+    EXPECT_EQ(form.choice_label(Field::WebBrowser), "Alpha Browser");
+    focus_on(form, Field::WebBrowser);
+    EXPECT_TRUE(form.key(Key::Right));
+    EXPECT_EQ(form.text(Field::WebBrowser), "b.desktop");
+    EXPECT_EQ(form.choice_label(Field::WebBrowser), "Beta Browser");
+    EXPECT_TRUE(form.key(Key::Right));
+    EXPECT_EQ(form.text(Field::WebBrowser), "a.desktop");
+    EXPECT_EQ(form.clean_values().web_browser, "a.desktop");
+}
+
+TEST(SettingsFormDefaultAppsTest,
+     a_program_that_is_not_offered_is_shown_until_another_is_chosen)
+{
+    SettingsForm::Values v = V("Gamma", "xterm -e", "1");
+    v.web_browser = "old.desktop";
+    SettingsForm form = default_apps_form(v);
+
+    EXPECT_EQ(form.choice_label(Field::WebBrowser), "old.desktop");
+    focus_on(form, Field::WebBrowser);
+    EXPECT_TRUE(form.key(Key::Right));
+    EXPECT_EQ(form.text(Field::WebBrowser), "a.desktop");
+    // it is not offered, so the way back wraps around the offered ones
+    EXPECT_TRUE(form.key(Key::Left));
+    EXPECT_EQ(form.text(Field::WebBrowser), "b.desktop");
+}
+
+TEST(SettingsFormDefaultAppsTest, none_is_shown_when_nothing_opens_the_type)
+{
+    const SettingsForm form = make();
+
+    EXPECT_EQ(form.text(Field::FileManager), "");
+    EXPECT_EQ(form.choice_label(Field::FileManager), "None");
+    EXPECT_TRUE(form.problem(Field::FileManager).empty());
+}
+
+TEST(SettingsFormDefaultAppsTest, the_applications_of_one_field_are_its_own)
+{
+    SettingsForm form = default_apps_form();
+    form.set_applications(Field::ImageViewer, {{"v.desktop", "Viewer"}});
+    focus_on(form, Field::ImageViewer);
+
+    EXPECT_TRUE(form.key(Key::Right));
+    EXPECT_EQ(form.text(Field::ImageViewer), "v.desktop");
+    EXPECT_EQ(form.text(Field::WebBrowser), "");
+}
+
+TEST(SettingsFormDefaultAppsTest, only_a_field_of_a_kind_takes_applications)
+{
+    SettingsForm form = default_apps_form();
+    form.set_applications(Field::Terminal, {{"x.desktop", "X"}});
+    EXPECT_EQ(form.text(Field::Terminal), "xterm -e");
+}
+
+TEST(SettingsFormDefaultAppsTest, the_values_have_the_three_programs)
+{
+    SettingsForm::Values v = V("Gamma", "xterm -e", "1");
+    v.file_manager = "f.desktop";
+    v.web_browser = " a.desktop ";
+    v.image_viewer = "v.desktop";
+    const SettingsForm form = default_apps_form(v);
+
+    EXPECT_EQ(form.values().file_manager, "f.desktop");
+    EXPECT_EQ(form.values().web_browser, " a.desktop ");
+    EXPECT_EQ(form.clean_values().web_browser, "a.desktop");
+    EXPECT_EQ(form.clean_values().image_viewer, "v.desktop");
+}
+
+TEST(SettingsFormDefaultAppsTest,
+     a_value_that_is_not_a_desktop_file_is_a_problem)
+{
+    for (const char* wrong :
+         {"a", "a/b.desktop", "a;b.desktop", "-x.desktop"}) {
+        SettingsForm::Values v = V("Gamma", "xterm -e", "1");
+        v.file_manager = wrong;
+        const SettingsForm form = make(v);
+        EXPECT_FALSE(form.problem(Field::FileManager).empty()) << wrong;
+        EXPECT_FALSE(form.problem().empty()) << wrong;
+    }
 }

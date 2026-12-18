@@ -5,6 +5,7 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "plugin/plugin_info.h"
@@ -106,7 +107,10 @@ class SettingsForm {
         WeekStart,     //!< a choice: the calendar starts with Monday or Sunday
         Notifications, //!< a choice: the count of notifications is in the panel
                        //!< auto, always or never
-        Commands       //!< opens the page of the commands of the main menu
+        Commands,      //!< opens the page of the commands of the main menu
+        FileManager,   //!< a choice: the program that opens folders
+        WebBrowser,    //!< a choice: the program that opens web pages
+        ImageViewer    //!< a choice: the program that opens pictures
     };
 
     //! What has the keyboard in the list of fonts
@@ -212,6 +216,11 @@ class SettingsForm {
         std::string suspend_command{};
         std::string hibernate_item{};
         std::string hibernate_command{};
+        //! The default applications: the id of a desktop file ("" is none),
+        //! kept by `mimeapps.list` and not by the file of the shell
+        std::string file_manager{};
+        std::string web_browser{};
+        std::string image_viewer{};
         // NOLINTEND(readability-redundant-member-init)
     };
 
@@ -284,6 +293,16 @@ class SettingsForm {
     /// Auto: "1: HDMI-1 1920x1080". The value of a choice is the name of the
     /// output (the number when it has none). Call it before the form is used.
     void set_monitors(const wm::Monitors& monitors);
+
+    /// An application that a default-application field offers: the id of its
+    /// desktop file and the name that the user sees.
+    using AppOption = std::pair<std::string, std::string>;
+
+    /// The applications that can be the default one of a field (FileManager,
+    /// WebBrowser or ImageViewer), in the order they are offered. The value
+    /// that the form started with stays choosable when it is not among them.
+    /// Call it before the form is used.
+    void set_applications(Field field, std::vector<AppOption> options);
 
     //! The names of the cursor themes that can be chosen (the one in the
     //! form is offered too, when it is not there)
@@ -699,6 +718,9 @@ class SettingsForm {
         WeekStartField,
         NotificationsField,
         CommandsField,
+        FileManagerField,
+        WebBrowserField,
+        ImageViewerField,
         ChooseButton,
         CancelButton,
         SaveButton,
@@ -782,9 +804,11 @@ class SettingsForm {
     bool key_in_view(Key pressed); //!< a row, the gap and the note
     int controls_top() const;
 
-    std::array<TextField, 45> fields_;
+    std::array<TextField, 48> fields_;
     //! value and label of the monitors, Auto first
     std::vector<std::string> cursor_themes_;
+    //! The applications of the three default-application fields
+    std::array<std::vector<AppOption>, 3> applications_;
     std::vector<std::pair<std::string, std::string>> monitor_options_ = {
             {"", "Auto"}};
     TextField search_;

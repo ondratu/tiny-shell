@@ -12,6 +12,7 @@
 #include "wm/config.h"
 #include "wm/cursor_theme.h"
 #include "xdg/desktop_entry.h"
+#include "xdg/mime_apps.h"
 
 namespace tiny::app {
 
@@ -113,7 +114,10 @@ constexpr SettingsForm::Field fields[] = {
         SettingsForm::Field::ClockPosition,
         SettingsForm::Field::WeekStart,
         SettingsForm::Field::Notifications,
-        SettingsForm::Field::Commands};
+        SettingsForm::Field::Commands,
+        SettingsForm::Field::FileManager,
+        SettingsForm::Field::WebBrowser,
+        SettingsForm::Field::ImageViewer};
 
 } // namespace
 
@@ -180,7 +184,10 @@ SettingsForm::SettingsForm(const Values& initial,
             TextField(initial.clock_position),
             TextField(initial.week_start),
             TextField(initial.notifications),
-            TextField()},
+            TextField(),
+            TextField(initial.file_manager),
+            TextField(initial.web_browser),
+            TextField(initial.image_viewer)},
     styles_of_(std::move(styles_of)),
     all_(std::move(families)),
     shown_(all_),
@@ -307,6 +314,9 @@ SettingsForm::Values SettingsForm::values() const
                  text(Field::ClockPosition),
                  text(Field::WeekStart),
                  text(Field::Notifications)};
+    rv.file_manager = text(Field::FileManager);
+    rv.web_browser = text(Field::WebBrowser);
+    rv.image_viewer = text(Field::ImageViewer);
     read_command_page(commands_, rv);
     return rv;
 }
@@ -391,8 +401,9 @@ SettingsForm::section_fields(Section section)
             Field::DisplayOff, Field::DisplayDpms, Field::Commands};
     static const std::vector<Field> security = {
             Field::LockDelay, Field::LockBeforeSleep, Field::LockStyle};
-    static const std::vector<Field> applications = {Field::Terminal,
-                                                    Field::Xsettings};
+    static const std::vector<Field> applications = {
+            Field::Terminal, Field::FileManager, Field::WebBrowser,
+            Field::ImageViewer, Field::Xsettings};
     static const std::vector<Field> session = {Field::SessionAutostart,
                                                Field::SessionPrograms,
                                                Field::SessionConfirm};
@@ -514,6 +525,12 @@ const char* SettingsForm::hint(Field field)
                    "one (runs xrandr).";
         case Field::Terminal:
             return "The program and its arguments, e.g. xterm -e.";
+        case Field::FileManager:
+            return "Opens folders; other programs use it too.";
+        case Field::WebBrowser:
+            return "Opens links and pages; other programs use it too.";
+        case Field::ImageViewer:
+            return "Opens pictures; other programs use it too.";
         case Field::SystemTray:
             return "The icons of programs; No when another tray runs.";
         case Field::ApplicationsMenu:
@@ -616,7 +633,9 @@ bool SettingsForm::is_choice(Field field)
            field == Field::ApplicationsMenu ||
            field == Field::LockBeforeSleep || field == Field::Xsettings ||
            field == Field::HotCorner || field == Field::ClockPosition ||
-           field == Field::WeekStart || field == Field::Notifications;
+           field == Field::WeekStart || field == Field::Notifications ||
+           field == Field::FileManager || field == Field::WebBrowser ||
+           field == Field::ImageViewer;
 }
 
 //! Open the list that the focused field opens
@@ -684,6 +703,16 @@ std::string SettingsForm::summary(Field field) const
     return "";
 }
 
+void SettingsForm::set_applications(Field field, std::vector<AppOption> options)
+{
+    if (field == Field::FileManager || field == Field::WebBrowser ||
+        field == Field::ImageViewer) {
+        applications_[static_cast<size_t>(field) -
+                      static_cast<size_t>(Field::FileManager)] =
+                std::move(options);
+    }
+}
+
 void SettingsForm::set_cursor_themes(std::vector<std::string> names)
 {
     cursor_themes_ = std::move(names);
@@ -744,6 +773,19 @@ SettingsForm::options_of(Field field) const
             } else {
                 options.emplace_back(now, wm::scale_label(now));
             }
+        }
+        return options;
+    }
+    if (field == Field::FileManager || field == Field::WebBrowser ||
+        field == Field::ImageViewer) {
+        options = applications_[static_cast<size_t>(field) -
+                                static_cast<size_t>(Field::FileManager)];
+        // nothing is chosen, or the choice of the file is not in the list
+        // (it does not list the type, or it is not installed any more)
+        const std::string& now = text(field);
+        if (std::none_of(options.begin(), options.end(),
+                         [&](const auto& o) { return o.first == now; })) {
+            options.insert(options.begin(), {now, now.empty() ? "None" : now});
         }
         return options;
     }
@@ -872,6 +914,12 @@ std::string SettingsForm::problem(Field field) const
             return xdg::split_exec(value).empty()
                            ? "The terminal must be a program with arguments."
                            : "";
+        case Field::FileManager:
+        case Field::WebBrowser:
+        case Field::ImageViewer:
+            return value.empty() || xdg::valid_desktop_id(value)
+                           ? ""
+                           : "Choose one of the programs that are offered.";
         case Field::Antialias:
         case Field::Hinting:
         case Field::Rgba:
@@ -1058,7 +1106,8 @@ SettingsForm::Values SettingsForm::clean_values() const
     for (const auto member : {&Values::lock_command, &Values::reboot_command,
                               &Values::poweroff_command, &Values::suspend_item,
                               &Values::suspend_command, &Values::hibernate_item,
-                              &Values::hibernate_command}) {
+                              &Values::hibernate_command, &Values::file_manager,
+                              &Values::web_browser, &Values::image_viewer}) {
         rv.*member = clean(v.*member);
     }
     return rv;
@@ -2184,7 +2233,10 @@ bool SettingsForm::act(size_t target, int x, int y)
         case HotCornerField:
         case ClockPositionField:
         case WeekStartField:
-        case NotificationsField: {
+        case NotificationsField:
+        case FileManagerField:
+        case WebBrowserField:
+        case ImageViewerField: {
             focus_ = fields[target - FontField];
             if (is_choice(focus_)) {
                 // the left half goes back, the right half goes on
