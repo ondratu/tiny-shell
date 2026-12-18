@@ -431,3 +431,82 @@ TEST(LockAuthTest, the_probe_of_pam_refuses_a_service_that_denies)
     EXPECT_EQ(probe_backend(backend, why),
               !pam_service_denies(backend.pam_service, pam_directories()));
 }
+
+namespace {
+
+//! A directory with the programs that tiny-lock has next to it
+class SiblingsTest : public ::testing::Test {
+  protected:
+    void SetUp() override
+    {
+        dir = std::filesystem::temp_directory_path() /
+              ("tiny-auth-args" + std::to_string(getpid()));
+        std::filesystem::remove_all(dir);
+        std::filesystem::create_directories(dir);
+        for (const char* name : {"tiny-lock", "tiny-lock-pwcheck", "mine"}) {
+            std::ofstream(dir / name) << "#!/bin/sh\n";
+            chmod((dir / name).c_str(), 0755);
+        }
+        program = (dir / "tiny-lock").string();
+    }
+
+    void TearDown() override { std::filesystem::remove_all(dir); }
+
+    std::filesystem::path dir;
+    std::string program;
+};
+
+} // namespace
+
+TEST_F(SiblingsTest, without_arguments_pwcheck_is_found_next_to_us)
+{
+    AuthSettings settings;
+    bool probe = false;
+    EXPECT_TRUE(parse_auth_arguments({}, program.c_str(), settings, probe));
+    EXPECT_FALSE(probe);
+    EXPECT_EQ(settings.method, Method::Auto);
+    EXPECT_EQ(settings.pam_service, "tiny-lock");
+    EXPECT_EQ(settings.checker, "");
+    EXPECT_EQ(settings.pwcheck,
+              std::filesystem::canonical(dir / "tiny-lock-pwcheck").string());
+}
+
+TEST_F(SiblingsTest, every_option_sets_its_part)
+{
+    AuthSettings settings;
+    bool probe = false;
+    EXPECT_TRUE(parse_auth_arguments({"--method", "pwcheck", "--service",
+                                      "other", "--checker", "/sbin/chk",
+                                      "--pwcheck", "/x/pw", "--probe"},
+                                     program.c_str(), settings, probe));
+    EXPECT_TRUE(probe);
+    EXPECT_EQ(settings.method, Method::Pwcheck);
+    EXPECT_EQ(settings.pam_service, "other");
+    EXPECT_EQ(settings.checker, "/sbin/chk");
+    EXPECT_EQ(settings.pwcheck, "/x/pw"); // a path is not searched
+}
+
+TEST_F(SiblingsTest, a_name_of_pwcheck_is_looked_for_next_to_us)
+{
+    AuthSettings settings;
+    bool probe = false;
+    EXPECT_TRUE(parse_auth_arguments({"--pwcheck", "mine"}, program.c_str(),
+                                     settings, probe));
+    EXPECT_EQ(settings.pwcheck,
+              std::filesystem::canonical(dir / "mine").string());
+}
+
+TEST(ParseAuthArgumentsTest, a_wrong_argument_is_refused)
+{
+    for (const auto& args :
+         std::vector<std::vector<std::string>>{{"--method", "magic"},
+                                               {"--method"}, // no value
+                                               {"--service"},
+                                               {"--bogus"},
+                                               {"stray"}}) {
+        AuthSettings settings;
+        bool probe = false;
+        EXPECT_FALSE(parse_auth_arguments(args, "tiny-lock", settings, probe))
+                << args.front();
+    }
+}
