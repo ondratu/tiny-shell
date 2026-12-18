@@ -174,10 +174,12 @@ std::string notification_count_value(tiny::wm::NotificationCount count)
 }
 
 //! The three kinds of default applications, with the field of each
+using ValueMember = std::string SettingsForm::Values::*;
+
 struct DefaultKindRow {
     SettingsForm::Field field;
     tiny::xdg::DefaultKind kind;
-    std::string SettingsForm::Values::* value;
+    ValueMember value;
 };
 
 constexpr DefaultKindRow default_kinds[] = {
