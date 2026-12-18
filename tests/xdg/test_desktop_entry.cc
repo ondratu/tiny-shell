@@ -48,7 +48,8 @@ TEST(DesktopEntryParseTest, reads_booleans_and_lists)
                                 "Terminal=true\nNoDisplay=true\nHidden=true\n"
                                 "StartupNotify=true\n"
                                 "Categories=Network;WebBrowser;\n"
-                                "Keywords=a\\;b;web;;\n");
+                                "Keywords=a\\;b;web;;\n"
+                                "MimeType=inode/directory;text/html;;\n");
 
     EXPECT_TRUE(e.terminal);
     EXPECT_TRUE(e.startup_notify);
@@ -56,6 +57,7 @@ TEST(DesktopEntryParseTest, reads_booleans_and_lists)
     EXPECT_TRUE(e.hidden);
     EXPECT_EQ(e.categories, (Args{"Network", "WebBrowser"}));
     EXPECT_EQ(e.keywords, (Args{"a;b", "web"}));
+    EXPECT_EQ(e.mime_types, (Args{"inode/directory", "text/html"}));
 }
 
 TEST(DesktopEntryParseTest, anything_but_true_is_false)

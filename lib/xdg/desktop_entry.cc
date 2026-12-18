@@ -259,6 +259,7 @@ DesktopEntry parse_desktop_entry(std::string_view text, std::string_view locale)
     entry.startup_wm_class = unescape(get("StartupWMClass"));
     entry.categories = split_list(get("Categories"));
     entry.keywords = split_list(get("Keywords"));
+    entry.mime_types = split_list(get("MimeType"));
     entry.terminal = get("Terminal") == "true";
     entry.startup_notify = get("StartupNotify") == "true";
     entry.no_display = get("NoDisplay") == "true";
