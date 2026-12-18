@@ -1,8 +1,11 @@
 #include "app/font_browser.h"
 
+#include <X11/keysym.h>
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <utility>
 
 #include "style.h"
 
@@ -46,6 +49,46 @@ FontBrowser::Metrics FontBrowser::Metrics::scaled(double factor)
     m.line_gap = tiny::scaled(m.line_gap, factor);
     m.dpi = 96 * factor;
     return m;
+}
+
+namespace {
+
+//! The cells that are visible at the start
+constexpr int start_columns = 4;
+constexpr int start_rows = 3;
+
+} // namespace
+
+int FontBrowser::Metrics::start_width(int screen_width) const
+{
+    return std::min(start_columns * cell_width + 2 * margin, screen_width);
+}
+
+int FontBrowser::Metrics::start_height(int screen_height) const
+{
+    return std::min(start_rows * cell_height + 2 * margin,
+                    screen_height * 3 / 4);
+}
+
+std::optional<FontBrowser::Key> FontBrowser::key_for(unsigned long keysym,
+                                                     View view)
+{
+    if (view == View::Detail && keysym == XK_i) {
+        return Key::Info;
+    }
+    static const std::pair<unsigned long, Key> keys[] = {
+            {XK_Left, Key::Left},      {XK_Right, Key::Right},
+            {XK_Up, Key::Up},          {XK_Down, Key::Down},
+            {XK_Page_Up, Key::PageUp}, {XK_Page_Down, Key::PageDown},
+            {XK_Home, Key::Home},      {XK_End, Key::End},
+            {XK_Return, Key::Return},  {XK_KP_Enter, Key::Return},
+            {XK_BackSpace, Key::Back}, {XK_Escape, Key::Escape}};
+    for (const auto& [code, key] : keys) {
+        if (keysym == code) {
+            return key;
+        }
+    }
+    return std::nullopt;
 }
 
 std::vector<FontBrowser::Line> FontBrowser::specimen(const Metrics& metrics)
