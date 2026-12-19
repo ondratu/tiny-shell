@@ -17,7 +17,10 @@
 // in small letters that says what it does. The choices
 // go through their values with the arrows, Space and a click; a field has a
 // cursor (the arrows, Home, End, Delete and the pointer move it). Ctrl+Page
-// Down and Ctrl+Page Up go through the sections. What has a page of its own
+// Down and Ctrl+Page Up go through the sections; Shift+Tab (or Up) at the
+// first field puts the keyboard on the panel, where Up and Down change the
+// section and Tab, Right or Return go back to the fields. A window lower than
+// the panel scrolls it. What has a page of its own
 // (the layouts and shortcuts of the keyboard, the commands, the programs of the
 // autostart, the plugins) shows a summary of it and a button that opens it.
 // The button next to the font opens a list of the fonts of
@@ -220,6 +223,7 @@ class SettingsApp : public tiny::XftWindow {
                 paste(tiny::Clipboard::Which::Clipboard, e.time);
             } else if ((symbol == XK_c || symbol == XK_C) &&
                        form.view() == SettingsForm::View::Form &&
+                       !form.sidebar_focused() &&
                        !SettingsForm::is_choice(form.focus()) &&
                        !form.text(form.focus()).empty()) {
                 // there is no selection in a field: the whole text is copied;
@@ -257,7 +261,7 @@ class SettingsApp : public tiny::XftWindow {
         } else if (e.button == Button2) {
             paste(tiny::Clipboard::Which::Primary, e.time);
         } else if ((e.button == Button4 || e.button == Button5) &&
-                   form.wheel(e.button == Button4 ? -1 : 1)) {
+                   form.wheel(e.button == Button4 ? -1 : 1, e.x)) {
             act();
         }
     }
@@ -602,7 +606,7 @@ class SettingsApp : public tiny::XftWindow {
                 fit(ui_font, form.summary(id),
                     std::max(1, r.width - metrics.padding)));
         paint_button(form.button_rect(id), SettingsForm::button_label(id), true,
-                     form.focus() == id);
+                     !form.sidebar_focused() && form.focus() == id);
     }
 
     //! The box of a row of a list: filled when the row is chosen
@@ -919,6 +923,9 @@ class SettingsApp : public tiny::XftWindow {
                 fill(selected, r);
                 fill(accent,
                      {r.x, r.y, std::max(1, metrics.row_height / 8), r.height});
+                if (form.sidebar_focused()) { // the keyboard is here
+                    frame(accent, {r.x, r.y, r.width - 1, r.height});
+                }
             }
             const int size = std::max(12, metrics.row_height / 2);
             const int icon_x = r.x + metrics.margin;
@@ -929,6 +936,10 @@ class SettingsApp : public tiny::XftWindow {
             text_in(ui_font, text_color, r,
                     metrics.margin + size + metrics.padding,
                     SettingsForm::section_title(section));
+        }
+        const tiny::Rect thumb = form.sidebar_thumb();
+        if (thumb.height > 0) {
+            fill(dim, thumb);
         }
     }
 
@@ -1092,10 +1103,11 @@ class SettingsApp : public tiny::XftWindow {
             const tiny::Rect r = form.field_rect(row.id);
             if (SettingsForm::is_choice(row.id)) {
                 paint_choice(r, form.choice_label(row.id),
-                             form.focus() == row.id);
+                             !form.sidebar_focused() && form.focus() == row.id);
                 continue;
             }
-            paint_field(r, form.field(row.id), form.focus() == row.id,
+            paint_field(r, form.field(row.id),
+                        !form.sidebar_focused() && form.focus() == row.id,
                         !form.problem(row.id).empty());
         }
         paint_notes();

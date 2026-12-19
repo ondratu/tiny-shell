@@ -262,18 +262,54 @@ void SettingsForm::resize(int width, int height)
     reveal();
     scroll_ = std::clamp(scroll_, 0, max_scroll());
     follow_focus();
+    follow_section();
+}
+
+int SettingsForm::max_sidebar_scroll() const
+{
+    return std::max(0, 2 * metrics_.margin +
+                               static_cast<int>(section_count) *
+                                       metrics_.row_height -
+                               height_);
+}
+
+Rect SettingsForm::sidebar_thumb() const
+{
+    const int most = max_sidebar_scroll();
+    if (most <= 0) {
+        return {0, 0, 0, 0};
+    }
+    const int total = height_ + most;
+    const int bar =
+            std::max(metrics_.row_height / 2, height_ * height_ / total);
+    const int y = (height_ - bar) * sidebar_scroll_ / most;
+    const int w = std::max(2, metrics_.row_height / 10);
+    return {metrics_.sidebar_width - w - 2, y, w, bar};
+}
+
+void SettingsForm::follow_section()
+{
+    const int top =
+            metrics_.margin + static_cast<int>(section_) * metrics_.row_height;
+    const int bottom = top + metrics_.row_height;
+    // the margin shows too, so the first and the last item are not at the edge
+    if (top - sidebar_scroll_ < metrics_.margin) {
+        sidebar_scroll_ = top - metrics_.margin;
+    } else if (bottom + metrics_.margin - sidebar_scroll_ > height_) {
+        sidebar_scroll_ = bottom + metrics_.margin - height_;
+    }
+    sidebar_scroll_ = std::clamp(sidebar_scroll_, 0, max_sidebar_scroll());
 }
 
 int SettingsForm::min_height() const
 {
-    // the sections, or one row with its note over the message and the buttons
-    const int sections = 2 * metrics_.margin +
-                         static_cast<int>(section_count) * metrics_.row_height;
+    // one row with its note over the message and the buttons; the panel with
+    // the sections scrolls
     const int one_row = metrics_.margin + metrics_.row_height +
                         metrics_.note_height + metrics_.row_gap;
     const int footer =
             metrics_.margin + 2 * metrics_.row_height + 2 * metrics_.row_gap;
-    return std::max(sections, one_row + footer);
+    return one_row + footer;
 }
 
 int SettingsForm::content_height() const
@@ -514,6 +550,7 @@ void SettingsForm::set_section(Section section)
     pressed_ = NoTarget;
     scroll_ = 0;
     show_section();
+    follow_section();
 }
 
 void SettingsForm::show_section()
@@ -524,6 +561,52 @@ void SettingsForm::show_section()
         selected_ = 0;
         first_ = 0;
     }
+}
+
+//! The keys while the panel with the sections has the keyboard
+bool SettingsForm::sidebar_key(Key pressed)
+{
+    const auto last = section_count - 1;
+    const auto at = static_cast<size_t>(section_);
+    switch (pressed) {
+        case Key::Up:
+        case Key::PrevSection:
+            step_section(Key::PrevSection);
+            return true;
+        case Key::Down:
+        case Key::NextSection:
+            step_section(Key::NextSection);
+            return true;
+        case Key::Home:
+        case Key::PageUp:
+            set_section(static_cast<Section>(0));
+            return at != 0;
+        case Key::End:
+        case Key::PageDown:
+            set_section(static_cast<Section>(last));
+            return at != last;
+        case Key::Tab:
+        case Key::Right:
+        case Key::Return:
+            sidebar_focus_ = false;
+            focus_ = section_fields(section_).front();
+            return true;
+        case Key::BackTab:
+        case Key::Left:
+            // the last field of the form, like the way round of Tab
+            sidebar_focus_ = false;
+            if (view_ == View::Form) {
+                focus_ = section_fields(section_).back();
+            }
+            return true;
+        case Key::Escape:
+            result_ = Result::Cancelled;
+            return true;
+        case Key::Back:
+        case Key::Delete:
+            break;
+    }
+    return false;
 }
 
 void SettingsForm::step_section(Key pressed)
@@ -1213,7 +1296,8 @@ Rect SettingsForm::sidebar_rect() const
 Rect SettingsForm::section_rect(Section section) const
 {
     return {0,
-            metrics_.margin + static_cast<int>(section) * metrics_.row_height,
+            metrics_.margin + static_cast<int>(section) * metrics_.row_height -
+                    sidebar_scroll_,
             metrics_.sidebar_width, metrics_.row_height};
 }
 
@@ -1914,6 +1998,19 @@ bool SettingsForm::plugins_key(Key pressed)
             }
             step_section(pressed);
             return true;
+        case Key::Left:
+        case Key::BackTab:
+            if (!shows_sidebar()) {
+                return false;
+            }
+            sidebar_focus_ = true;
+            return true;
+        case Key::Up:
+            if (shows_sidebar() && selected_ == 0) {
+                sidebar_focus_ = true;
+                return true;
+            }
+            return list_key(pressed);
         case Key::Right: // the arrow of the settings
             if (selected_ < plugins_.size() &&
                 !plugins_[selected_].specs.empty()) {
@@ -2234,6 +2331,9 @@ bool SettingsForm::release(int x, int y)
     const size_t target = target_at(x, y);
     const size_t pressed = pressed_;
     pressed_ = NoTarget;
+    if (target != NoTarget && target == pressed) {
+        sidebar_focus_ = false; // the pointer chose something else
+    }
     const bool changed =
             target != NoTarget && target == pressed && act(target, x, y);
     follow_focus();
@@ -2404,8 +2504,16 @@ bool SettingsForm::request_save()
     return true;
 }
 
-bool SettingsForm::wheel(int notches)
+bool SettingsForm::wheel(int notches, int x)
 {
+    if (shows_sidebar() && x >= 0 && x < metrics_.sidebar_width) {
+        const int target =
+                std::clamp(sidebar_scroll_ + notches * metrics_.row_height, 0,
+                           max_sidebar_scroll());
+        const bool moved = target != sidebar_scroll_;
+        sidebar_scroll_ = target;
+        return moved;
+    }
     if (view_ == View::Form) {
         const int target = std::clamp(scroll_ + notches * metrics_.row_height,
                                       0, max_scroll());
@@ -2497,6 +2605,10 @@ bool SettingsForm::key(Key pressed)
 
 bool SettingsForm::key_in_view(Key pressed)
 {
+    if (sidebar_focus_ && shows_sidebar()) {
+        return sidebar_key(pressed);
+    }
+    sidebar_focus_ = false;
     switch (view_) {
         case View::Picker:
             return picker_key(pressed);
@@ -2530,11 +2642,19 @@ bool SettingsForm::form_key(Key pressed)
                 open_picker();
                 return true;
             }
+            if (place + 1 >= list.size()) { // the way round goes by the panel
+                sidebar_focus_ = true;
+                return true;
+            }
             focus_ = at(place + 1);
             return true;
         case Key::BackTab:
         case Key::Up:
-            focus_ = at(place + list.size() - 1);
+            if (place == 0) {
+                sidebar_focus_ = true;
+                return true;
+            }
+            focus_ = at(place - 1);
             return true;
         case Key::NextSection:
         case Key::PrevSection:
@@ -2692,7 +2812,7 @@ bool SettingsForm::picker_key(Key pressed)
 bool SettingsForm::type(const std::string& typed)
 {
     std::string text = printable(typed);
-    if (text.empty()) {
+    if (text.empty() || sidebar_focus_) {
         return false;
     }
     if (view_ == View::Programs) {

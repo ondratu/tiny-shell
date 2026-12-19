@@ -494,9 +494,22 @@ class SettingsForm {
     /// The section a field is in.
     static Section section_of(Field field);
 
-    /// The panel with the sections, and the item of one of them.
+    /// The panel with the sections, and the item of one of them (the panel
+    /// scrolls when the window is lower than the sections).
     Rect sidebar_rect() const;
     Rect section_rect(Section section) const;
+
+    /// Whether the keyboard is on the panel with the sections: Up and Down
+    /// change the section, Tab, Right and Return go to the fields.
+    bool sidebar_focused() const { return sidebar_focus_; }
+
+    /// How far the panel is scrolled, and the most it can be.
+    int sidebar_scroll() const { return sidebar_scroll_; }
+    int max_sidebar_scroll() const;
+
+    /// The thumb of the scroll bar of the panel at its right edge (zero size
+    /// when the panel is not scrolled).
+    Rect sidebar_thumb() const;
 
     /// A short help for a field; empty when it has none.
     static const char* hint(Field field);
@@ -653,7 +666,8 @@ class SettingsForm {
     bool release(int x, int y);
 
     /// The wheel by notches, positive goes down; true when something changed.
-    bool wheel(int notches);
+    /// Over the panel with the sections (`x`) it scrolls the panel.
+    bool wheel(int notches, int x = -1);
 
     /// A key; true when something changed.
     bool key(Key pressed);
@@ -803,6 +817,8 @@ class SettingsForm {
     bool plugins_key(Key pressed);
     void show_section(); //!< the view of the section that was chosen
     void step_section(Key pressed);
+    bool sidebar_key(Key pressed); //!< a key while the panel has the keyboard
+    void follow_section();         //!< scroll the panel to the section
     bool page_key(Key pressed);
     bool page_step(int direction);
     bool page_edited(bool changed);
@@ -874,6 +890,8 @@ class SettingsForm {
     int width_ = 1;
     int height_ = 1;
     int scroll_ = 0; //!< pixels of the form that are scrolled away at the top
+    int sidebar_scroll_ = 0; //!< the same for the panel with the sections
+    bool sidebar_focus_ = false;
     size_t selected_ = 0;
     size_t first_ = 0;
     size_t pressed_ = NoTarget;
