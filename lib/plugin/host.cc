@@ -1651,12 +1651,12 @@ int l_osd(lua_State* L)
 bool sleep_action(lua_State* L, std::string& action)
 {
     if (lua_type(L, 1) != LUA_TSTRING) {
-        fail(L, "\"suspend\" or \"hibernate\" is expected");
+        fail(L, R"("suspend" or "hibernate" is expected)");
         return false;
     }
     action = lua_tostring(L, 1);
     if (action != "suspend" && action != "hibernate") {
-        fail(L, "\"suspend\" or \"hibernate\" is expected");
+        fail(L, R"("suspend" or "hibernate" is expected)");
         return false;
     }
     return true;
