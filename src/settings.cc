@@ -937,9 +937,9 @@ class SettingsApp : public tiny::XftWindow {
                     metrics.margin + size + metrics.padding,
                     SettingsForm::section_title(section));
         }
-        const tiny::Rect thumb = form.sidebar_thumb();
-        if (thumb.height > 0) {
-            fill(dim, thumb);
+        const tiny::Rect sidebar_bar = form.sidebar_thumb();
+        if (sidebar_bar.height > 0) {
+            fill(dim, sidebar_bar);
         }
     }
 
