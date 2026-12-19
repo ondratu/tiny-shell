@@ -1468,33 +1468,6 @@ TEST_F(HostTest, the_plugins_of_the_shell_are_good_and_start)
     host.stop();
 }
 
-#else // no Lua
-
-TEST_F(HostTest, without_lua_nothing_runs_and_the_user_is_told_once)
-{
-    EXPECT_FALSE(PluginHost::available());
-    tree.add("hello", "tiny.log('ran')");
-    config.plugins["hello"].enabled = true; // the user switched it on
-    PluginHost host(services);
-    host.apply(tree.find(), config);
-    host.apply(tree.find(), config);
-    EXPECT_TRUE(host.running().empty());
-    EXPECT_TRUE(host.error_of("hello").empty());
-    EXPECT_EQ(lines.size(), 1u);
-    EXPECT_NE(lines[0].find("no Lua"), std::string::npos);
-    host.stop();
-}
-
-TEST_F(HostTest, without_lua_a_plugin_that_nobody_switched_on_is_not_mentioned)
-{
-    tree.add("quiet", "", "[plugin]\nenabled = yes\n");
-    config.plugins["other"].enabled = false;
-    config.plugins["third"].values["a"] = "b"; // only settings
-    PluginHost host(services);
-    host.apply(tree.find(), config);
-    EXPECT_TRUE(lines.empty());
-}
-
 // ---- tiny.dock.button ----
 
 TEST_F(HostTest, a_dock_button_is_an_icon_in_the_dock)
@@ -1685,6 +1658,33 @@ TEST_F(HostTest, the_icons_of_a_plugin_go_when_it_is_switched_off)
     host.apply(tree.find(), config);
 
     EXPECT_EQ(dock.extra_count(), 1u);
+}
+
+#else // no Lua
+
+TEST_F(HostTest, without_lua_nothing_runs_and_the_user_is_told_once)
+{
+    EXPECT_FALSE(PluginHost::available());
+    tree.add("hello", "tiny.log('ran')");
+    config.plugins["hello"].enabled = true; // the user switched it on
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    host.apply(tree.find(), config);
+    EXPECT_TRUE(host.running().empty());
+    EXPECT_TRUE(host.error_of("hello").empty());
+    EXPECT_EQ(lines.size(), 1u);
+    EXPECT_NE(lines[0].find("no Lua"), std::string::npos);
+    host.stop();
+}
+
+TEST_F(HostTest, without_lua_a_plugin_that_nobody_switched_on_is_not_mentioned)
+{
+    tree.add("quiet", "", "[plugin]\nenabled = yes\n");
+    config.plugins["other"].enabled = false;
+    config.plugins["third"].values["a"] = "b"; // only settings
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_TRUE(lines.empty());
 }
 
 #endif
