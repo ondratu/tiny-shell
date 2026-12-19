@@ -146,6 +146,10 @@ class Launcher : public tiny::Popover {
     /// The application did not start: the id of `begin_startup` is not needed
     std::function<void(const std::string&)> cancel_startup;
 
+    /// An application was started (its desktop file id); its window is yet to
+    /// come
+    std::function<void(const std::string&)> on_started;
+
     /// The names of the actions of the application (empty when it has none or
     /// is not installed), in the order of the desktop file.
     std::vector<std::string> action_names(const std::string& id);

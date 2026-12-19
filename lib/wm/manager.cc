@@ -201,6 +201,9 @@ Manager::Manager(::Display* display_arg, ::Window root_arg):
     wm_launcher.begin_startup = [this](const xdg::Application& app) {
         return begin_startup(app);
     };
+    wm_launcher.on_started = [this](const std::string& id) {
+        start_feedback(id);
+    };
     wm_launcher.cancel_startup = [this](const std::string& id) {
         startup.finish(id);
         update_busy_cursor();
@@ -650,6 +653,23 @@ void Manager::publish_showing_desktop()
                     reinterpret_cast<const unsigned char*>(&value), 1);
     if (desktop_icon != 0) {
         wm_dock.set_extra(desktop_icon, desktop_look());
+    }
+}
+
+void Manager::start_feedback(const std::string& app_id)
+{
+    wm_dock.start_feedback(app_id, Dock::Clock::now() + dock_starting_time);
+    if (feedback_timer == 0) { // runs only while an application starts
+        feedback_timer =
+                timers.every(dock_blink_period, [this] { step_feedback(); });
+    }
+}
+
+void Manager::step_feedback()
+{
+    if (!wm_dock.step_starting(Dock::Clock::now())) {
+        timers.cancel(feedback_timer);
+        feedback_timer = 0;
     }
 }
 

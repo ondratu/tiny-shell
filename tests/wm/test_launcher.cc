@@ -512,6 +512,35 @@ TEST_F(LauncherTest, an_application_is_started_by_its_id)
     EXPECT_TRUE(appears(root / "beta"));
 }
 
+TEST_F(LauncherTest, the_owner_is_told_which_application_was_started)
+{
+    std::vector<std::string> started;
+    launcher.on_started = [&started](const std::string& id) {
+        started.push_back(id);
+    };
+
+    EXPECT_TRUE(launcher.launch("beta.desktop"));
+
+    EXPECT_EQ(started, (std::vector<std::string>{"beta.desktop"}));
+}
+
+TEST_F(LauncherTest,
+       the_owner_is_not_told_about_an_application_that_did_not_start)
+{
+    std::ofstream(root / "applications" / "broken.desktop")
+            << "[Desktop Entry]\nName=Broken\nType=Application\n"
+               "Exec=/nonexistent/program\n";
+    int told = 0;
+    launcher.on_started = [&told](const std::string&) { ++told; };
+
+    testing::internal::CaptureStderr();
+    EXPECT_FALSE(launcher.launch("broken.desktop"));
+    testing::internal::GetCapturedStderr();
+    EXPECT_FALSE(launcher.launch("nothing.desktop"));
+
+    EXPECT_EQ(told, 0);
+}
+
 TEST_F(LauncherTest, an_application_that_is_not_installed_is_not_started)
 {
     EXPECT_FALSE(launcher.launch("nothing.desktop"));

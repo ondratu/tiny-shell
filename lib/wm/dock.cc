@@ -315,7 +315,8 @@ DockIcon::Dots DockIcon::dots() const
     const size_t room =
             static_cast<size_t>(std::max(1, (width + d.size) / d.step));
     // an icon of a plugin that is marked has one dot, as an application has
-    const size_t shown = windows.empty() && marked ? 1 : windows.size();
+    const size_t shown = (windows.empty() && marked ? 1 : windows.size()) +
+                         (starting ? 1 : 0);
     d.count = static_cast<int>(std::min(shown, room));
     d.left = (width - (d.count * d.step - d.size)) / 2;
     // in the border of the dock under the icon, close to the edge
@@ -333,8 +334,12 @@ void DockIcon::draw_dots(GC gc)
                 number < windows.size() && windows[number]->is_focused()
                         ? tiny::Style::State::Hover
                         : tiny::Style::State::Normal;
-        XSetForeground(display, gc,
-                       shell_theme.dock.get_fg(static_cast<uint8_t>(state)));
+        const bool start_dot = starting && number == windows.size();
+        XSetForeground(
+                display, gc,
+                start_dot && blink
+                        ? shell_theme.dock.attention
+                        : shell_theme.dock.get_fg(static_cast<uint8_t>(state)));
         XFillArc(display, window, gc, d.left + i * d.step, d.top,
                  tiny::x_uint(d.size), tiny::x_uint(d.size), 0, 360 * 64);
     }
@@ -619,6 +624,7 @@ void Dock::add(Window* window_arg)
         return;
     }
     tasks.push_back(window_arg);
+    starting.erase(window_arg->get_app_id()); // it has started
     rebuild();
 }
 
@@ -750,6 +756,8 @@ void Dock::rebuild()
         task_icon->set_icons(symbols);
         task_icon->set_draggable(favorite != nullptr);
         task_icon->set_click(click);
+        task_icon->set_starting(starting.count(task_icon->get_app_id()) > 0);
+        task_icon->set_blink(blink);
         task_icon->on_click.connect([this, task_icon](const XEvent&) {
             if (!task_icon->get_task() && on_launch) {
                 on_launch(task_icon->get_app_id());
@@ -1234,6 +1242,39 @@ void Dock::resize(int w, int h)
         publish_icon_geometry(place);
         update_shape();
     }
+}
+
+void Dock::start_feedback(const std::string& app_id, Clock::time_point until)
+{
+    if (app_id.empty()) {
+        return;
+    }
+    starting[app_id] = until;
+    rebuild();
+}
+
+bool Dock::step_starting(Clock::time_point now)
+{
+    bool dropped = false;
+    for (auto it = starting.begin(); it != starting.end();) {
+        if (it->second <= now) {
+            it = starting.erase(it);
+            dropped = true;
+        } else {
+            ++it;
+        }
+    }
+    if (dropped) {
+        rebuild(); // one dot less
+    }
+    blink = !blink;
+    for (DockIcon* task_icon : icons) {
+        if (task_icon->is_starting()) {
+            task_icon->set_blink(blink);
+            task_icon->redraw(XEvent{});
+        }
+    }
+    return !starting.empty();
 }
 
 void Dock::set_click(DockClick value)

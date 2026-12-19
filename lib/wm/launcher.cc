@@ -284,6 +284,9 @@ bool Launcher::start(const xdg::Application& app, std::string_view exec)
         return false;
     }
     remember(app.id);
+    if (on_started) {
+        on_started(app.id);
+    }
     return true;
 }
 

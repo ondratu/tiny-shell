@@ -9256,6 +9256,49 @@ TEST_F(ManagerStartupTest, an_application_that_does_not_ask_is_not_waited_for)
     EXPECT_TRUE(manager->startup.sequences().empty());
 }
 
+TEST_F(ManagerStartupTest, the_dock_says_that_an_application_starts)
+{
+    start();
+    ASSERT_EQ(manager->feedback_timer, 0u);
+
+    ASSERT_TRUE(manager->wm_launcher.launch("quiet.desktop"));
+
+    // also an application that does not ask for the startup notification
+    EXPECT_TRUE(manager->wm_dock.is_starting("quiet.desktop"));
+    EXPECT_NE(manager->feedback_timer, 0u);
+}
+
+TEST_F(ManagerStartupTest, the_dots_of_the_dock_change_until_the_time_is_over)
+{
+    start();
+    ASSERT_TRUE(manager->wm_launcher.launch("quiet.desktop"));
+    const auto now = tiny::Timers::Clock::now();
+
+    manager->get_timers().run_due(now + std::chrono::seconds(1));
+    EXPECT_NE(manager->feedback_timer, 0u);
+    EXPECT_EQ(manager->wm_dock.starting_count(), 1u);
+
+    // the time of the start is over
+    manager->wm_dock.start_feedback("quiet.desktop",
+                                    tiny::wm::Dock::Clock::now() -
+                                            std::chrono::seconds(1));
+    manager->get_timers().run_due(now + std::chrono::seconds(2));
+
+    EXPECT_EQ(manager->wm_dock.starting_count(), 0u);
+    EXPECT_EQ(manager->feedback_timer, 0u);
+}
+
+TEST_F(ManagerStartupTest,
+       an_application_that_does_not_start_is_not_shown_starting)
+{
+    start();
+
+    EXPECT_FALSE(manager->wm_launcher.launch("broken.desktop"));
+
+    EXPECT_EQ(manager->wm_dock.starting_count(), 0u);
+    EXPECT_EQ(manager->feedback_timer, 0u);
+}
+
 TEST_F(ManagerStartupTest, an_application_that_does_not_start_is_forgotten)
 {
     start();

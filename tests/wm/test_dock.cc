@@ -1304,6 +1304,22 @@ class DockFavoritesTest : public DockTest {
         pump_events();
     }
 
+    // The color of the middle of the dot `index` of `count` under the icon
+    uint32_t dot_color(::Window icon, int index, int count) const
+    {
+        const int dot = tiny::wm::shell_theme.dock_dot;
+        const int left = (icon_size() - (count * 2 * dot - dot)) / 2;
+        const int top = icon_size() + std::max(0, border() - dot - 1);
+        const Image img(icon, icon_size(), icon_size() + border());
+        return img.at(left + index * 2 * dot + dot / 2, top + dot / 2);
+    }
+
+    static uint32_t normal_dot()
+    {
+        return tiny::wm::shell_theme.dock.get_fg(
+                static_cast<uint8_t>(tiny::Style::State::Normal));
+    }
+
     void middle_click(::Window icon)
     {
         XEvent e = make_event(ButtonRelease);
@@ -1461,6 +1477,131 @@ TEST_F(DockFavoritesTest, the_click_set_before_the_icons_counts)
     send(icon_at(0), make_event(ButtonRelease));
 
     EXPECT_FALSE(w->get_minimized());
+}
+
+using Clock = tiny::wm::Dock::Clock;
+
+TEST_F(DockFavoritesTest, a_favorite_that_starts_has_a_dot)
+{
+    set({"a.desktop"});
+    const uint32_t bg = widget_bg(tiny::Style::State::Normal);
+    ASSERT_EQ(dot_color(icon_at(0), 0, 1), bg);
+
+    dock.start_feedback("a.desktop", Clock::now() + std::chrono::seconds(10));
+    pump_events();
+
+    EXPECT_EQ(dot_color(icon_at(0), 0, 1), normal_dot());
+}
+
+TEST_F(DockFavoritesTest, the_dot_of_a_start_changes_its_color)
+{
+    set({"a.desktop"});
+    const auto now = Clock::now();
+    dock.start_feedback("a.desktop", now + std::chrono::seconds(10));
+    pump_events();
+
+    EXPECT_TRUE(dock.step_starting(now));
+    pump_events();
+    EXPECT_EQ(dot_color(icon_at(0), 0, 1),
+              tiny::wm::shell_theme.dock.attention);
+
+    EXPECT_TRUE(dock.step_starting(now));
+    pump_events();
+    EXPECT_EQ(dot_color(icon_at(0), 0, 1), normal_dot());
+}
+
+TEST_F(DockFavoritesTest, the_dot_of_a_start_is_after_the_dots_of_the_windows)
+{
+    set({"a.desktop"});
+    FakeClient c;
+    add(manage_app(c, "a.desktop"));
+    const auto now = Clock::now();
+
+    dock.start_feedback("a.desktop", now + std::chrono::seconds(10));
+    dock.step_starting(now); // the other color
+
+    EXPECT_EQ(dot_color(icon_at(0), 1, 2),
+              tiny::wm::shell_theme.dock.attention);
+    EXPECT_NE(dot_color(icon_at(0), 0, 2),
+              tiny::wm::shell_theme.dock.attention);
+}
+
+TEST_F(DockFavoritesTest, the_first_window_of_the_application_ends_the_start)
+{
+    set({"a.desktop"});
+    const auto now = Clock::now();
+    dock.start_feedback("a.desktop", now + std::chrono::seconds(10));
+    FakeClient c;
+
+    add(manage_app(c, "a.desktop"));
+
+    EXPECT_FALSE(dock.step_starting(now));
+    // only the dot of the window
+    EXPECT_EQ(dot_color(icon_at(0), 0, 1), normal_dot());
+    EXPECT_EQ(dock.get_width(), task_width(1));
+}
+
+TEST_F(DockFavoritesTest, a_window_of_another_application_does_not_end_it)
+{
+    set({"a.desktop"});
+    const auto now = Clock::now();
+    dock.start_feedback("a.desktop", now + std::chrono::seconds(10));
+    FakeClient c;
+
+    add(manage_app(c, "b.desktop"));
+
+    EXPECT_TRUE(dock.step_starting(now));
+}
+
+TEST_F(DockFavoritesTest, a_start_that_takes_too_long_is_forgotten)
+{
+    set({"a.desktop"});
+    const auto now = Clock::now();
+    dock.start_feedback("a.desktop", now + std::chrono::seconds(10));
+    pump_events();
+
+    EXPECT_TRUE(dock.step_starting(now + std::chrono::seconds(9)));
+    EXPECT_FALSE(dock.step_starting(now + std::chrono::seconds(10)));
+    pump_events();
+
+    EXPECT_EQ(dot_color(icon_at(0), 0, 1),
+              widget_bg(tiny::Style::State::Normal));
+}
+
+TEST_F(DockFavoritesTest,
+       only_the_icon_of_the_application_that_starts_has_the_dot)
+{
+    set({"a.desktop", "b.desktop"});
+    const auto now = Clock::now();
+    dock.start_feedback("b.desktop", now + std::chrono::seconds(10));
+    pump_events();
+
+    EXPECT_EQ(dot_color(icon_at(0), 0, 1),
+              widget_bg(tiny::Style::State::Normal));
+    EXPECT_EQ(dot_color(icon_at(1), 0, 1), normal_dot());
+}
+
+TEST_F(DockFavoritesTest, an_application_without_an_id_does_not_start)
+{
+    set({"a.desktop"});
+
+    dock.start_feedback("", Clock::now() + std::chrono::seconds(10));
+
+    EXPECT_FALSE(dock.step_starting(Clock::now()));
+}
+
+TEST_F(DockFavoritesTest,
+       the_dot_of_a_start_stays_when_the_icons_are_made_again)
+{
+    set({"a.desktop"});
+    const auto now = Clock::now();
+    dock.start_feedback("a.desktop", now + std::chrono::seconds(10));
+    dock.step_starting(now); // the other color
+
+    set({"a.desktop", "b.desktop"});
+
+    EXPECT_EQ(dot_color(icon_at(0), 0, 1),
+              tiny::wm::shell_theme.dock.attention);
 }
 
 TEST_F(DockFavoritesTest, the_middle_button_launches_a_favorite_that_runs)
@@ -2879,6 +3020,21 @@ TEST_F(DockBarTest, the_dots_of_the_windows_are_in_the_shape_without_a_bar)
     w->set_app_id("a.desktop");
     dock.set_favorites({{"a.desktop", half_icon()}});
     add(w);
+
+    const int dot = tiny::wm::shell_theme.dock_dot;
+    const int x = border() + icon_size() / 2;
+    const int y =
+            border() + icon_size() + std::max(0, border() - dot - 1) + dot / 2;
+    EXPECT_TRUE(in_shape(x, y));
+}
+
+TEST_F(DockBarTest, the_dot_of_a_start_is_in_the_shape_without_a_bar)
+{
+    dock.set_bar(tiny::wm::DockBar::Hidden);
+    dock.set_favorites({{"a.desktop", half_icon()}});
+    dock.start_feedback("a.desktop", tiny::wm::Dock::Clock::now() +
+                                             std::chrono::seconds(10));
+    pump_events();
 
     const int dot = tiny::wm::shell_theme.dock_dot;
     const int x = border() + icon_size() / 2;

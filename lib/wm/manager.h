@@ -527,6 +527,13 @@ class Manager : public tiny::Object {
     //! Write `_NET_SHOWING_DESKTOP` on the root window
     void publish_showing_desktop();
 
+    //! An application starts: its icon in the dock says so until its window
+    //! comes (see `Dock::start_feedback`)
+    void start_feedback(const std::string& app_id);
+
+    //! The timer of the dots of the applications that start
+    void step_feedback();
+
     //! What the icon of the dock for the desktop shows
     DockExtra desktop_look() const;
 
@@ -998,6 +1005,7 @@ class Manager : public tiny::Object {
     std::function<bool()> is_alt_down;
     bool showing_desktop = false; //!< see `show_desktop()`
     int desktop_icon = 0; //!< the icon in the dock that does it, 0 for none
+    tiny::Timers::Id feedback_timer = 0;  //!< 0 while no application starts
     std::vector<::Window> desktop_hidden; //!< clients that it minimized
     unsigned long last_user_time = 0; //!< of the last user action we know of
     bool has_user_time = false;

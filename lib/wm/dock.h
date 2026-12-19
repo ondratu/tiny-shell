@@ -1,6 +1,8 @@
 #pragma once
 
+#include <chrono>
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -113,6 +115,14 @@ class DockIcon : public DockButton {
     //! What a click does when the only window of the icon has the focus
     void set_click(DockClick value) { click = value; }
 
+    /// The application starts: one more dot, in `blink` it has the other
+    /// color (the dock changes it for a pulse)
+    void set_starting(bool value) { starting = value; }
+
+    bool is_starting() const { return starting; }
+
+    void set_blink(bool value) { blink = value; }
+
     bool is_draggable() const { return draggable; }
 
     bool is_dragging() const { return dragging; }
@@ -179,7 +189,7 @@ class DockIcon : public DockButton {
     };
     Dots dots() const;
 
-    //! A dot for every window under the icon
+    //! A dot for every window under the icon, and one for a start
     void draw_dots(GC gc);
 
     std::vector<Window*> windows;
@@ -191,7 +201,9 @@ class DockIcon : public DockButton {
     int extra = 0;
     bool draggable = false;
     DockClick click = DockClick::Minimize;
-    bool pressed = false; //!< the left button is down on a draggable icon
+    bool starting = false; //!< a dot after the ones of the windows
+    bool blink = false;    //!< the other color of that dot
+    bool pressed = false;  //!< the left button is down on a draggable icon
     bool dragging = false;
     bool cancelled = false; //!< Escape ended the drag, the button is down yet
     int press_x = 0;        //!< the root x of the press
@@ -323,6 +335,31 @@ class Dock : public tiny::Box {
 
     /// What a click on the icon of the window that has the focus does
     void set_click(DockClick value);
+
+    using Clock = std::chrono::steady_clock;
+
+    /**
+     * The application with the desktop file id `app_id` starts: its icon (a
+     * favorite, or one that is made for the window) gets one more dot until
+     * the first window of it comes or `until`. The owner calls `step_starting`
+     * for the dot to change its color.
+     */
+    void start_feedback(const std::string& app_id, Clock::time_point until);
+
+    /**
+     * Change the color of the dots of the applications that start and forget
+     * the ones whose time is over (`now`). Returns whether any is left, so
+     * the owner can stop the timer.
+     */
+    bool step_starting(Clock::time_point now);
+
+    //! The application (a desktop file id) starts, see `start_feedback`
+    bool is_starting(const std::string& app_id) const
+    {
+        return starting.count(app_id) > 0;
+    }
+
+    size_t starting_count() const { return starting.size(); }
 
     const std::vector<DockFavorite>& get_favorites() const { return favorites; }
 
@@ -514,6 +551,8 @@ class Dock : public tiny::Box {
     int wanted_height = 0;
     DockBar bar = DockBar::Full;
     DockClick click = DockClick::Minimize;
+    std::map<std::string, Clock::time_point> starting; //!< by desktop file id
+    bool blink = false;  //!< the phase of the dots
     bool shaped = false; //!< the window has a shape
 };
 
