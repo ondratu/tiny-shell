@@ -1645,6 +1645,56 @@ int l_osd(lua_State* L)
     return finish(L, osd_impl(L));
 }
 
+// ---- tiny.can_sleep, tiny.sleep ----
+
+//! The name of the action; an error for any other
+bool sleep_action(lua_State* L, std::string& action)
+{
+    if (lua_type(L, 1) != LUA_TSTRING) {
+        fail(L, R"("suspend" or "hibernate" is expected)");
+        return false;
+    }
+    action = lua_tostring(L, 1);
+    if (action != "suspend" && action != "hibernate") {
+        fail(L, R"("suspend" or "hibernate" is expected)");
+        return false;
+    }
+    return true;
+}
+
+int can_sleep_impl(lua_State* L)
+{
+    std::string action;
+    if (!sleep_action(L, action)) {
+        return -1;
+    }
+    const HostState& host = *self(L).host;
+    lua_pushboolean(L,
+                    host.services.can_sleep && host.services.can_sleep(action));
+    return 1;
+}
+
+int l_can_sleep(lua_State* L)
+{
+    return finish(L, can_sleep_impl(L));
+}
+
+int sleep_impl(lua_State* L)
+{
+    std::string action;
+    if (!sleep_action(L, action)) {
+        return -1;
+    }
+    const HostState& host = *self(L).host;
+    lua_pushboolean(L, host.services.sleep && host.services.sleep(action));
+    return 1;
+}
+
+int l_sleep(lua_State* L)
+{
+    return finish(L, sleep_impl(L));
+}
+
 // ---- tiny.json ----
 
 // the depth of the value is limited by the parser (json_max_depth)
@@ -1827,6 +1877,8 @@ const luaL_Reg tiny_functions[] = {{"log", l_log},
                                    {"list_dir", l_list_dir},
                                    {"which", l_which},
                                    {"osd", l_osd},
+                                   {"can_sleep", l_can_sleep},
+                                   {"sleep", l_sleep},
                                    {nullptr, nullptr}};
 
 const luaL_Reg timer_methods[] = {{"cancel", l_timer_cancel},

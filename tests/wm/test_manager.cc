@@ -1186,6 +1186,23 @@ TEST_F(ManagerTest, an_action_to_sleep_without_a_command_does_nothing)
     EXPECT_FALSE(manager->wm_session.get_maped());
 }
 
+TEST_F(ManagerTest, a_plugin_sleeps_the_computer_after_the_lock)
+{
+    start();
+    EXPECT_FALSE(manager->can_sleep(tiny::wm::PowerAction::Suspend));
+    EXPECT_FALSE(manager->sleep_for_plugin(tiny::wm::PowerAction::Suspend));
+    EXPECT_FALSE(manager->sleep_request.pending());
+
+    manager->set_sleep_commands("true", "");
+    manager->set_lock_command("sleep 5");
+    EXPECT_TRUE(manager->can_sleep(tiny::wm::PowerAction::Suspend));
+    EXPECT_FALSE(manager->can_sleep(tiny::wm::PowerAction::Hibernate));
+    EXPECT_TRUE(manager->sleep_for_plugin(tiny::wm::PowerAction::Suspend));
+    EXPECT_TRUE(manager->sleep_request.pending());
+    // not asked twice: the second one did not start
+    EXPECT_FALSE(manager->sleep_for_plugin(tiny::wm::PowerAction::Suspend));
+}
+
 TEST_F(ManagerTest, a_restart_ends_the_wait_for_the_lock)
 {
     start();

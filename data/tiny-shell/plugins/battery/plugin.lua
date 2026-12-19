@@ -226,11 +226,80 @@ local function look(done)
     end)
 end
 
+local sleeping -- the timer before the sleep of a critical charge
+local planned -- what the timer will do, "suspend" or "hibernate"
+local slept = false -- the sleep was planned for this critical charge
+
+local function cancel_sleep()
+    if sleeping then
+        sleeping:cancel()
+        sleeping = nil
+    end
+    planned = nil
+end
+
+local arm
+
+-- The moment of the sleep: looks at the charge again (the computer may have
+-- been asleep or the charger connected since the plan), and sleeps when it
+-- is still critical. When the shell does not start the sleep (another
+-- program holds the keyboard, a logout is going on) it is tried again.
+local function go_to_sleep(action)
+    sleeping, planned = nil, nil
+    look(function(info)
+        show(info)
+        if alert.level(info) ~= "critical" then
+            return
+        end
+        if tiny.sleep(action) then
+            -- the shell locks the screen and sleeps; if the computer is
+            -- still critical when it is awake again, it is warned again
+            sleeping = tiny.after(alert.AFTER * 1000, function()
+                sleeping, slept, told = nil, false, nil
+                update()
+            end)
+        else
+            arm(action, alert.RETRY)
+        end
+    end)
+end
+
+function arm(action, seconds)
+    cancel_sleep()
+    planned = action
+    sleeping = tiny.after(seconds * 1000, function() go_to_sleep(action) end)
+end
+
+-- At a critical charge the computer sleeps after a moment, if it is still on
+-- the battery and the charge is still critical (the charger may come). It
+-- is planned once for one critical charge; a change of the setting plans it
+-- again. A computer that can't sleep only gets the warning. Gives the action
+-- when it was planned now, so that the user is told.
+local function plan_sleep(level)
+    local action = alert.action(tiny.setting("critical"), level)
+    if not action then
+        slept = false
+        cancel_sleep()
+        return nil
+    end
+    if not tiny.can_sleep(action) then
+        cancel_sleep()
+        return nil
+    end
+    if planned == action or (slept and not planned) then
+        return nil -- planned already, or done for this critical charge
+    end
+    slept = true
+    arm(action, alert.GRACE)
+    return action
+end
+
 -- Tells a low charge on the screen once, and again when it is lower
 local function warn(info)
     local level = alert.level(info)
-    if tiny.setting("warn") and alert.worse(told, level) then
-        local content = alert.content(level, info)
+    local action = plan_sleep(level)
+    if action or (tiny.setting("warn") and alert.worse(told, level)) then
+        local content = alert.content(level, info, action)
         content.icon = level_icon(info)
         content.time = 6000
         tiny.osd(content)

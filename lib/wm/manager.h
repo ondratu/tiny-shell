@@ -345,6 +345,17 @@ class Manager : public tiny::Object {
     //! Take the on-screen display away now
     void hide_osd() { wm_osd.hide(); }
 
+    //! Whether the computer can suspend or hibernate (`tiny.can_sleep`)
+    bool can_sleep(PowerAction action) const { return can_do(action); }
+
+    /**
+     * @short Suspend or hibernate for a plugin (`tiny.sleep`): the screen is
+     * locked first, like with the item of the main menu.
+     *
+     * False when it did not start (see `sleep_computer`).
+     */
+    bool sleep_for_plugin(PowerAction action);
+
     //! The special keys that the plugins take (the volume, the brightness)
     KeyBindings& get_key_bindings() { return key_bindings; }
 
@@ -690,7 +701,9 @@ class Manager : public tiny::Object {
     //! What the lock of the screen does at the moment
     SleepRequest::Lock lock_state();
     //! Lock the screen and then suspend or hibernate
-    void sleep_computer(const std::string& title, PowerAction action);
+    //! False when it did not start: the computer can't, something else is
+    //! going on, or the screen can't be locked
+    bool sleep_computer(const std::string& title, PowerAction action);
     //! Look whether the screen is locked, then run the command or give up
     void check_sleep();
     //! Is there a window over the whole screen of a program that holds the
