@@ -232,73 +232,75 @@ eq(why(nil), "The change did not work", "no name")
 )LUA"));
 }
 
-TEST_F(MediaTest,
-       the_window_has_a_section_for_a_drive_and_a_click_does_the_work)
+TEST_F(MediaTest, the_menu_of_a_drive_tells_what_it_is_and_what_can_be_done)
 {
     EXPECT_TRUE(run(R"LUA(
 local view = require("view")
 local calls = {}
-local ui = {on = {
-    volume = function(volume) calls[#calls + 1] = "volume " .. volume.path end,
+local actions = {
+    open = function(volume) calls[#calls + 1] = "open " .. volume.path end,
     remove = function(drive) calls[#calls + 1] = "remove " .. drive.path end,
-}}
-local plugged = {path = "/d1", name = "SanDisk Flash", can_remove = true, mounted = true, volumes = {
-    {path = "/v1", name = "alpha", size_text = "8 GB", mount = "/media/a"},
-    {path = "/v2", name = "beta", size_text = "8 GB", read_only = true},
-}}
-local state = {drives = {plugged}}
-local window = view.popup(state, ui)
-eq(window.title, "Removable media", "the title")
-eq(window.subtitle, "1 device", "the subtitle")
-eq(#window.sections, 1, "a section")
-local section = window.sections[1]
-eq(section.heading, "SanDisk Flash", "the drive is the heading")
-eq(#section.rows, 3, "two volumes and the removal")
-eq(section.rows[1].label, "alpha", "the name")
-eq(section.rows[1].value, "Mounted · 8 GB", "mounted and the size")
-eq(section.rows[1].marked, true, "a mounted volume is marked")
-eq(section.rows[2].value, "8 GB · Read only", "not mounted, read only")
-eq(section.rows[2].marked, nil, "not marked")
-eq(section.rows[3].label, "Safely remove", "the removal")
-eq(section.rows[3].icon, "media-eject", "its icon")
-section.rows[1].on_click()
-section.rows[2].on_click()
-section.rows[3].on_click()
-eq(table.concat(calls, ","), "volume /v1,volume /v2,remove /d1", "the clicks")
-
--- while a change runs nothing can be clicked
-ui.busy, ui.message = true, "Mounting beta…"
-window = view.popup(state, ui)
-eq(window.sections[1].rows[1].label, "Mounting beta…", "the message is first")
-eq(window.sections[1].rows[1].on_click, nil, "the message is not a button")
-for index = 1, 3 do
-    eq(window.sections[2].rows[index].on_click, nil, "row " .. index .. " waits")
-    eq(window.sections[2].rows[index].dim, true, "row " .. index .. " is dim")
+}
+local function texts(items)
+    local list = {}
+    for _, item in ipairs(items) do
+        list[#list + 1] = item.text
+    end
+    return table.concat(list, " | ")
 end
-ui.busy, ui.message = false, nil
 
--- a drive that can't be switched off has the removal only while it is mounted
-plugged.can_remove = false
-eq(#view.popup(state, ui).sections[1].rows, 3, "mounted: it can be unmounted")
-plugged.mounted = false
-eq(#view.popup(state, ui).sections[1].rows, 2, "not mounted: nothing to remove")
+-- one volume: the name of the drive, what is known of the volume, Open, Eject
+local drive = {path = "/d1", name = "SanDisk Flash", can_remove = true, mounted = true, volumes = {
+    {path = "/v1", name = "PHOTOS", size_text = "8 GB", mount = "/media/a", read_only = true},
+}}
+local items = view.menu(drive, actions)
+eq(texts(items), "SanDisk Flash | PHOTOS · 8 GB · Mounted · Read only | Open | Eject", "one volume")
+eq(items[1].on_click, nil, "the name is only told")
+eq(items[2].on_click, nil, "so is the volume")
+items[3].on_click()
+items[4].on_click()
+eq(table.concat(calls, ","), "open /v1,remove /d1", "the clicks")
 
--- two drives, and a name that is too long
-state.drives[2] = {path = "/d2", name = string.rep("é", 60), can_remove = true, volumes = {{path = "/v3", name = "x"}}}
-window = view.popup(state, ui)
-eq(window.subtitle, "2 devices", "plural")
-eq(window.sections[2].heading, string.rep("é", 40) .. "…", "a long name is shortened")
+-- a volume that is not mounted and has no size
+drive.volumes = {{path = "/v1", name = "X"}}
+eq(texts(view.menu(drive, actions)), "SanDisk Flash | X | Open | Eject", "no value")
+
+-- several volumes: a line to open for each
+drive.volumes = {
+    {path = "/v1", name = "alpha", size_text = "8 GB", mount = "/media/a"},
+    {path = "/v2", name = "beta", size_text = "4 GB"},
+}
+items = view.menu(drive, actions)
+eq(texts(items), "SanDisk Flash | Open alpha · 8 GB · Mounted | Open beta · 4 GB | Eject", "two volumes")
+items[3].on_click()
+eq(calls[#calls], "open /v2", "the second volume")
+
+-- a drive that can't be switched off is unmounted while it is mounted, else
+-- there is nothing to do with it
+drive.can_remove = false
+eq(items[#items].text, "Eject", "the items are not changed after")
+eq(texts(view.menu(drive, actions)):match("[^|]*$"), " Unmount", "unmount")
+drive.mounted = false
+eq(texts(view.menu(drive, actions)):find("Unmount"), nil, "nothing to unmount")
+eq(texts(view.menu(drive, actions)):find("Eject"), nil, "nor to eject")
+
+-- a name that is too long
+drive.name = string.rep("é", 60)
+eq(view.menu(drive, actions)[1].text, string.rep("é", 40) .. "…", "a long name is shortened")
+
+-- the icon of a drive
+drive.name, drive.mounted = "Stick", true
+local look = view.look(drive, actions)
+eq(look.icon, "drive-removable-media", "the icon")
+eq(look.title, "Stick", "the title")
+eq(look.marked, true, "a mounted drive is marked")
+drive.mounted = false
+eq(view.look(drive, actions).marked, false, "not mounted")
 
 -- nothing to show, and no service
-eq(view.present(state), true, "there is something")
+eq(view.present({drives = {drive}}), true, "there is something")
 eq(view.present({drives = {}}), false, "no drives")
 eq(view.present(nil), false, "no state")
-window = view.popup({drives = {}}, ui)
-eq(window.subtitle, "Nothing plugged in", "empty")
-eq(window.sections[1].rows[1].label, "Nothing is plugged in", "empty")
-window = view.popup(nil, {on = {}, reason = "The disk service (udisksd) is not installed"})
-eq(window.subtitle, "Not Available", "no service")
-eq(window.sections[1].rows[1].label, "The disk service (udisksd) is not installed", "why")
 )LUA"));
 }
 
@@ -355,21 +357,11 @@ class MediaBusTest : public MediaTest {
     }
 
     //! The whole plugin, as the shell runs it; `extra` is Lua that is added to
-    //! the end of it (it sees the state of the plugin, as a click would);
-    //! `open` is the setting
-    void start_plugin(const std::string& extra = "", bool open = true)
+    //! the end of it (it sees the state of the plugin, as a click would)
+    void start_plugin(const std::string& extra = "")
     {
         tree.add("media", "tiny.log('replaced below')");
         copy_plugin(tree.path / "media", false);
-        if (!open) {
-            const fs::path ini = tree.path / "media" / "plugin.ini";
-            std::ifstream in(ini);
-            std::string text{std::istreambuf_iterator<char>(in),
-                             std::istreambuf_iterator<char>()};
-            const size_t at = text.find("default = yes");
-            text.replace(at, 13, "default = no");
-            std::ofstream(ini) << text;
-        }
         if (!extra.empty()) {
             std::ofstream(tree.path / "media" / "plugin.lua", std::ios::app)
                     << "\n"
@@ -382,8 +374,8 @@ class MediaBusTest : public MediaTest {
         settle();
     }
 
-    //! The children of the panel: the icon is made when something is plugged in
-    size_t icons() { return panel_children(); }
+    //! The icons of the plugin in the dock: one for every drive
+    size_t icons() { return dock.extra_count(); }
 
     //! An interface of an object that UDisks keeps
     static std::pair<std::string, Value> iface(const std::string& name,
@@ -491,8 +483,7 @@ class MediaBusTest : public MediaTest {
 
 } // namespace
 
-TEST_F(MediaBusTest,
-       the_icon_is_in_the_panel_only_while_something_is_plugged_in)
+TEST_F(MediaBusTest, an_icon_is_in_the_dock_only_while_a_drive_is_plugged_in)
 {
     start_plugin();
     EXPECT_EQ(connects, 1);
@@ -515,7 +506,7 @@ TEST_F(MediaBusTest,
     host->stop();
 }
 
-TEST_F(MediaBusTest, a_stick_that_is_there_at_the_start_shows_the_icon)
+TEST_F(MediaBusTest, a_stick_that_is_there_at_the_start_has_its_icon)
 {
     add_stick();
     start_plugin();
@@ -532,7 +523,7 @@ TEST_F(MediaBusTest,
                 Message::reply_to(call, {Value::string("/run/media/u/STICK")}));
     });
     start_plugin("tiny.after(100, function() "
-                 "ui.on.volume(state.drives[1].volumes[1]) end)");
+                 "actions.open(state.drives[1].volumes[1]) end)");
     ASSERT_TRUE(loop.run_until(
             [&] {
                 daemon.pump();
@@ -549,32 +540,11 @@ TEST_F(MediaBusTest,
     host->stop();
 }
 
-TEST_F(MediaBusTest, the_folder_is_not_opened_when_the_setting_says_no)
-{
-    add_stick();
-    daemon.on("Mount", [](const Message& call) {
-        return std::optional<Message>(
-                Message::reply_to(call, {Value::string("/run/media/u/STICK")}));
-    });
-    start_plugin("tiny.after(100, function() "
-                 "ui.on.volume(state.drives[1].volumes[1]) end)",
-                 false);
-    ASSERT_TRUE(loop.run_until(
-            [&] {
-                daemon.pump();
-                return !daemon.sent_of("Mount").empty();
-            },
-            2s));
-    settle(500ms);
-    EXPECT_EQ(slurp(calls), "");
-    host->stop();
-}
-
 TEST_F(MediaBusTest, a_volume_that_is_mounted_is_only_opened)
 {
     add_stick("/run/media/u/STICK");
     start_plugin("tiny.after(100, function() "
-                 "ui.on.volume(state.drives[1].volumes[1]) end)");
+                 "actions.open(state.drives[1].volumes[1]) end)");
     EXPECT_EQ(opened(), "/run/media/u/STICK\n");
     EXPECT_TRUE(daemon.sent_of("Mount").empty());
     host->stop();
@@ -585,12 +555,14 @@ TEST_F(MediaBusTest, a_mount_that_fails_says_why_and_opens_nothing)
     add_stick();
     daemon.fail("Mount", "org.freedesktop.UDisks2.Error.DeviceBusy");
     start_plugin(R"LUA(
-tiny.after(100, function() ui.on.volume(state.drives[1].volumes[1]) end)
-tiny.after(600, function() tiny.log("MESSAGE " .. tostring(ui.message) .. " BUSY " .. tostring(ui.busy)) end)
+tiny.after(100, function() actions.open(state.drives[1].volumes[1]) end)
+tiny.after(600, function() tiny.log("BUSY " .. tostring(busy)) end)
 )LUA");
     settle(800ms);
-    EXPECT_TRUE(logged(
-            "MESSAGE A program uses it: close its files first BUSY false"));
+    EXPECT_EQ(shown,
+              (std::vector<std::string>{"A program uses it: close its files "
+                                        "first"}));
+    EXPECT_TRUE(logged("BUSY false"));
     EXPECT_EQ(slurp(calls), "");
     host->stop();
 }
@@ -604,13 +576,11 @@ TEST_F(MediaBusTest, a_volume_that_is_mounted_already_is_opened)
         return std::optional<Message>(Message::error_to(
                 call, "org.freedesktop.UDisks2.Error.AlreadyMounted", "at"));
     });
-    start_plugin(R"LUA(
-tiny.after(100, function() ui.on.volume(state.drives[1].volumes[1]) end)
-tiny.after(600, function() tiny.log("MESSAGE " .. tostring(ui.message)) end)
-)LUA");
+    start_plugin("tiny.after(100, function() "
+                 "actions.open(state.drives[1].volumes[1]) end)");
     EXPECT_EQ(opened(), "/run/media/u/STICK\n");
     settle(800ms);
-    EXPECT_TRUE(logged("MESSAGE nil"));
+    EXPECT_TRUE(shown.empty()); // nothing went wrong
     host->stop();
 }
 
@@ -621,9 +591,9 @@ TEST_F(MediaBusTest, a_click_while_a_change_runs_starts_nothing_else)
     start_plugin(R"LUA(
 tiny.after(100, function()
     local volume = state.drives[1].volumes[1]
-    ui.on.volume(volume)
-    ui.on.volume(volume)
-    ui.on.remove(state.drives[1])
+    actions.open(volume)
+    actions.open(volume)
+    actions.remove(state.drives[1])
 end)
 )LUA");
     settle(500ms);
@@ -641,7 +611,7 @@ TEST_F(MediaBusTest, a_drive_is_removed_by_unmounting_and_switching_it_off)
     daemon.answer("Unmount", {});
     daemon.answer("PowerOff", {});
     start_plugin(
-            "tiny.after(100, function() ui.on.remove(state.drives[1]) end)");
+            "tiny.after(100, function() actions.remove(state.drives[1]) end)");
     ASSERT_TRUE(loop.run_until(
             [&] {
                 daemon.pump();
@@ -669,7 +639,7 @@ TEST_F(MediaBusTest, a_drive_that_is_not_powered_off_is_ejected)
     add_volume("Flash", "sdb1", "ONE");
     daemon.answer("Eject", {});
     start_plugin(
-            "tiny.after(100, function() ui.on.remove(state.drives[1]) end)");
+            "tiny.after(100, function() actions.remove(state.drives[1]) end)");
     ASSERT_TRUE(loop.run_until(
             [&] {
                 daemon.pump();
@@ -687,7 +657,7 @@ TEST_F(MediaBusTest, a_drive_that_can_neither_is_unmounted_only)
     add_volume("Flash", "sdb1", "ONE", "/run/media/u/ONE");
     daemon.answer("Unmount", {});
     start_plugin(
-            "tiny.after(100, function() ui.on.remove(state.drives[1]) end)");
+            "tiny.after(100, function() actions.remove(state.drives[1]) end)");
     settle(500ms);
     EXPECT_EQ(daemon.sent_of("Unmount").size(), 1u);
     EXPECT_TRUE(daemon.sent_of("PowerOff").empty());
@@ -702,16 +672,16 @@ TEST_F(MediaBusTest, a_volume_that_is_busy_stops_the_removal)
     add_volume("Flash", "sdb1", "ONE", "/run/media/u/ONE");
     add_volume("Flash", "sdb2", "TWO", "/run/media/u/TWO");
     daemon.fail("Unmount", "org.freedesktop.UDisks2.Error.DeviceBusy");
-    start_plugin(R"LUA(
-tiny.after(100, function() ui.on.remove(state.drives[1]) end)
-tiny.after(600, function() tiny.log("MESSAGE " .. tostring(ui.message)) end)
-)LUA");
+    start_plugin(
+            "tiny.after(100, function() actions.remove(state.drives[1]) end)");
     settle(800ms);
     EXPECT_EQ(daemon.sent_of("Unmount").size(),
               1u); // the next one is not tried
     EXPECT_TRUE(daemon.sent_of("PowerOff").empty());
-    EXPECT_TRUE(shown.empty()); // it can't be taken out
-    EXPECT_TRUE(logged("MESSAGE A program uses it: close its files first"));
+    // it can't be taken out, and the user is told why
+    EXPECT_EQ(shown,
+              (std::vector<std::string>{"A program uses it: close its files "
+                                        "first"}));
     host->stop();
 }
 
@@ -722,7 +692,7 @@ TEST_F(MediaBusTest, a_volume_that_is_not_mounted_any_more_is_no_failure)
     daemon.fail("Unmount", "org.freedesktop.UDisks2.Error.NotMounted");
     daemon.answer("PowerOff", {});
     start_plugin(
-            "tiny.after(100, function() ui.on.remove(state.drives[1]) end)");
+            "tiny.after(100, function() actions.remove(state.drives[1]) end)");
     settle(500ms);
     EXPECT_EQ(daemon.sent_of("PowerOff").size(), 1u);
     host->stop();
@@ -826,7 +796,7 @@ TEST_F(MediaBusTest, a_drive_is_not_removed_with_a_volume_that_is_not_shown)
     start_plugin(R"LUA(
 tiny.after(100, function()
     tiny.log("VOLUMES " .. #state.drives[1].volumes)
-    ui.on.remove(state.drives[1])
+    actions.remove(state.drives[1])
 end)
 )LUA");
     ASSERT_TRUE(loop.run_until(
@@ -874,6 +844,129 @@ TEST_F(MediaBusTest, a_burst_of_changes_is_one_look)
     settle(500ms);
     EXPECT_EQ(reads, 2);
     host->stop();
+}
+
+TEST_F(MediaBusTest, a_click_on_the_icon_mounts_the_drive_and_opens_its_folder)
+{
+    add_stick();
+    daemon.on("Mount", [](const Message& call) {
+        return std::optional<Message>(
+                Message::reply_to(call, {Value::string("/run/media/u/STICK")}));
+    });
+    start_plugin();
+    ASSERT_EQ(icons(), 1u);
+
+    click_dock_icon(0);
+
+    ASSERT_TRUE(loop.run_until(
+            [&] {
+                daemon.pump();
+                return !daemon.sent_of("Mount").empty();
+            },
+            2s));
+    EXPECT_EQ(opened(), "/run/media/u/STICK\n");
+    host->stop();
+}
+
+TEST_F(MediaBusTest, a_click_on_a_mounted_drive_only_opens_its_folder)
+{
+    add_stick("/run/media/u/STICK");
+    start_plugin();
+
+    click_dock_icon(0);
+
+    EXPECT_EQ(opened(), "/run/media/u/STICK\n");
+    EXPECT_TRUE(daemon.sent_of("Mount").empty());
+    host->stop();
+}
+
+TEST_F(MediaBusTest, every_drive_has_its_own_icon_with_its_own_menu)
+{
+    add_drive("Alpha");
+    add_volume("Alpha", "sdb1", "ONE");
+    add_drive("Beta");
+    add_volume("Beta", "sdc1", "TWO", "/run/media/u/TWO");
+    start_plugin();
+    ASSERT_EQ(icons(), 2u);
+
+    click_dock_icon(1, Button3);
+
+    // the drives are sorted by name
+    EXPECT_EQ(dock_menu(),
+              (std::vector<std::string>{"SanDisk Beta", "TWO · 8 GB · Mounted",
+                                        "Open", "Eject"}));
+    dock.get_menu().unmap();
+    click_dock_icon(0, Button3);
+    EXPECT_EQ(dock_menu(),
+              (std::vector<std::string>{"SanDisk Alpha", "ONE · 8 GB", "Open",
+                                        "Eject"}));
+    host->stop();
+}
+
+TEST_F(MediaBusTest, open_in_the_menu_mounts_the_volume_and_opens_it)
+{
+    add_stick();
+    daemon.on("Mount", [](const Message& call) {
+        return std::optional<Message>(
+                Message::reply_to(call, {Value::string("/run/media/u/STICK")}));
+    });
+    start_plugin();
+
+    click_dock_icon(0, Button3);
+    choose_in_dock(2);
+
+    EXPECT_EQ(opened(), "/run/media/u/STICK\n");
+    host->stop();
+}
+
+TEST_F(MediaBusTest, eject_in_the_menu_removes_the_drive_safely)
+{
+    add_stick("/run/media/u/STICK");
+    daemon.answer("Unmount", {});
+    daemon.answer("PowerOff", {});
+    start_plugin();
+
+    click_dock_icon(0, Button3);
+    choose_in_dock(3);
+
+    ASSERT_TRUE(loop.run_until(
+            [&] {
+                daemon.pump();
+                return !daemon.sent_of("PowerOff").empty();
+            },
+            2s));
+    EXPECT_EQ(daemon.sent_of("Unmount").size(), 1u);
+    settle(300ms);
+    EXPECT_EQ(shown,
+              (std::vector<std::string>{"SanDisk Flash can be removed"}));
+    host->stop();
+}
+
+TEST_F(MediaBusTest, the_name_and_the_volume_in_the_menu_do_nothing)
+{
+    add_stick();
+    start_plugin();
+
+    click_dock_icon(0, Button3);
+    choose_in_dock(0);
+    click_dock_icon(0, Button3);
+    choose_in_dock(1);
+
+    settle(300ms);
+    EXPECT_TRUE(daemon.sent_of("Mount").empty());
+    EXPECT_EQ(slurp(calls), "");
+    host->stop();
+}
+
+TEST_F(MediaBusTest, the_icons_go_with_the_plugin)
+{
+    add_stick();
+    start_plugin();
+    ASSERT_EQ(icons(), 1u);
+
+    host->stop();
+
+    EXPECT_EQ(icons(), 0u);
 }
 
 #endif // TINY_HAVE_LUA
