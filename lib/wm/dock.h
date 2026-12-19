@@ -485,7 +485,15 @@ class Dock : public tiny::Box {
     int next_extra = 1;
     int menu_extra = 0; //!< the icon of the open menu, 0 for an application
 
-    enum class Item { NewWindow, Action, Windows, Favorite, Close, Extra };
+    enum class Item {
+        NewWindow,
+        Action,
+        Windows,
+        Minimize,
+        Favorite,
+        Close,
+        Extra
+    };
     struct Entry {
         Item kind;
         size_t number; //!< the action
