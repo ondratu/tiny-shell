@@ -11,7 +11,7 @@ dialog under the middle of the panel with the calendar and the
 [notifications](#notifications-of-programs);
 when there are any, their count is beside it). At the right, from the edge:
 
-- the status icons of the plugins: battery, volume, network, bluetooth, brightness, theme, removable media;
+- the status icons of the plugins: battery, volume, network, bluetooth, brightness, theme;
 - the [layout of the keyboard](configuration.md#the-keyboard) (a click opens a
   menu of the layouts);
 - the other [plugins](plugins.md);
@@ -91,6 +91,9 @@ an icon stands for each of its windows.
 - The right button opens the menu: **New Window**, the actions of the
   application (such as "New Private Window"), **All Windows**, **Add to
   Favorites** or **Remove from Favorites**, and **Close Window**.
+
+After the applications come the icons of [plugins](plugins.md), such as the
+[disks](plugins.md#the-removable-media) that are plugged in.
 
 `[dock] mode` says when the dock is shown: **autohide** (the default) hides it
 when a window covers it and shows it, also over a full screen window, when the

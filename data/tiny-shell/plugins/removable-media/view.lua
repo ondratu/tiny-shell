@@ -1,12 +1,12 @@
--- What the plugin shows: the icon of the panel and the window of a click, made
--- from a state (see udisks.lua). Nothing here talks to the system, so the
--- tests look at the results.
+-- What the plugin shows: the menu of the icon of a drive, made from the state
+-- (see udisks.lua). Nothing here talks to the system, so the tests look at the
+-- results.
 
 local view = {}
 
-local ICON, EJECT = "drive-harddisk", "media-eject"
+local ICON = "drive-removable-media"
 
--- A name is the choice of the device: not too long for the window
+-- A name is the choice of the device: not too long for the menu
 function view.shorten(text, limit)
     local length = utf8.len(text)
     if length and length > limit then
@@ -15,29 +15,19 @@ function view.shorten(text, limit)
     return text
 end
 
--- Whether there is anything to show: the icon is in the panel only then
+-- Whether there is anything to show: there is an icon for every drive
 function view.present(state)
     return state ~= nil and #state.drives > 0
 end
 
-local function summary(state)
-    if not state then
-        return "Not Available"
-    end
-    local count = #state.drives
-    if count == 0 then
-        return "Nothing plugged in"
-    end
-    return count == 1 and "1 device" or string.format("%d devices", count)
-end
-
-local function volume_value(volume)
+-- What is known of a volume: "8 GB · Mounted · Read only"
+function view.volume_value(volume)
     local parts = {}
-    if volume.mount then
-        parts[1] = "Mounted"
-    end
     if volume.size_text then
-        parts[#parts + 1] = volume.size_text
+        parts[1] = volume.size_text
+    end
+    if volume.mount then
+        parts[#parts + 1] = "Mounted"
     end
     if volume.read_only then
         parts[#parts + 1] = "Read only"
@@ -45,42 +35,42 @@ local function volume_value(volume)
     return table.concat(parts, " · ")
 end
 
--- The window: a section for every drive, with a row for every volume (a click
--- mounts it and opens its folder, or opens the folder when it is mounted) and a
--- row that removes the drive. `ui.busy` is true while a change runs: nothing
--- else is started then.
-function view.popup(state, ui)
-    local sections = {}
-    if ui.message then
-        sections[#sections + 1] = {rows = {{label = ui.message, id = "message"}}}
-    end
-    if state then
-        for _, drive in ipairs(state.drives) do
-            local rows = {}
-            for _, volume in ipairs(drive.volumes) do
-                rows[#rows + 1] = {
-                    icon = ICON, label = view.shorten(volume.name, 40), value = volume_value(volume),
-                    id = "volume:" .. volume.path, marked = volume.mount ~= nil or nil,
-                    dim = ui.busy or nil,
-                    on_click = (not ui.busy) and function() ui.on.volume(volume) end or nil,
-                }
-            end
-            if drive.can_remove or drive.mounted then
-                rows[#rows + 1] = {
-                    icon = EJECT, label = "Safely remove", id = "remove:" .. drive.path,
-                    dim = ui.busy or nil,
-                    on_click = (not ui.busy) and function() ui.on.remove(drive) end or nil,
-                }
-            end
-            sections[#sections + 1] = {heading = view.shorten(drive.name, 40), rows = rows}
+-- The menu of the right button on the icon of a drive: its name and what is
+-- known of the volume, "Open" (a drive with several volumes has one line for
+-- each, with its name), and "Eject" when the drive can be switched off or
+-- ejected, else "Unmount" while something is mounted. The lines that only tell
+-- something have no `on_click`.
+function view.menu(drive, actions)
+    local items = {{text = view.shorten(drive.name, 40)}}
+    local volumes = drive.volumes
+    if #volumes == 1 then
+        local volume = volumes[1]
+        local value = view.volume_value(volume)
+        items[#items + 1] = {text = view.shorten(volume.name, 28) .. (value ~= "" and " · " .. value or "")}
+        items[#items + 1] = {text = "Open", on_click = function() actions.open(volume) end}
+    else
+        for _, volume in ipairs(volumes) do
+            local value = view.volume_value(volume)
+            items[#items + 1] = {
+                text = "Open " .. view.shorten(volume.name, 28) .. (value ~= "" and " · " .. value or ""),
+                on_click = function() actions.open(volume) end,
+            }
         end
     end
-    if not state or #state.drives == 0 then
-        sections[#sections + 1] = {rows = {{label = ui.reason or "Nothing is plugged in", dim = true}}}
+    if drive.can_remove or drive.mounted then
+        items[#items + 1] = {
+            text = drive.can_remove and "Eject" or "Unmount",
+            on_click = function() actions.remove(drive) end,
+        }
     end
+    return items
+end
+
+-- What the icon of a drive shows
+function view.look(drive, actions)
     return {
-        icon = ICON, title = "Removable media", subtitle = summary(state),
-        sections = sections,
+        icon = ICON, title = view.shorten(drive.name, 40), marked = drive.mounted,
+        menu = view.menu(drive, actions),
     }
 end
 

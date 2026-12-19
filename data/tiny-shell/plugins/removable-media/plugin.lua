@@ -1,14 +1,15 @@
--- USB disks and memory cards in the panel. UDisks2 on the system bus knows the
+-- USB disks and memory cards in the dock. UDisks2 on the system bus knows the
 -- drives, tells when one is plugged in or taken out, and does the work
--- (udisks.lua). The icon is in the panel only while there is something to
--- show. A click opens a window with the drives and their volumes: a click on a
--- volume mounts it and opens its folder in the file manager (`xdg-open` knows
--- which one is the default for folders), and "Safely remove" unmounts what is
--- mounted and switches the drive off. A computer without D-Bus or without
--- UDisks shows nothing: there is no other way to mount that does not need
--- the rights of root.
+-- (udisks.lua). Every drive has an icon in the dock, after the applications,
+-- for as long as it is plugged in; a dot under it says that it is mounted. A
+-- click mounts the drive when it is not and opens its folder in the file
+-- manager (`xdg-open` knows which one is the default for folders). The right
+-- button opens a menu with the name, what is known of the volumes, "Open" and
+-- "Eject": that unmounts what is mounted and switches the drive off. A
+-- computer without D-Bus or without UDisks shows nothing: there is no other
+-- way to mount that does not need the rights of root.
 --
--- view.lua makes the icon and the window.
+-- view.lua makes the menus.
 
 local udisks = require("udisks")
 local view = require("view")
@@ -20,9 +21,7 @@ local RETRY = 600       -- seconds until the service is asked again when it is n
 local STALE = 120       -- seconds after which a look that did not end is forgotten
 local NAME_LIMIT = 40
 
-local open_after = tiny.setting("open")
-
-local widget
+local buttons = {}           -- the icons of the dock by the path of the drive
 local state                  -- nil when there is no answer
 local bus, remote, watching  -- the system bus, the way over it, the ear on it
 local reading_since          -- when a look began, nil when none runs
@@ -31,31 +30,57 @@ local again = false          -- something changed while a look was running
 local settling               -- the timer that waits out a burst of changes
 local retry_at = 0           -- before this time (os.time) the service is not asked
 local told                   -- the last reason that was written to the log
-local ui = {on = {}, busy = false}
+local busy = false           -- a mount or a removal runs: nothing else is started
+local actions = {}
 
-local function show_window()
-    if widget then
-        widget:popup(view.popup(state, ui))
-    end
+-- What went wrong is told on the screen for a moment
+local function tell(text)
+    tiny.osd{icon = "media-eject", text = text, time = 4000}
 end
 
--- A late answer changes the window only when it is still open
-local function refresh_window()
-    if widget and widget:popup_open() then
-        show_window()
-    end
-end
-
--- The icon is there while something is plugged in
-local function render_panel()
-    if view.present(state) then
-        if not widget then
-            widget = tiny.panel.button{icon = view.ICON, on_click = function() ui.open() end}
+-- The drive of the path as the last look knows it, nil when it is gone
+local function find_drive(path)
+    for _, drive in ipairs(state and state.drives or {}) do
+        if drive.path == path then
+            return drive
         end
-    elseif widget then
-        widget:close_popup()
-        widget:destroy()
-        widget = nil
+    end
+end
+
+-- An icon in the dock for every drive that is plugged in
+local function render_dock()
+    local present = {}
+    if view.present(state) then
+        for _, drive in ipairs(state.drives) do
+            present[drive.path] = true
+            local look = view.look(drive, actions)
+            if buttons[drive.path] then
+                buttons[drive.path]:set(look)
+            else
+                local path = drive.path
+                look.on_click = function()
+                    local current = find_drive(path)
+                    if current then
+                        -- the volume that is mounted, else the first one
+                        local chosen = current.volumes[1]
+                        for _, volume in ipairs(current.volumes) do
+                            if volume.mount then
+                                chosen = volume
+                                break
+                            end
+                        end
+                        actions.open(chosen)
+                    end
+                end
+                buttons[path] = tiny.dock.button(look)
+            end
+        end
+    end
+    for path, button in pairs(buttons) do
+        if not present[path] then
+            button:destroy()
+            buttons[path] = nil
+        end
     end
 end
 
@@ -110,7 +135,7 @@ function look()
     end
     if not choose() then
         state = nil
-        render_panel()
+        render_dock()
         return
     end
     if reading_since and os.time() - reading_since < STALE then
@@ -128,9 +153,8 @@ function look()
             drop_bus()
         end
         if result then
-            state, ui.reason, told = result, nil, nil
+            state, told = result, nil
         else
-            ui.reason = reason
             if reason ~= told then -- once, not at every look
                 tiny.log(reason)
                 told = reason
@@ -145,8 +169,7 @@ function look()
             -- is on), the other failures at the next look
             retry_at = absent and os.time() + RETRY or 0
         end
-        render_panel()
-        refresh_window()
+        render_dock()
         if again then
             again = false
             changed()
@@ -154,81 +177,62 @@ function look()
     end)
 end
 
-function ui.open()
-    ui.message = nil
-    show_window()
-    look()
-end
-
--- What was done is told in the window only when it did not work
+-- What was done is told only when it did not work
 local function after_change(problem)
-    ui.busy = false
-    ui.message = problem
+    busy = false
+    if problem then
+        tell(problem)
+    end
     reading_since = nil -- the look that runs began before the change
     look()
-    refresh_window()
 end
 
-local function start(message, fn)
-    if ui.busy then
+local function start(fn)
+    if busy then
         return
     end
     if not remote then
-        ui.message = "The disk service is not available"
-        return show_window()
+        return tell("The disk service is not available")
     end
-    ui.busy, ui.message = true, message
-    show_window()
+    busy = true
     fn(after_change)
 end
 
 -- The folder is opened by the program that the system chooses for folders
 local function open_folder(path)
     if not tiny.which("xdg-open") then
-        ui.message = "xdg-open is not installed"
-        return false
+        return tell("xdg-open is not installed")
     end
     local ok, why = tiny.launch({"xdg-open", path})
     if not ok then
-        ui.message = "Could not open the folder: " .. tostring(why)
-        return false
+        tell("Could not open the folder: " .. tostring(why))
     end
-    if widget then
-        widget:close_popup()
-    end
-    return true
 end
 
-function ui.on.volume(volume)
-    if ui.busy then
+-- Mounts the volume when it is not, then opens it
+function actions.open(volume)
+    if busy or not volume then
         return
     end
     if volume.mount then
-        if not open_folder(volume.mount) then
-            show_window()
-        end
-        return
+        return open_folder(volume.mount)
     end
-    start("Mounting " .. view.shorten(volume.name, NAME_LIMIT) .. "…", function(done)
+    start(function(done)
         remote.mount(volume.path, function(problem, where)
-            if problem or not where or not open_after then
-                return done(problem)
-            end
-            done(nil)
-            if not open_folder(where) then
-                refresh_window()
+            done(problem)
+            if not problem and where then
+                open_folder(where)
             end
         end)
     end)
 end
 
-function ui.on.remove(drive)
-    start("Removing " .. view.shorten(drive.name, NAME_LIMIT) .. "…", function(done)
+function actions.remove(drive)
+    start(function(done)
         remote.remove(drive, function(problem)
             done(problem)
             if not problem then
-                tiny.osd{icon = "media-eject",
-                         text = view.shorten(drive.name, NAME_LIMIT) .. " can be removed", time = 2500}
+                tell(view.shorten(drive.name, NAME_LIMIT) .. " can be removed")
             end
         end)
     end)
@@ -236,7 +240,7 @@ end
 
 look()
 tiny.every(SAFETY * 1000, function()
-    if not ui.busy then
+    if not busy then
         look()
     end
 end)

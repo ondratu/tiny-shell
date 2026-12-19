@@ -422,8 +422,8 @@ enabled = no
 plugin_shots bluetooth 360x256+1080+0 1425
 rm -f "$BT_FLAG"
 
-# The removable media plugin: a bus of its own with a UDisks that tells of two
-# sticks (needs python3 with dbus-python and PyGObject; without it the
+# The removable media plugin (its icons are in the dock): a bus of its own with
+# a UDisks that tells of two sticks (needs python3 with dbus-python and PyGObject; without it the
 # pictures are not made)
 if python3 -c 'import dbus, gi' 2>/dev/null; then
     dbus-daemon --session --nofork --print-address=3 3>"$WORK/system-bus" >/dev/null 2>&1 &
@@ -443,7 +443,14 @@ enabled = no
 [plugin.volume]
 enabled = no
 '
-    plugin_shots removable-media 360x280+1080+0 1425
+    # the icons are in the dock: the right button on the first stick opens its menu
+    for style in light dark; do
+        session $style
+        xdotool mousemove 803 866 click 3
+        sleep 2
+        crop "plugin-removable-media-$style" 560x240+440+660
+        finish
+    done
     SYSTEM_BUS=
 else
     echo "python3 with dbus-python is needed for the pictures of the removable media plugin, left out" >&2

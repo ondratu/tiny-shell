@@ -1,6 +1,6 @@
 # Plugins
 
-Plugins add small things to the panel. They are written in
+Plugins add small things to the panel and the dock. They are written in
 [Lua](https://www.lua.org/), and nine come with tiny-shell:
 
 | Plugin | What it shows | On by default |
@@ -8,7 +8,7 @@ Plugins add small things to the panel. They are written in
 | [Battery](#the-battery) | the charge of the battery | yes |
 | [Network](#the-network) | the connection, the Wi-Fi networks | yes |
 | [Bluetooth](#the-bluetooth) | the paired devices, connecting them | yes |
-| [Removable media](#the-removable-media) | USB disks and memory cards: mounting, opening, safe removal | yes |
+| [Removable media](#the-removable-media) | USB disks and memory cards in the dock: opening, safe removal | yes |
 | [System monitor](#the-system-monitor) | the processor, the memory, the swap, the network | no |
 | [Volume](#the-volume) | the volume and a mixer | yes |
 | [Brightness](#the-brightness) | the brightness of the screen | yes |
@@ -82,25 +82,29 @@ a computer without D-Bus).
 
 ## The removable media
 
-![Removable media in the panel and its window, the light style](static/screenshots/plugin-removable-media-light.png)
-![Removable media in the panel and its window, the dark style](static/screenshots/plugin-removable-media-dark.png)
+![Removable media in the dock, the light style](static/screenshots/plugin-removable-media-light.png)
+![Removable media in the dock, the dark style](static/screenshots/plugin-removable-media-dark.png)
 
-The icon is in the panel while a USB disk or a memory card is plugged in, and
-goes away when it is taken out. A click opens a window with the drives and
-their volumes. A click on a volume mounts it and opens its folder in the
-file manager of your system (`xdg-open` knows which one it is, so there must
-be one for folders); a volume that is mounted already is just opened. "Safely remove" under a drive unmounts all
-its volumes and switches it off (or ejects it), and the shell says on the screen
-when it can be pulled out. When something is wrong (a program has a file open on
-the volume, you may not mount it) the window says so.
+Every USB disk or memory card that is plugged in has an icon in the
+[dock](usage.md#the-dock-and-the-favorite-applications), after the
+applications, and it goes away when the disk is taken out. A dot under the icon
+says that the disk is mounted. A click mounts it when it is not and opens its
+folder in the file manager of your system (`xdg-open` knows which one it is, so
+there must be one for folders). The right button opens a menu with the name of
+the disk, what is known of its volume (the name, the size, whether it is
+mounted or read only), "Open" and "Eject": that unmounts all its volumes and
+switches the disk off, and the shell says on the screen when it can be pulled
+out. A disk that can't be switched off has "Unmount" in place of "Eject". A disk
+with several volumes has a line "Open" for each of them, and a click on its icon
+opens the one that is mounted, else the first. When something is wrong (a program has a file open on the
+volume, you may not mount it) the shell says so on the screen.
 
 It talks to UDisks (`udisksd`) over D-Bus and hears when a disk comes and goes.
 The system disks that UDisks marks as such are not listed, nor are encrypted
-volumes. Without D-Bus or UDisks the icon is never shown; it works where UDisks
-does, which is Linux. When `udisksd` is installed but not running, the plugin
-starts it (over D-Bus), as a file manager does.
-
-Settings: open the folder after mounting.
+volumes. Without D-Bus or UDisks no icon is shown; it works where UDisks does,
+which is Linux. When `udisksd` is installed but not running, the plugin starts
+it (over D-Bus), as a file manager does. The icons are in the dock, so they are
+seen when the dock is (see `[dock] mode` in [The dock](usage.md#the-dock-and-the-favorite-applications)).
 
 ## The system monitor
 
