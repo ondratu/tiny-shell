@@ -146,15 +146,15 @@ struct Config {
     //! [lock] before_sleep: lock the screen before a sleep that the main menu
     //! did not start, such as a closed lid (yes or no, needs logind)
     bool lock_before_sleep = true;
-    //! [dock] bar: full (the default), half (the bar as high as a half of the
-    //! dock with the icons sticking out above it) or none (only the icons)
-    DockBar dock_bar = DockBar::Full;
     //! [dock] click_active: minimize (the default; a click on the icon of an
     //! application with one window that has the focus hides it) or focus
     DockClick dock_click = DockClick::Minimize;
     //! [dock] show_desktop: an icon in the dock that hides all the windows
     //! and brings them back (yes or no)
     bool dock_show_desktop = false;
+    //! [dock] bar: full (the default), half (the bar as high as a half of the
+    //! dock with the icons sticking out above it) or none (only the icons)
+    DockBar dock_bar = DockBar::Full;
     std::string
             lock_checker; //!< [lock] checker: path of unix_chkpwd, "" is searched
     std::string

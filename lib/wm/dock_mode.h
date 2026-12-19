@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -41,7 +42,7 @@ std::optional<DockBar> parse_dock_bar(const std::string& text);
 const char* dock_bar_name(DockBar bar);
 
 /// What a click on the icon of the application that has the focus does.
-enum class DockClick {
+enum class DockClick : uint8_t {
     Minimize, //!< an application with one window hides it (the default)
     Focus     //!< the window only stays focused
 };
