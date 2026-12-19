@@ -114,7 +114,7 @@ class DockIcon : public DockButton {
 
     //! The icon of a plugin (see `Dock::add_extra`): a symbolic icon in place
     //! of the icon of an application, and one dot while it is `marked`
-    void set_symbol(std::string name) { symbol = std::move(name); }
+    void set_symbol(std::string value) { symbol = std::move(value); }
 
     void set_marked(bool value) { marked = value; }
 
