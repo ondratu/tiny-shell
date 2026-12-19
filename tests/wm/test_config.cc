@@ -1105,6 +1105,46 @@ TEST(ConfigTest, the_choices_of_the_bar_start_with_the_default)
     EXPECT_FALSE(tiny::wm::valid_dock_bar_choice("tall"));
 }
 
+TEST(ConfigTest, a_click_on_the_focused_window_minimizes_it_by_default)
+{
+    EXPECT_EQ(Config().dock_click, tiny::wm::DockClick::Minimize);
+    EXPECT_EQ(parse_config({}).dock_click, tiny::wm::DockClick::Minimize);
+}
+
+TEST(ConfigTest, reads_the_click_on_the_focused_window)
+{
+    EXPECT_EQ(
+            parse_config({{"a", "[dock]\nclick_active = focus\n"}}).dock_click,
+            tiny::wm::DockClick::Focus);
+    EXPECT_EQ(parse_config({{"a", "[dock]\nclick_active = focus\n"},
+                            {"b", "[dock]\nclick_active = MINIMIZE\n"}})
+                      .dock_click,
+              tiny::wm::DockClick::Minimize);
+}
+
+TEST(ConfigTest, a_wrong_click_on_the_focused_window_is_a_problem)
+{
+    Strings problems;
+
+    const Config c =
+            parse_config({{"a", "[dock]\nclick_active = close\n"}}, &problems);
+
+    EXPECT_EQ(c.dock_click, tiny::wm::DockClick::Minimize);
+    ASSERT_EQ(problems.size(), 1u);
+    EXPECT_NE(problems[0].find("click_active"), std::string::npos);
+}
+
+TEST(ConfigTest, the_choices_of_the_click_start_with_the_default)
+{
+    const tiny::wm::XftChoices clicks = tiny::wm::dock_click_choices();
+    ASSERT_EQ(clicks.size(), 2u);
+    EXPECT_STREQ(clicks[0].value, "");
+    EXPECT_STREQ(clicks[1].value, "focus");
+    EXPECT_TRUE(tiny::wm::valid_dock_click_choice("minimize"));
+    EXPECT_TRUE(tiny::wm::valid_dock_click_choice("focus"));
+    EXPECT_FALSE(tiny::wm::valid_dock_click_choice("close"));
+}
+
 TEST(ConfigTest, the_hot_corner_does_nothing_by_default)
 {
     EXPECT_EQ(Config().hot_corner, "");

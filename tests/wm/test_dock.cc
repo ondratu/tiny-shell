@@ -184,6 +184,48 @@ TEST_F(DockIconTest, click_focuses_the_task)
     EXPECT_EQ(r.calls, 1);
 }
 
+TEST_F(DockIconTest, a_click_on_the_focused_window_minimizes_it)
+{
+    task->set_focus();
+
+    send(*icon, ButtonRelease);
+
+    EXPECT_TRUE(task->get_minimized());
+}
+
+TEST_F(DockIconTest, a_click_on_a_window_without_the_focus_does_not_minimize_it)
+{
+    ASSERT_FALSE(task->is_focused());
+
+    send(*icon, ButtonRelease);
+
+    EXPECT_FALSE(task->get_minimized());
+    EXPECT_TRUE(task->is_focused());
+}
+
+TEST_F(DockIconTest, a_click_on_a_minimized_window_brings_it_back)
+{
+    task->set_focus();
+    send(*icon, ButtonRelease);
+    ASSERT_TRUE(task->get_minimized());
+
+    send(*icon, ButtonRelease);
+
+    EXPECT_FALSE(task->get_minimized());
+    EXPECT_TRUE(task->is_focused());
+}
+
+TEST_F(DockIconTest, the_click_may_keep_the_focused_window)
+{
+    icon->set_click(tiny::wm::DockClick::Focus);
+    task->set_focus();
+
+    send(*icon, ButtonRelease);
+
+    EXPECT_FALSE(task->get_minimized());
+    EXPECT_TRUE(task->is_focused());
+}
+
 TEST_F(DockIconTest, without_icon_draws_a_circle)
 {
     const uint32_t bg = widget_bg(tiny::Style::State::Normal);
@@ -554,6 +596,17 @@ TEST_F(DockIconWindowsTest, a_click_focuses_the_next_window_of_the_application)
 
     send(*icon, ButtonRelease);
     EXPECT_TRUE(first->is_focused());
+}
+
+TEST_F(DockIconWindowsTest, a_click_does_not_minimize_one_of_more_windows)
+{
+    first->set_focus();
+
+    send(*icon, ButtonRelease);
+
+    EXPECT_FALSE(first->get_minimized());
+    EXPECT_FALSE(second->get_minimized());
+    EXPECT_TRUE(second->is_focused());
 }
 
 TEST_F(DockIconWindowsTest, knows_its_windows)
@@ -1378,6 +1431,36 @@ TEST_F(DockFavoritesTest, a_click_on_a_favorite_that_runs_does_not_launch_it)
     send(icon_at(0), make_event(ButtonRelease));
 
     EXPECT_EQ(launched, 0);
+}
+
+TEST_F(DockFavoritesTest, the_click_on_the_focused_window_is_set_for_all_icons)
+{
+    set({"a.desktop"});
+    FakeClient c;
+    WmWindow* w = manage_app(c, "a.desktop");
+    add(w);
+    w->set_focus();
+    dock.set_click(tiny::wm::DockClick::Focus);
+
+    send(icon_at(0), make_event(ButtonRelease));
+    EXPECT_FALSE(w->get_minimized());
+
+    dock.set_click(tiny::wm::DockClick::Minimize);
+    send(icon_at(0), make_event(ButtonRelease));
+    EXPECT_TRUE(w->get_minimized());
+}
+
+TEST_F(DockFavoritesTest, the_click_set_before_the_icons_counts)
+{
+    dock.set_click(tiny::wm::DockClick::Focus);
+    FakeClient c;
+    WmWindow* w = manage_app(c, "a.desktop");
+    add(w);
+    w->set_focus();
+
+    send(icon_at(0), make_event(ButtonRelease));
+
+    EXPECT_FALSE(w->get_minimized());
 }
 
 TEST_F(DockFavoritesTest, the_middle_button_launches_a_favorite_that_runs)

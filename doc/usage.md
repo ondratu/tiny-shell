@@ -88,6 +88,9 @@ an icon stands for each of its windows.
 - A click starts a favorite, or focuses the window of a running application;
   the next click goes to its next window. The middle button starts another
   instance of the application, the same as **New Window** in the menu.
+- A click on the application that has the focus and one window hides the
+  window (a click on it brings it back). `[dock] click_active = focus` keeps
+  the window instead (Click on active in `tiny-settings`).
 - Drag a favorite to move it; Escape cancels.
 - The right button opens the menu: **New Window**, the actions of the
   application (such as "New Private Window"), **All Windows**, **Add to

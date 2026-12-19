@@ -265,7 +265,13 @@ void DockIcon::handle_release(const XEvent& e, void* data)
         return;
     }
     if (Window* next = next_window()) {
-        next->set_focus();
+        if (click == DockClick::Minimize && windows.size() == 1 &&
+            next->is_focused() && !next->get_minimized() &&
+            next->is_minimizable()) {
+            next->minimize(); // the window that the user looks at goes away
+        } else {
+            next->set_focus();
+        }
     }
     DockButton::on_button_release(e, data);
 }
@@ -743,6 +749,7 @@ void Dock::rebuild()
                          : new DockIcon(windows);
         task_icon->set_icons(symbols);
         task_icon->set_draggable(favorite != nullptr);
+        task_icon->set_click(click);
         task_icon->on_click.connect([this, task_icon](const XEvent&) {
             if (!task_icon->get_task() && on_launch) {
                 on_launch(task_icon->get_app_id());
@@ -1212,6 +1219,14 @@ void Dock::resize(int w, int h)
         XMoveWindow(display, window, place.x, place.y);
         publish_icon_geometry(place);
         update_shape();
+    }
+}
+
+void Dock::set_click(DockClick value)
+{
+    click = value;
+    for (DockIcon* task_icon : icons) {
+        task_icon->set_click(value);
     }
 }
 

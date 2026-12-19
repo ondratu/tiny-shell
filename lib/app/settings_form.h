@@ -87,6 +87,7 @@ class SettingsForm {
         PanelStyle,  //!< a choice: the panel follows the theme, light or dark
         DockStyle,   //!< a choice: the same for the dock
         DockBar,     //!< a choice: the bar of the dock is full or half height
+        DockClick,   //!< a choice: a click on the focused window hides it
         LockStyle,   //!< a choice: the same for the lock screen
         LauncherStyle,    //!< a choice: the same for the launcher
         SessionAutostart, //!< a choice: yes or no, the autostart programs start
@@ -194,6 +195,9 @@ class SettingsForm {
         std::string dock_style{};
         //! The height of the bar of the dock ("" is full, then "half")
         std::string dock_bar{};
+        //! A click on the icon of the focused window ("" hides the window,
+        //! then "focus")
+        std::string dock_click{};
         std::string lock_style{};     //!< like the panel: "", light, dark
         std::string launcher_style{}; //!< the same
         //! `[session]`: autostart and the question before the logout (yes, no)
@@ -741,6 +745,7 @@ class SettingsForm {
         PanelStyleField,
         DockStyleField,
         DockBarField,
+        DockClickField,
         LockStyleField,
         LauncherStyleField,
         SessionAutostartField,
@@ -850,7 +855,7 @@ class SettingsForm {
     bool key_in_view(Key pressed); //!< a row, the gap and the note
     int controls_top() const;
 
-    std::array<TextField, 48> fields_;
+    std::array<TextField, 49> fields_;
     //! value and label of the monitors, Auto first
     std::vector<std::string> cursor_themes_;
     //! The applications of the three default-application fields

@@ -49,6 +49,21 @@ TEST(DockModeTest, the_names_of_the_bars)
     }
 }
 
+TEST(DockModeTest, the_names_of_the_clicks)
+{
+    EXPECT_EQ(tiny::wm::parse_dock_click("minimize"),
+              tiny::wm::DockClick::Minimize);
+    EXPECT_EQ(tiny::wm::parse_dock_click(" Focus "),
+              tiny::wm::DockClick::Focus);
+    EXPECT_FALSE(tiny::wm::parse_dock_click(""));
+    EXPECT_FALSE(tiny::wm::parse_dock_click("close"));
+    for (const auto click :
+         {tiny::wm::DockClick::Minimize, tiny::wm::DockClick::Focus}) {
+        EXPECT_EQ(tiny::wm::parse_dock_click(tiny::wm::dock_click_name(click)),
+                  click);
+    }
+}
+
 TEST(DockModeTest, rectangles_overlap_when_they_share_a_pixel)
 {
     EXPECT_TRUE(overlaps({0, 0, 10, 10}, {9, 9, 10, 10}));

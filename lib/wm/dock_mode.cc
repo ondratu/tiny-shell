@@ -60,6 +60,23 @@ const char* dock_bar_name(DockBar bar)
     return "none";
 }
 
+std::optional<DockClick> parse_dock_click(const std::string& text)
+{
+    const std::string name = lower(trim(text));
+    if (name == "minimize") {
+        return DockClick::Minimize;
+    }
+    if (name == "focus") {
+        return DockClick::Focus;
+    }
+    return std::nullopt;
+}
+
+const char* dock_click_name(DockClick click)
+{
+    return click == DockClick::Minimize ? "minimize" : "focus";
+}
+
 bool overlaps(const Rect& a, const Rect& b)
 {
     return a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 &&

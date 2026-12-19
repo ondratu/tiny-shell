@@ -240,6 +240,17 @@ bool valid_dock_bar_choice(const std::string& text)
     return has_choice(dock_bar_choices(), text);
 }
 
+XftChoices dock_click_choices()
+{
+    static constexpr XftChoice clicks[] = {{"", "Minimize"}, {"focus", "Keep"}};
+    return {std::begin(clicks), std::end(clicks)};
+}
+
+bool valid_dock_click_choice(const std::string& text)
+{
+    return text == "minimize" || has_choice(dock_click_choices(), text);
+}
+
 XftChoices hot_corner_choices()
 {
     static constexpr XftChoice corners[] = {{"", "Nothing"},
@@ -933,6 +944,13 @@ void apply(const Ini& ini, const std::string& name, Config& config,
             config.dock_bar = *bar;
         } else {
             problem("[dock] bar must be full, half or none");
+        }
+    }
+    if (const auto value = ini.get("dock", "click_active")) {
+        if (const auto click = parse_dock_click(*value)) {
+            config.dock_click = *click;
+        } else {
+            problem("[dock] click_active must be minimize or focus");
         }
     }
     if (const auto value = ini.get("desktop", "hot_corner")) {

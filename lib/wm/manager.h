@@ -380,6 +380,10 @@ class Manager : public tiny::Object {
     //! The height of the bar of the dock: see `Dock::set_bar`
     void set_dock_bar(DockBar bar);
 
+    //! What a click on the icon of the focused window does: see
+    //! `Dock::set_click`
+    void set_dock_click(DockClick click);
+
     /**
      * @short Which monitors the shell uses, see `[monitors]` of the
      * configuration.
