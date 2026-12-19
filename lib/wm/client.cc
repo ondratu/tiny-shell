@@ -561,12 +561,12 @@ void Client::fullscreen(bool on)
         XRaiseWindow(display, window);
     } else if (get_maximized()) {
         // the work area can have changed meanwhile
-        set_fullscreen(false);
         if (is_resizable() && (decorations & MotifWMHints::DECOR_RESIZE)) {
             shadow.map();
             XRaiseWindow(display, shadow.get_window()); // shadow is lower
             XRaiseWindow(display, window);
         }
+        set_fullscreen(false); // after the raise: the layers are restacked
         place_maximized();
         return;
     } else {

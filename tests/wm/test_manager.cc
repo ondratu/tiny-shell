@@ -6732,6 +6732,29 @@ TEST_F(ManagerTest, a_window_back_from_fullscreen_is_under_a_window_above)
     EXPECT_TRUE(stacked_under(window->frame(), manager->wm_panel.get_window()));
 }
 
+TEST_F(ManagerTest, a_maximized_window_back_from_fullscreen_is_under_one_above)
+{
+    start();
+    FakeClient& above = add_client(false);
+    above.set_state({dsp()._NET_WM_STATE_ABOVE});
+    above.map();
+    FakeClient& full = add_client(false);
+    full.set_state({dsp()._NET_WM_STATE_MAXIMIZED_VERT,
+                    dsp()._NET_WM_STATE_MAXIMIZED_HORZ});
+    full.map();
+    run_loop();
+    pump_events();
+    auto* window = manager->wm_windows[full.window];
+    window->fullscreen(true);
+
+    window->fullscreen(false);
+
+    ASSERT_TRUE(window->get_maximized());
+    EXPECT_TRUE(stacked_under(window->frame(),
+                              manager->wm_windows[above.window]->frame()));
+    EXPECT_TRUE(stacked_under(window->frame(), manager->wm_panel.get_window()));
+}
+
 TEST_F(ManagerTest, a_dialog_stays_over_its_window_that_goes_fullscreen)
 {
     start();
