@@ -105,6 +105,7 @@ Lua state, so globals are not shared between plugins.
 | `tiny.panel.label{...}`, `tiny.panel.button{...}` | a widget in the panel, see below |
 | `tiny.dock.button{...}` | an icon in the dock, see Icons in the dock below |
 | `tiny.osd{...}` | shows a level at the bottom of the screen for a moment, see below |
+| `tiny.can_sleep(action)`, `tiny.sleep(action)` | whether the computer can `"suspend"` or `"hibernate"`, and doing it: the screen is locked first, like with the item of the main menu. `tiny.sleep` returns `false` when the computer can't. |
 | `tiny.on_key(name, fn)` | takes a special key of the keyboard: `fn(repeat)` is called when it is pressed (`repeat`: it is held). `nil` gives it back. See below. |
 | `require(name)` | loads `name.lua` from the directory of the plugin (`require("lib.util")` is `lib/util.lua`); only there |
 
