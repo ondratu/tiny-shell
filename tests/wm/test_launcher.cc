@@ -522,6 +522,7 @@ TEST_F(LauncherTest, the_owner_is_told_which_application_was_started)
     EXPECT_TRUE(launcher.launch("beta.desktop"));
 
     EXPECT_EQ(started, (std::vector<std::string>{"beta.desktop"}));
+    EXPECT_TRUE(appears(root / "beta")); // the program ends before the cleanup
 }
 
 TEST_F(LauncherTest,

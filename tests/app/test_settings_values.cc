@@ -318,12 +318,12 @@ TEST(SettingsChangesTest, the_first_choice_is_written_with_its_name)
 
 TEST(SettingsChangesTest, the_icon_of_the_desktop_is_written_as_yes_or_no)
 {
-    const Values before = values_of(Config{});
-    Values after = before;
-    after.dock_desktop = "yes";
+    const Values off = values_of(Config{});
+    Values on = off;
+    on.dock_desktop = "yes";
 
-    EXPECT_EQ(written(before, after), (Strings{"dock.show_desktop=yes"}));
-    EXPECT_EQ(written(after, before), (Strings{"dock.show_desktop=no"}));
+    EXPECT_EQ(written(off, on), (Strings{"dock.show_desktop=yes"}));
+    EXPECT_EQ(written(on, off), (Strings{"dock.show_desktop=no"}));
 }
 
 TEST(SettingsChangesTest, the_options_of_xft_are_written_when_they_change)
