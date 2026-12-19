@@ -155,6 +155,29 @@ eq(alert.content("low", {percent = 12}).level, 0.12, "the bar")
 )LUA"));
 }
 
+TEST_F(BatteryTest, openbsd_reads_the_charge_and_the_state)
+{
+    EXPECT_TRUE(run(R"LUA(
+local openbsd = require("openbsd")
+local info = openbsd.parse(fixture("openbsd-discharging.txt"))
+eq(info.percent, 85, "the percentage of the charge")
+eq(info.state, "discharging", "adapter not connected")
+info = openbsd.parse(fixture("openbsd-charging.txt"))
+eq(info.percent, 40, "the percentage while charging")
+eq(info.state, "charging", "charging")
+eq(openbsd.parse(fixture("openbsd-full.txt")).state, "full", "full on mains")
+)LUA"));
+}
+
+TEST_F(BatteryTest, openbsd_without_a_battery_shows_nothing_not_zero_percent)
+{
+    EXPECT_TRUE(run(R"LUA(
+local openbsd = require("openbsd")
+eq(openbsd.parse(fixture("openbsd-no-battery.txt")), nil, "absent battery")
+eq(openbsd.parse(""), nil, "no output")
+)LUA"));
+}
+
 TEST_F(BatteryTest, netbsd_on_mains_and_not_charging_is_full)
 {
     EXPECT_TRUE(run(R"LUA(
