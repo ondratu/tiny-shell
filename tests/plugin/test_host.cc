@@ -1495,4 +1495,196 @@ TEST_F(HostTest, without_lua_a_plugin_that_nobody_switched_on_is_not_mentioned)
     EXPECT_TRUE(lines.empty());
 }
 
+// ---- tiny.dock.button ----
+
+TEST_F(HostTest, a_dock_button_is_an_icon_in_the_dock)
+{
+    tree.add("stick", "b = tiny.dock.button{icon = 'drive-removable-media', "
+                      "title = 'Stick', marked = true}\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_EQ(host.error_of("stick"), "");
+    EXPECT_EQ(dock.extra_count(), 1u);
+    EXPECT_NE(dock_icon(0), None);
+    host.stop();
+    EXPECT_EQ(dock.extra_count(), 0u);
+}
+
+TEST_F(HostTest, a_dock_button_tells_its_click_to_the_plugin)
+{
+    tree.add("stick", "b = tiny.dock.button{icon = 'x', on_click = function()\n"
+                      "  tiny.log('first')\n"
+                      "end}\n"
+                      "b:on_click(function() tiny.log('second') end)\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+
+    click_dock_icon(0);
+
+    EXPECT_TRUE(logged("plugin stick: second"));
+    EXPECT_FALSE(logged("first"));
+}
+
+TEST_F(HostTest, the_menu_of_a_dock_button_calls_the_function_of_the_item)
+{
+    tree.add(
+            "stick",
+            "tiny.dock.button{icon = 'x', menu = {\n"
+            "  {text = 'Name'},\n"
+            "  {text = 'Open', on_click = function() tiny.log('open') end},\n"
+            "  {text = 'Eject', on_click = function() tiny.log('eject') end},\n"
+            "}}\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+
+    click_dock_icon(0, Button3);
+    EXPECT_EQ(dock_menu(), (std::vector<std::string>{"Name", "Open", "Eject"}));
+    choose_in_dock(0);
+    EXPECT_FALSE(logged("open"));
+    click_dock_icon(0, Button3);
+    choose_in_dock(2);
+    EXPECT_TRUE(logged("plugin stick: eject"));
+}
+
+TEST_F(HostTest, a_dock_button_is_changed_by_set)
+{
+    tree.add("stick",
+             "b = tiny.dock.button{icon = 'x', menu = {{text = 'One'}}}\n"
+             "b:set{menu = {{text = 'Two', on_click = function()\n"
+             "  tiny.log('two')\n"
+             "end}}, title = 'New', marked = true}\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_EQ(host.error_of("stick"), "");
+    EXPECT_EQ(dock.extra_count(), 1u);
+
+    click_dock_icon(0, Button3);
+    EXPECT_EQ(dock_menu(), (std::vector<std::string>{"Two"}));
+    choose_in_dock(0);
+    EXPECT_TRUE(logged("plugin stick: two"));
+}
+
+TEST_F(HostTest, set_without_a_menu_keeps_the_menu)
+{
+    tree.add("stick",
+             "b = tiny.dock.button{icon = 'x', menu = {{text = 'One'}}}\n"
+             "b:set{title = 'Other'}\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+
+    click_dock_icon(0, Button3);
+
+    EXPECT_EQ(dock_menu(), (std::vector<std::string>{"One"}));
+}
+
+TEST_F(HostTest, a_destroyed_dock_button_is_gone)
+{
+    tree.add("stick",
+             "b = tiny.dock.button{icon = 'x', on_click = function() end}\n"
+             "b:destroy()\n"
+             "b:destroy()\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+
+    EXPECT_EQ(host.error_of("stick"), "");
+    EXPECT_EQ(dock.extra_count(), 0u);
+}
+
+TEST_F(HostTest, a_destroyed_dock_button_can_not_be_changed)
+{
+    tree.add("stick", "b = tiny.dock.button{icon = 'x'}\n"
+                      "b:destroy()\n"
+                      "b:set{title = 'x'}\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+
+    EXPECT_NE(host.error_of("stick").find("was destroyed"), std::string::npos);
+}
+
+TEST_F(HostTest, the_click_of_a_destroyed_dock_button_can_not_be_set)
+{
+    tree.add("stick", "b = tiny.dock.button{icon = 'x'}\n"
+                      "b:destroy()\n"
+                      "b:on_click(function() end)\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+
+    EXPECT_NE(host.error_of("stick").find("was destroyed"), std::string::npos);
+}
+
+TEST_F(HostTest, a_dock_button_may_be_destroyed_by_its_own_click)
+{
+    tree.add("stick", "b = tiny.dock.button{icon = 'x', on_click = function()\n"
+                      "  b:destroy()\n"
+                      "  tiny.log('destroyed')\n"
+                      "end}\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+
+    click_dock_icon(0);
+
+    EXPECT_TRUE(logged("plugin stick: destroyed"));
+    EXPECT_EQ(dock.extra_count(), 0u);
+}
+
+TEST_F(HostTest, a_wrong_dock_button_is_an_error_of_the_plugin)
+{
+    tree.add("a", "tiny.dock.button(5)");
+    tree.add("b", "tiny.dock.button{icon = 'x', on_click = 5}");
+    tree.add("c", "tiny.dock.button{icon = 'x', menu = 5}");
+    tree.add("d", "tiny.dock.button{icon = 'x', menu = {5}}");
+    tree.add("e", "tiny.dock.button{icon = 'x', menu = {{text = ''}}}");
+    tree.add("f", "tiny.dock.button{icon = 'x', menu = {{text = 'a', on_click "
+                  "= 5}}}");
+    tree.add("g", "tiny.dock.button{icon = 'x', marked = 'yes'}");
+    tree.add("h", "t = {}\nfor i = 1, 13 do t[i] = {text = 'x'} end\n"
+                  "tiny.dock.button{icon = 'x', menu = t}");
+    tree.add("i", "b = tiny.dock.button{icon = 'x'}\nb:set(5)");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+
+    EXPECT_NE(host.error_of("a").find("a table is expected"),
+              std::string::npos);
+    EXPECT_NE(host.error_of("b").find("on_click must be a function"),
+              std::string::npos);
+    EXPECT_NE(host.error_of("c").find("the menu is a table"),
+              std::string::npos);
+    EXPECT_NE(host.error_of("d").find("an item of the menu is a table"),
+              std::string::npos);
+    EXPECT_NE(host.error_of("e").find("needs a text"), std::string::npos);
+    EXPECT_NE(host.error_of("f").find("on_click must be a function"),
+              std::string::npos);
+    EXPECT_NE(host.error_of("g").find("marked must be true or false"),
+              std::string::npos);
+    EXPECT_NE(host.error_of("h").find("too many items"), std::string::npos);
+    EXPECT_NE(host.error_of("i").find("a table is expected"),
+              std::string::npos);
+    EXPECT_EQ(dock.extra_count(), 0u);
+}
+
+TEST_F(HostTest, a_plugin_without_a_dock_can_not_make_an_icon)
+{
+    services.dock = nullptr;
+    tree.add("stick", "tiny.dock.button{icon = 'x'}");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+
+    EXPECT_NE(host.error_of("stick").find("the dock is not there"),
+              std::string::npos);
+}
+
+TEST_F(HostTest, the_icons_of_a_plugin_go_when_it_is_switched_off)
+{
+    tree.add("one", "tiny.dock.button{icon = 'x'}");
+    tree.add("two", "tiny.dock.button{icon = 'x'}");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    ASSERT_EQ(dock.extra_count(), 2u);
+
+    config.plugins["one"].enabled = false;
+    host.apply(tree.find(), config);
+
+    EXPECT_EQ(dock.extra_count(), 1u);
+}
+
 #endif

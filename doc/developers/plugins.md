@@ -103,6 +103,7 @@ Lua state, so globals are not shared between plugins.
 | `tiny.json.decode(text)` | a Lua value from JSON, or `nil, error`; JSON `null` is `tiny.json.null` |
 | `tiny.dbus.system()`, `tiny.dbus.session()` | a bus: calls, properties, signals and objects, see D-Bus below; `nil` and the reason when there is none |
 | `tiny.panel.label{...}`, `tiny.panel.button{...}` | a widget in the panel, see below |
+| `tiny.dock.button{...}` | an icon in the dock, see Icons in the dock below |
 | `tiny.osd{...}` | shows a level at the bottom of the screen for a moment, see below |
 | `tiny.on_key(name, fn)` | takes a special key of the keyboard: `fn(repeat)` is called when it is pressed (`repeat`: it is held). `nil` gives it back. See below. |
 | `require(name)` | loads `name.lua` from the directory of the plugin (`require("lib.util")` is `lib/util.lua`); only there |
@@ -191,6 +192,38 @@ widgets always stay.
 They follow the theme. A plugin can make widgets when it runs and later, from a
 timer or a program that ended. When there is no panel the plugins are not
 started.
+
+### Icons in the dock
+
+```lua
+local stick = tiny.dock.button{
+    icon = "drive-removable-media", title = "Flash drive", marked = true,
+    on_click = function() ... end,
+    menu = {
+        {text = "Flash drive"},                  -- only tells something
+        {text = "Open", on_click = function() ... end},
+    },
+}
+stick:set{marked = false, menu = {...}}
+stick:destroy()
+```
+
+The icon is in the dock after the applications, in the order of the calls. The
+dock is in the shell, not in the plugin, so a plugin that needs it has to say
+so: the call is an error when there is no dock.
+
+| | |
+| --- | --- |
+| `icon` | the name of a symbolic icon, see Icons below |
+| `title` | the name of the thing; kept for a tooltip of the dock, which is not there yet |
+| `marked` | `true` puts a dot under the icon, as the dot of a running application |
+| `menu` | a list of the items of the menu that the right button opens: `{text = ..., on_click = ...}`, at most 12; an item without `on_click` only tells something, a click on it closes the menu. The text is cut to 48 characters. |
+| `on_click` | a function called on a click of the left button |
+| `w:set{...}` | changes any of `icon`, `title`, `marked` and `menu` at once; what is not in the table stays as it was. The dock is made again only when something changed. |
+| `w:on_click(fn)` | replaces the function of the click |
+| `w:destroy()` | takes the icon out of the dock; also from its own click |
+
+The icons of a plugin that is stopped are taken out of the dock.
 
 ### Icons
 

@@ -132,7 +132,11 @@ class HostTest : public ::testing::Test {
     HostTest()
     {
         panel.realize(root_window(), 0, 0);
+        dock.realize(root_window(), 0, 0);
+        dock.set_events();
+        dock.map_all();
         services.panel = &panel;
+        services.dock = &dock;
         services.timers = &loop.timers;
         services.watches = &loop.watches;
         services.version = "9.8";
@@ -153,9 +157,58 @@ class HostTest : public ::testing::Test {
 
     size_t panel_children() { return children_of(panel.get_window()).size(); }
 
+    //! The window of the icon of a plugin in the dock, from the left
+    ::Window dock_icon(size_t index)
+    {
+        pump_events();
+        std::vector<::Window> icons = mapped_children_of(dock.get_window());
+        icons.erase(std::remove(icons.begin(), icons.end(),
+                                dock.get_menu_button().get_window()),
+                    icons.end());
+        std::sort(icons.begin(), icons.end(), [](::Window a, ::Window b) {
+            return attributes_of(a).x < attributes_of(b).x;
+        });
+        return index < icons.size() ? icons[index] : None;
+    }
+
+    //! A click of the left button, or of the right one
+    void click_dock_icon(size_t index, unsigned int button = Button1)
+    {
+        const ::Window icon = dock_icon(index);
+        ASSERT_NE(icon, None);
+        XEvent release = make_event(ButtonRelease);
+        release.xbutton.button = button;
+        release.xbutton.y_root = 500;
+        release.xbutton.y = 10;
+        release.xbutton.x_root = 300;
+        send(icon, make_event(EnterNotify));
+        send(icon, release);
+        pump_events();
+    }
+
+    //! The texts of the menu of the dock that is open now
+    std::vector<std::string> dock_menu()
+    {
+        std::vector<std::string> texts;
+        texts.reserve(dock.get_menu().count());
+        for (size_t i = 0; i < dock.get_menu().count(); ++i) {
+            texts.push_back(dock.get_menu().item(i).get_text());
+        }
+        return texts;
+    }
+
+    //! Choose an item of the open menu of the dock
+    void choose_in_dock(size_t index)
+    {
+        send(dock.get_menu().item(index), EnterNotify);
+        send(dock.get_menu().item(index), ButtonRelease);
+        pump_events();
+    }
+
     const WidgetFont font;
     const ShellFonts shell_fonts;
     tiny::wm::Panel panel;
+    tiny::wm::Dock dock;
     Loop loop;
     HostServices services;
     std::string theme = "dark";

@@ -112,6 +112,18 @@ class DockIcon : public DockButton {
 
     bool is_dragging() const { return dragging; }
 
+    //! The icon of a plugin (see `Dock::add_extra`): a symbolic icon in place
+    //! of the icon of an application, and one dot while it is `marked`
+    void set_symbol(std::string name) { symbol = std::move(name); }
+
+    void set_marked(bool value) { marked = value; }
+
+    //! The number of the icon that a plugin made, 0 for the icon of an
+    //! application
+    void set_extra(int id) { extra = id; }
+
+    int get_extra() const { return extra; }
+
     tiny::Signal on_menu;
 
     /// The icon is dragged: told on every move (the root x of the pointer)
@@ -166,6 +178,9 @@ class DockIcon : public DockButton {
     std::string app_id;
     Window::AppIcon favorite_icon; //!< for the time a favorite has no window
     Picture target = None; //!< of the window, for the icon of the application
+    std::string symbol;    //!< the icon of a plugin; empty: of an application
+    bool marked = false;
+    int extra = 0;
     bool draggable = false;
     bool pressed = false; //!< the left button is down on a draggable icon
     bool dragging = false;
@@ -185,6 +200,28 @@ struct DockGroup {
     std::string key;   //!< the favorite id or the key of the windows
     std::vector<size_t>
             tasks; //!< indexes of the windows, in the order they came
+};
+
+/**
+ * @short What a plugin shows in the dock: an icon of its own, after the
+ * applications.
+ *
+ * `icon` is the name of a symbolic icon, `title` the name of the thing (for a
+ * tooltip, which the dock does not have yet), `marked` puts a dot under the icon as a running
+ * application has. A click is `on_click`, the right button opens a menu with
+ * the `items`, and `on_item` is told the number of the one that was chosen.
+ */
+struct DockExtra {
+    std::string icon;
+    std::string title;
+    bool marked = false;
+    std::vector<std::string> items;
+
+    bool operator==(const DockExtra& other) const
+    {
+        return icon == other.icon && title == other.title &&
+               marked == other.marked && items == other.items;
+    }
 };
 
 /**
@@ -291,6 +328,25 @@ class Dock : public tiny::Box {
     /// The menu (and its submenu) was closed
     std::function<void()> on_menu_closed;
 
+    /**
+     * Put an icon of a plugin after the applications; returns its number (not
+     * 0). `on_click` is called by a click on it, `on_item` by an item of its
+     * menu (the number of the item).
+     */
+    int add_extra(DockExtra look, std::function<void()> on_click,
+                  std::function<void(size_t)> on_item);
+
+    //! Change what the icon shows; nothing is made again when it is the same
+    void set_extra(int id, const DockExtra& look);
+
+    //! Take the icon away; a number that is not there is ignored
+    void remove_extra(int id);
+
+    size_t extra_count() const { return extras.size(); }
+
+    //! The icons of the plugins, from the left (null: there are none)
+    const DockIcon* extra_icon(int id) const;
+
     /// The names of the actions of an application for its menu; none when
     /// not set
     std::function<std::vector<std::string>(const std::string&)> list_actions;
@@ -358,6 +414,16 @@ class Dock : public tiny::Box {
     //! Show the menu of an icon above it
     void show_menu(const DockIcon& icon, const XButtonEvent& be);
 
+    //! The menu of the icon of a plugin
+    void show_extra_menu(const DockIcon& icon, const XButtonEvent& be);
+
+    //! Show the menu of `labels` (`entries` says what the items are)
+    void place_menu_at(const std::vector<std::string>& labels, int x, int y,
+                       bool above);
+
+    //! A line between two groups of icons, pushed after the last icon
+    std::unique_ptr<DockLine> make_separator();
+
     //! Make and show the menu; `y` is where the menu starts or ends
     void open_menu(const std::string& app_id, std::vector<Window*> windows,
                    int x, int y, bool above);
@@ -395,8 +461,19 @@ class Dock : public tiny::Box {
     DockMenu windows_menu;
     DockLine mark;
     std::unique_ptr<DockLine> separator;
+    std::unique_ptr<DockLine> extra_separator; //!< before the icons of plugins
 
-    enum class Item { NewWindow, Action, Windows, Favorite, Close };
+    struct ExtraSlot {
+        int id;
+        DockExtra look;
+        std::function<void()> on_click;
+        std::function<void(size_t)> on_item;
+    };
+    std::vector<ExtraSlot> extras;
+    int next_extra = 1;
+    int menu_extra = 0; //!< the icon of the open menu, 0 for an application
+
+    enum class Item { NewWindow, Action, Windows, Favorite, Close, Extra };
     struct Entry {
         Item kind;
         size_t number; //!< the action
