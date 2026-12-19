@@ -93,12 +93,8 @@ Sounds are not planned, see wont.md.
 
 ## X11 properties
 
-Found by comparing the code with EWMH, ICCCM and the common extensions. What
-is not implemented yet:
-
-| Property | Why it waits |
-|----------|--------------|
-| the dock marks a starting application | the startup notification has the data (name, icon, `WMCLASS`), the dock does not draw it |
+Found by comparing the code with EWMH, ICCCM and the common extensions. All
+that is worth doing is implemented.
 
 Not needed, because the shell is not a compositor: `_NET_WM_BYPASS_COMPOSITOR`
 and `_NET_WM_OPAQUE_REGION` are hints for a compositor that runs next to the

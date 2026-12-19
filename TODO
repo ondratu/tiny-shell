@@ -260,8 +260,7 @@ next steps:
   `mimeapps.list`).
 - Startup notification, what is left (the shell and other launchers start a
   sequence, the pointer is busy until the window comes or 15 seconds pass, see
-  doc/usage.md): the dock marks the icon of an application that is starting
-  (the sequence names the `WMCLASS`, `BIN` and `ICON`), the shell sends `new:`
+  doc/usage.md): the shell sends `new:`
   and `remove:` to the other watchers (pagers), a window that has the id only
   on its group leader or in `WM_CLIENT_LEADER` does not end the sequence, and
   the `_TIME` of the id could be the user time of a window that has none.
