@@ -2207,6 +2207,265 @@ TEST_F(DockGroupsTest, an_application_that_is_not_a_favorite_cannot_be_dragged)
     EXPECT_EQ(attributes_of(dock.get_mark()).map_state, IsUnmapped);
 }
 
+// ---- the icons of the plugins ----
+
+class DockExtraTest : public DockFavoritesTest {
+  protected:
+    static tiny::wm::DockExtra look(const std::string& title = "Stick",
+                                    std::vector<std::string> items = {})
+    {
+        tiny::wm::DockExtra extra;
+        extra.icon = "drive-harddisk";
+        extra.title = title;
+        extra.items = std::move(items);
+        return extra;
+    }
+
+    int make(const tiny::wm::DockExtra& extra)
+    {
+        const int id = dock.add_extra(
+                extra, [this] { ++clicks; },
+                [this](size_t number) { chosen.push_back(number); });
+        pump_events();
+        return id;
+    }
+
+    int clicks = 0;
+    std::vector<size_t> chosen;
+};
+
+TEST_F(DockExtraTest, an_icon_of_a_plugin_is_after_the_applications)
+{
+    set({"a.desktop"});
+    FakeClient c;
+    add(manage_app(c, "x.desktop"));
+    make(look());
+
+    // the favorite, the line, the application, the line, the icon
+    EXPECT_EQ(mapped_children_of(dock.get_window()).size(), 6u);
+    EXPECT_EQ(dock.get_width(),
+              task_width(3) + 2 * (border() + tiny::wm::shell_theme.dock_line));
+}
+
+TEST_F(DockExtraTest, there_is_no_line_when_it_is_the_only_icon)
+{
+    make(look());
+
+    EXPECT_EQ(mapped_children_of(dock.get_window()).size(), 2u);
+    EXPECT_EQ(dock.get_width(), task_width(1));
+    EXPECT_NE(icon_at(0), 0u);
+}
+
+TEST_F(DockExtraTest, a_click_on_the_icon_tells_the_plugin)
+{
+    make(look());
+
+    send(icon_at(0), make_event(ButtonRelease));
+
+    EXPECT_EQ(clicks, 1);
+}
+
+TEST_F(DockExtraTest, the_right_button_opens_the_items_of_the_plugin)
+{
+    make(look("Stick", {"Stick, 16 GB", "Open", "Eject"}));
+
+    right_click(icon_at(0));
+
+    EXPECT_EQ(attributes_of(dock.get_menu()).map_state, IsViewable);
+    EXPECT_EQ(menu_texts(dock.get_menu()),
+              (Strings{"Stick, 16 GB", "Open", "Eject"}));
+}
+
+TEST_F(DockExtraTest, an_item_is_told_by_its_number_and_closes_the_menu)
+{
+    make(look("Stick", {"Stick, 16 GB", "Open", "Eject"}));
+    right_click(icon_at(0));
+
+    click_item(dock.get_menu(), 2);
+
+    EXPECT_EQ(chosen, (std::vector<size_t>{2}));
+    EXPECT_EQ(attributes_of(dock.get_menu()).map_state, IsUnmapped);
+    EXPECT_EQ(clicks, 0);
+}
+
+TEST_F(DockExtraTest, an_icon_without_items_has_no_menu)
+{
+    make(look());
+
+    right_click(icon_at(0));
+
+    EXPECT_EQ(attributes_of(dock.get_menu()).map_state, IsUnmapped);
+}
+
+TEST_F(DockExtraTest, the_menu_of_an_application_is_not_the_menu_of_a_plugin)
+{
+    set({"a.desktop"});
+    make(look("Stick", {"Open"}));
+
+    right_click(icon_at(0));
+    EXPECT_EQ(menu_texts(dock.get_menu()),
+              (Strings{"New Window", "Remove from Favorites"}));
+    click_item(dock.get_menu(), 0);
+
+    EXPECT_TRUE(chosen.empty());
+}
+
+TEST_F(DockExtraTest, a_long_text_of_an_item_is_cut)
+{
+    make(look("Stick", {std::string(80, 'x')}));
+
+    right_click(icon_at(0));
+
+    ASSERT_EQ(dock.get_menu().count(), 1u);
+    EXPECT_EQ(menu_texts(dock.get_menu())[0].size(), 48u + 3u); // the ellipsis
+}
+
+TEST_F(DockExtraTest, every_plugin_icon_has_its_own_menu)
+{
+    make(look("One", {"Open one"}));
+    make(look("Two", {"Open two"}));
+    ASSERT_EQ(mapped_children_of(dock.get_window()).size(), 3u);
+
+    right_click(icon_at(1));
+
+    EXPECT_EQ(menu_texts(dock.get_menu()), (Strings{"Open two"}));
+}
+
+TEST_F(DockExtraTest, a_change_is_shown)
+{
+    const int id = make(look("Stick", {"Open"}));
+    const ::Window before = icon_at(0);
+
+    auto changed = look("Stick", {"Open", "Eject"});
+    dock.set_extra(id, changed);
+    pump_events();
+
+    right_click(icon_at(0));
+    EXPECT_EQ(menu_texts(dock.get_menu()), (Strings{"Open", "Eject"}));
+    EXPECT_NE(before, 0u);
+}
+
+TEST_F(DockExtraTest, the_same_look_does_not_make_the_icons_again)
+{
+    const int id = make(look("Stick", {"Open"}));
+    const ::Window before = icon_at(0);
+
+    dock.set_extra(id, look("Stick", {"Open"}));
+    pump_events();
+
+    EXPECT_EQ(icon_at(0), before);
+}
+
+TEST_F(DockExtraTest, a_change_closes_the_menu_of_the_icon)
+{
+    const int id = make(look("Stick", {"Open"}));
+    right_click(icon_at(0));
+    ASSERT_EQ(attributes_of(dock.get_menu()).map_state, IsViewable);
+
+    dock.set_extra(id, look("Stick", {"Open", "Eject"}));
+    pump_events();
+
+    EXPECT_EQ(attributes_of(dock.get_menu()).map_state, IsUnmapped);
+}
+
+TEST_F(DockExtraTest, a_change_of_another_icon_keeps_the_menu)
+{
+    const int one = make(look("One", {"Open one"}));
+    make(look("Two", {"Open two"}));
+    right_click(icon_at(1));
+    ASSERT_EQ(attributes_of(dock.get_menu()).map_state, IsViewable);
+
+    dock.set_extra(one, look("One", {"Open one", "Eject"}));
+    pump_events();
+
+    EXPECT_EQ(attributes_of(dock.get_menu()).map_state, IsViewable);
+}
+
+TEST_F(DockExtraTest, removing_the_icon_takes_it_and_its_menu_away)
+{
+    const int id = make(look("Stick", {"Open"}));
+    right_click(icon_at(0));
+
+    dock.remove_extra(id);
+    pump_events();
+
+    EXPECT_EQ(attributes_of(dock.get_menu()).map_state, IsUnmapped);
+    EXPECT_EQ(mapped_children_of(dock.get_window()).size(), 1u);
+    EXPECT_EQ(dock.get_width(), task_width(0));
+    EXPECT_EQ(dock.extra_count(), 0u);
+}
+
+TEST_F(DockExtraTest, a_number_that_is_not_there_is_ignored)
+{
+    make(look());
+
+    dock.remove_extra(77);
+    dock.set_extra(77, look("Other"));
+
+    EXPECT_EQ(dock.extra_count(), 1u);
+}
+
+TEST_F(DockExtraTest, the_icon_may_be_removed_by_its_own_click)
+{
+    int id = 0;
+    id = dock.add_extra(
+            look(), [this, &id] { dock.remove_extra(id); }, nullptr);
+    pump_events();
+
+    send(icon_at(0), make_event(ButtonRelease));
+    pump_events();
+
+    EXPECT_EQ(dock.extra_count(), 0u);
+    EXPECT_EQ(mapped_children_of(dock.get_window()).size(), 1u);
+}
+
+TEST_F(DockExtraTest, a_marked_icon_has_a_dot)
+{
+    auto marked = look();
+    marked.marked = true;
+    const int id = make(marked);
+    const tiny::wm::DockIcon* icon = dock.extra_icon(id);
+    ASSERT_NE(icon, nullptr);
+    send(*icon, Expose);
+
+    const int dot = tiny::wm::shell_theme.dock_dot;
+    const int left = (icon_size() - dot) / 2;
+    const int top = icon_size() + std::max(0, border() - dot - 1);
+    const Image img(icon->get_window(), icon->get_width(), icon->get_height());
+    EXPECT_EQ(img.at(left + dot / 2, top + dot / 2),
+              tiny::wm::shell_theme.dock.get_fg(
+                      static_cast<uint8_t>(tiny::Style::State::Normal)));
+}
+
+TEST_F(DockExtraTest, an_icon_that_is_not_marked_has_no_dot)
+{
+    const int id = make(look());
+    const tiny::wm::DockIcon* icon = dock.extra_icon(id);
+    ASSERT_NE(icon, nullptr);
+    send(*icon, Expose);
+
+    const int dot = tiny::wm::shell_theme.dock_dot;
+    const int left = (icon_size() - dot) / 2;
+    const int top = icon_size() + std::max(0, border() - dot - 1);
+    const Image img(icon->get_window(), icon->get_width(), icon->get_height());
+    EXPECT_NE(img.at(left + dot / 2, top + dot / 2),
+              tiny::wm::shell_theme.dock.get_fg(
+                      static_cast<uint8_t>(tiny::Style::State::Normal)));
+}
+
+TEST_F(DockExtraTest, the_icons_are_made_when_the_dock_is_realized_later)
+{
+    tiny::wm::Dock late;
+    int clicked = 0;
+    late.add_extra(look(), [&clicked] { ++clicked; }, nullptr);
+    late.realize(root_window(), 0, 0);
+    late.set_events();
+    late.map_all();
+    pump_events();
+
+    EXPECT_EQ(mapped_children_of(late.get_window()).size(), 2u);
+}
+
 TEST(DockLifeTest, destructor_destroys_the_icons)
 {
     FakeClient c;

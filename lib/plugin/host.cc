@@ -42,6 +42,7 @@ namespace {
 using namespace std::chrono_literals;
 
 constexpr const char* widget_meta = "tiny.widget";
+constexpr const char* dock_meta = "tiny.dock_button";
 constexpr const char* timer_meta = "tiny.timer";
 //! A function that runs longer than this is stopped
 constexpr auto time_limit = 2s;
@@ -91,6 +92,16 @@ struct Entry {
     int scroll_ref = LUA_NOREF;
 };
 
+//! An icon that a plugin put in the dock
+struct DockEntry {
+    int id = 0; //!< in the dock, 0 after `destroy()`
+    wm::DockExtra look;
+    int click_ref = LUA_NOREF;
+    //! The function of every item of the menu, `LUA_NOREF` for a line that
+    //! only shows something
+    std::vector<int> item_refs;
+};
+
 struct Plugin {
     HostState* host = nullptr;
     PluginInfo info;
@@ -99,6 +110,7 @@ struct Plugin {
     std::unique_ptr<Runner> runner;
     std::unique_ptr<DbusBinding> dbus; //!< `tiny.dbus`
     std::vector<std::unique_ptr<Entry>> entries;
+    std::vector<std::unique_ptr<DockEntry>> dock_entries;
     //! Widgets that were destroyed from inside of their own handler
     std::vector<std::unique_ptr<tiny::Widget>> graveyard;
     //! The timers: the id and the reference to the function in the registry
@@ -1391,6 +1403,211 @@ int l_widget_destroy(lua_State* L)
     return 0;
 }
 
+// ---- icons of the dock ----
+
+//! The most items that the menu of an icon has
+constexpr size_t dock_max_items = 12;
+
+DockEntry* check_dock_entry(lua_State* L, int index)
+{
+    return *static_cast<DockEntry**>(luaL_checkudata(L, index, dock_meta));
+}
+
+void free_item_refs(lua_State* L, DockEntry& entry)
+{
+    for (const int ref : entry.item_refs) {
+        luaL_unref(L, LUA_REGISTRYINDEX, ref);
+    }
+    entry.item_refs.clear();
+    entry.look.items.clear();
+}
+
+//! The items of the menu in the table at `index` (`{text, on_click}`): the
+//! texts go to `look` and the functions to `refs`; false and the error pushed
+//! when the table is not right. The functions that were read are in the
+//! registry also when it fails, so the caller frees `refs` in any case.
+bool read_menu(lua_State* L, int index, wm::DockExtra& look,
+               std::vector<int>& refs)
+{
+    if (!lua_istable(L, index)) {
+        fail(L, "the menu is a table of {text = ..., on_click = ...}");
+        return false;
+    }
+    const auto size = luaL_len(L, index);
+    if (size < 0 || static_cast<size_t>(size) > dock_max_items) {
+        fail(L, "the menu has too many items");
+        return false;
+    }
+    for (lua_Integer i = 1; i <= size; ++i) {
+        lua_rawgeti(L, index, i);
+        const int item = lua_gettop(L);
+        if (!lua_istable(L, item)) {
+            fail(L, "an item of the menu is a table {text, on_click}");
+            return false;
+        }
+        std::string text;
+        if (!field_string(L, item, "text", text) ||
+            !field_optional_function(L, item, "on_click")) {
+            return false;
+        }
+        if (text.empty()) {
+            fail(L, "an item of the menu needs a text");
+            return false;
+        }
+        look.items.push_back(std::move(text));
+        refs.push_back(field_function(L, item, "on_click"));
+        lua_settop(L, item - 1);
+    }
+    return true;
+}
+
+//! Read the fields that `tiny.dock.button` and `set` share; the fields that
+//! are not there are left as they are. The error is on the top when it fails.
+bool read_dock_look(lua_State* L, int index, wm::DockExtra& look,
+                    std::vector<int>& refs, bool& menu_given)
+{
+    if (!field_string(L, index, "icon", look.icon) ||
+        !field_string(L, index, "title", look.title) ||
+        !field_flag(L, index, "marked", look.marked)) {
+        return false;
+    }
+    lua_getfield(L, index, "menu");
+    menu_given = !lua_isnil(L, -1);
+    if (menu_given) {
+        look.items.clear();
+        if (!read_menu(L, lua_gettop(L), look, refs)) {
+            return false;
+        }
+    }
+    lua_pop(L, 1);
+    return true;
+}
+
+int make_dock_button_impl(lua_State* L)
+{
+    Plugin& plugin = self(L);
+    wm::Dock* const dock = plugin.host->services.dock;
+    if (dock == nullptr || !dock->get_realized()) {
+        return fail(L, "the dock is not there");
+    }
+    if (!lua_istable(L, 1)) {
+        return fail(L, "a table is expected: {icon = ..., title = ..., "
+                       "on_click = ..., menu = ...}");
+    }
+    if (!field_optional_function(L, 1, "on_click")) {
+        return -1;
+    }
+    auto entry = std::make_unique<DockEntry>();
+    DockEntry* const raw = entry.get();
+    bool menu_given = false;
+    std::vector<int> refs;
+    if (!read_dock_look(L, 1, raw->look, refs, menu_given)) {
+        for (const int ref : refs) {
+            luaL_unref(L, LUA_REGISTRYINDEX, ref);
+        }
+        return -1;
+    }
+    raw->item_refs = std::move(refs);
+    raw->click_ref = field_function(L, 1, "on_click");
+
+    Plugin* const p = &plugin;
+    raw->id = dock->add_extra(
+            raw->look,
+            [p, raw] {
+                if (raw->click_ref != LUA_NOREF) {
+                    call_ref(*p, raw->click_ref);
+                }
+            },
+            [p, raw](size_t number) {
+                if (number < raw->item_refs.size() &&
+                    raw->item_refs[number] != LUA_NOREF) {
+                    call_ref(*p, raw->item_refs[number]);
+                }
+            });
+    plugin.dock_entries.push_back(std::move(entry));
+
+    auto** handle =
+            static_cast<DockEntry**>(lua_newuserdata(L, sizeof(DockEntry*)));
+    *handle = raw;
+    luaL_setmetatable(L, dock_meta);
+    return 1;
+}
+
+int l_dock_button(lua_State* L)
+{
+    return finish(L, make_dock_button_impl(L));
+}
+
+//! `w:set{...}`: change any of `icon`, `title`, `marked` and `menu` at once
+int dock_set_impl(lua_State* L)
+{
+    const Plugin& plugin = self(L);
+    DockEntry* const entry = check_dock_entry(L, 1);
+    if (entry->id == 0) {
+        return fail(L, "the icon was destroyed");
+    }
+    if (!lua_istable(L, 2)) {
+        return fail(L, "a table is expected: {icon = ..., title = ..., "
+                       "marked = ..., menu = ...}");
+    }
+    wm::DockExtra look = entry->look;
+    std::vector<int> refs;
+    bool menu_given = false;
+    if (!read_dock_look(L, 2, look, refs, menu_given)) {
+        for (const int ref : refs) {
+            luaL_unref(L, LUA_REGISTRYINDEX, ref);
+        }
+        return -1;
+    }
+    if (menu_given) {
+        free_item_refs(L, *entry);
+        entry->item_refs = std::move(refs);
+    }
+    entry->look = look;
+    plugin.host->services.dock->set_extra(entry->id, look);
+    return 0;
+}
+
+int l_dock_set(lua_State* L)
+{
+    return finish(L, dock_set_impl(L));
+}
+
+int l_dock_on_click(lua_State* L)
+{
+    DockEntry* const entry = check_dock_entry(L, 1);
+    if (entry->id == 0) {
+        return luaL_error(L, "the icon was destroyed");
+    }
+    if (!lua_isnil(L, 2)) {
+        luaL_checktype(L, 2, LUA_TFUNCTION);
+    }
+    luaL_unref(L, LUA_REGISTRYINDEX, entry->click_ref);
+    entry->click_ref = LUA_NOREF;
+    if (!lua_isnil(L, 2)) {
+        lua_pushvalue(L, 2);
+        entry->click_ref = luaL_ref(L, LUA_REGISTRYINDEX);
+    }
+    return 0;
+}
+
+void remove_dock_entry(Plugin& plugin, DockEntry& entry)
+{
+    if (entry.id != 0) {
+        plugin.host->services.dock->remove_extra(entry.id);
+        entry.id = 0;
+    }
+    luaL_unref(plugin.L, LUA_REGISTRYINDEX, entry.click_ref);
+    entry.click_ref = LUA_NOREF;
+    free_item_refs(plugin.L, entry);
+}
+
+int l_dock_destroy(lua_State* L)
+{
+    remove_dock_entry(self(L), *check_dock_entry(L, 1));
+    return 0;
+}
+
 // ---- tiny.osd ----
 
 //! The longest time that the on-screen display stays
@@ -1615,6 +1832,11 @@ const luaL_Reg tiny_functions[] = {{"log", l_log},
 const luaL_Reg timer_methods[] = {{"cancel", l_timer_cancel},
                                   {nullptr, nullptr}};
 
+const luaL_Reg dock_methods[] = {{"set", l_dock_set},
+                                 {"on_click", l_dock_on_click},
+                                 {"destroy", l_dock_destroy},
+                                 {nullptr, nullptr}};
+
 const luaL_Reg widget_methods[] = {{"set_text", l_widget_set_text},
                                    {"text", l_widget_get_text},
                                    {"set_visible", l_widget_set_visible},
@@ -1642,6 +1864,7 @@ void make_module(Plugin& plugin)
     lua_newtable(L);
     lua_setfield(L, LUA_REGISTRYINDEX, "tiny.loaded");
     register_class(L, widget_meta, widget_methods);
+    register_class(L, dock_meta, dock_methods);
     register_class(L, timer_meta, timer_methods);
 
     luaL_newlib(L, tiny_functions);
@@ -1663,6 +1886,11 @@ void make_module(Plugin& plugin)
     lua_pushcfunction(L, l_button);
     lua_setfield(L, -2, "button");
     lua_setfield(L, -2, "panel");
+
+    lua_createtable(L, 0, 1);
+    lua_pushcfunction(L, l_dock_button);
+    lua_setfield(L, -2, "button");
+    lua_setfield(L, -2, "dock");
 
     lua_createtable(L, 0, 2);
     lua_pushcfunction(L, l_json_decode);
@@ -1709,6 +1937,12 @@ void shutdown(Plugin& plugin)
         }
     }
     plugin.entries.clear();
+    for (const auto& entry : plugin.dock_entries) {
+        if (entry->id != 0) {
+            plugin.host->services.dock->remove_extra(entry->id);
+        }
+    }
+    plugin.dock_entries.clear();
     plugin.graveyard.clear();
     if (plugin.L != nullptr) {
         lua_close(plugin.L);

@@ -301,7 +301,9 @@ DockIcon::Dots DockIcon::dots() const
     d.step = 2 * d.size; // a dot and the same gap
     const size_t room =
             static_cast<size_t>(std::max(1, (width + d.size) / d.step));
-    d.count = static_cast<int>(std::min(windows.size(), room));
+    // an icon of a plugin that is marked has one dot, as an application has
+    const size_t shown = windows.empty() && marked ? 1 : windows.size();
+    d.count = static_cast<int>(std::min(shown, room));
     d.left = (width - (d.count * d.step - d.size)) / 2;
     // in the border of the dock under the icon, close to the edge
     d.top = shell_theme.icon +
@@ -313,9 +315,11 @@ void DockIcon::draw_dots(GC gc)
 {
     const Dots d = dots();
     for (int i = 0; i < d.count; ++i) {
-        const auto state = windows[static_cast<size_t>(i)]->is_focused()
-                                   ? tiny::Style::State::Hover
-                                   : tiny::Style::State::Normal;
+        const auto number = static_cast<size_t>(i);
+        const auto state =
+                number < windows.size() && windows[number]->is_focused()
+                        ? tiny::Style::State::Hover
+                        : tiny::Style::State::Normal;
         XSetForeground(display, gc,
                        shell_theme.dock.get_fg(static_cast<uint8_t>(state)));
         XFillArc(display, window, gc, d.left + i * d.step, d.top,
@@ -354,11 +358,16 @@ void DockIcon::on_expose(const XEvent&, void*)
         // the mask clips what is drawn after the icon (the dots) too
         XSetClipMask(display, gc, None);
     } else if (symbols != nullptr &&
-               symbols->draw(window, "application-x-executable",
-                             (dragging ? size / 2 : size) * 2 / 3,
-                             lighter(get_style().get_fg(get_theme_state())),
-                             width, size)) {
-        // the generic icon of an application that has none
+               symbols->draw(
+                       window,
+                       symbol.empty() ? "application-x-executable" : symbol,
+                       (dragging ? size / 2 : size) * 2 / 3,
+                       symbol.empty()
+                               ? lighter(get_style().get_fg(get_theme_state()))
+                               : get_style().get_fg(get_theme_state()),
+                       width, size)) {
+        // the icon of a plugin, or the generic icon of an application that
+        // has none (a little weaker)
     } else {
         // TODO: move to wm_window
         XSetForeground(display, gc, get_style().get_fg(get_theme_state()));
@@ -651,6 +660,10 @@ void Dock::clear()
         Box::remove(separator.get());
         separator.reset();
     }
+    if (extra_separator) {
+        Box::remove(extra_separator.get());
+        extra_separator.reset();
+    }
     // the icons after the removed one move, so go from the last one
     for (auto it = icons.rbegin(); it != icons.rend(); ++it) {
         Box::remove(*it);
@@ -707,13 +720,7 @@ void Dock::rebuild()
     const bool with_favorites = !favorites.empty();
     for (const DockGroup& group : groups) {
         if (with_favorites && group.favorite < 0 && !separator) {
-            // not from edge to edge of the icons
-            const int inset = shell_theme.icon / 6;
-            separator = std::make_unique<DockLine>(
-                    shell_theme.dock_separator, shell_theme.dock_line,
-                    shell_theme.icon - 2 * inset);
-            push_start(separator.get(), border, border + inset);
-            separator->map();
+            separator = make_separator();
         }
         std::vector<Window*> windows;
         windows.reserve(group.tasks.size());
@@ -753,7 +760,98 @@ void Dock::rebuild()
         push_start(task_icon, border, border);
         task_icon->map_all();
     }
+    // the icons of the plugins, after the applications
+    const bool with_applications = !icons.empty();
+    for (const ExtraSlot& slot : extras) {
+        if (with_applications && !extra_separator) {
+            extra_separator = make_separator();
+        }
+        auto* extra_icon = new DockIcon(std::vector<Window*>{});
+        extra_icon->set_icons(symbols);
+        extra_icon->set_symbol(slot.look.icon);
+        extra_icon->set_marked(slot.look.marked);
+        extra_icon->set_extra(slot.id);
+        const int id = slot.id;
+        extra_icon->on_click.connect([this, id](const XEvent&) {
+            const auto found = std::find_if(
+                    extras.begin(), extras.end(),
+                    [id](const ExtraSlot& other) { return other.id == id; });
+            if (found != extras.end() && found->on_click) {
+                const auto call = found->on_click; // it may change the dock
+                call();
+            }
+        });
+        extra_icon->on_menu.connect([this, extra_icon](const XEvent& e) {
+            show_extra_menu(*extra_icon, e.xbutton);
+        });
+        extra_icon->track = [this](int change) { track_handler(change); };
+        icons.push_back(extra_icon);
+        icon_x.push_back(get_start_offset() + border);
+        push_start(extra_icon, border, border);
+        extra_icon->map_all();
+    }
     resize_to_children();
+}
+
+std::unique_ptr<DockLine> Dock::make_separator()
+{
+    // not from edge to edge of the icons
+    const int inset = shell_theme.icon / 6;
+    auto line = std::make_unique<DockLine>(shell_theme.dock_separator,
+                                           shell_theme.dock_line,
+                                           shell_theme.icon - 2 * inset);
+    push_start(line.get(), shell_theme.dock_border,
+               shell_theme.dock_border + inset);
+    line->map();
+    return line;
+}
+
+int Dock::add_extra(DockExtra look, std::function<void()> on_click,
+                    std::function<void(size_t)> on_item)
+{
+    const int id = next_extra++;
+    extras.push_back(
+            {id, std::move(look), std::move(on_click), std::move(on_item)});
+    rebuild();
+    return id;
+}
+
+void Dock::set_extra(int id, const DockExtra& look)
+{
+    const auto found =
+            std::find_if(extras.begin(), extras.end(),
+                         [id](const ExtraSlot& slot) { return slot.id == id; });
+    if (found == extras.end() || found->look == look) {
+        return;
+    }
+    if (menu_extra == id) { // its items are not true any more
+        hide_menus();
+    }
+    found->look = look;
+    rebuild();
+}
+
+void Dock::remove_extra(int id)
+{
+    const auto found =
+            std::find_if(extras.begin(), extras.end(),
+                         [id](const ExtraSlot& slot) { return slot.id == id; });
+    if (found == extras.end()) {
+        return;
+    }
+    if (menu_extra == id) {
+        hide_menus();
+    }
+    extras.erase(found);
+    rebuild();
+}
+
+const DockIcon* Dock::extra_icon(int id) const
+{
+    const auto found = std::find_if(
+            icons.begin(), icons.end(),
+            [id](const DockIcon* icon) { return icon->get_extra() == id; });
+    return found == icons.end() ? nullptr : *found;
 }
 
 void Dock::publish_icon_geometry(const tiny::Rect& place)
@@ -849,6 +947,28 @@ void Dock::show_menu(const DockIcon& task_icon, const XButtonEvent& be)
               be.y_root - be.y, true);
 }
 
+void Dock::show_extra_menu(const DockIcon& extra_icon, const XButtonEvent& be)
+{
+    const int id = extra_icon.get_extra();
+    const auto found =
+            std::find_if(extras.begin(), extras.end(),
+                         [id](const ExtraSlot& slot) { return slot.id == id; });
+    if (found == extras.end() || found->look.items.empty()) {
+        return;
+    }
+    hide_menus();
+    menu_app.clear();
+    menu_windows.clear();
+    menu_extra = id;
+    entries.clear();
+    std::vector<std::string> labels;
+    for (size_t i = 0; i < found->look.items.size(); ++i) {
+        entries.push_back({Item::Extra, i});
+        labels.push_back(menu_title(found->look.items[i], 48));
+    }
+    place_menu_at(labels, be.x_root, be.y_root - be.y, true);
+}
+
 void Dock::popup_menu(const std::string& app_id, int x_root, int y_root)
 {
     open_menu(app_id, windows_of(app_id), x_root, y_root, false);
@@ -863,6 +983,7 @@ void Dock::open_menu(const std::string& app_id, std::vector<Window*> windows,
     hide_menus();
     menu_app = app_id;
     menu_windows = std::move(windows);
+    menu_extra = 0;
     entries.clear();
     std::vector<std::string> labels;
     const auto item = [&](Item kind, std::string label, size_t number = 0) {
@@ -891,6 +1012,12 @@ void Dock::open_menu(const std::string& app_id, std::vector<Window*> windows,
         item(Item::Close,
              menu_windows.size() == 1 ? "Close Window" : "Close All Windows");
     }
+    place_menu_at(labels, x, y, above);
+}
+
+void Dock::place_menu_at(const std::vector<std::string>& labels, int x, int y,
+                         bool above)
+{
     menu.set_items(labels);
 
     XWindowAttributes screen;
@@ -916,8 +1043,19 @@ void Dock::choose(size_t index)
     }
     const std::string app = menu_app;
     const std::vector<Window*> windows = menu_windows;
+    const int extra = menu_extra;
     hide_menus();
     switch (entry.kind) {
+        case Item::Extra: {
+            const auto found = std::find_if(
+                    extras.begin(), extras.end(),
+                    [extra](const ExtraSlot& s) { return s.id == extra; });
+            if (found != extras.end() && found->on_item) {
+                const auto call = found->on_item; // it may change the dock
+                call(entry.number);
+            }
+            break;
+        }
         case Item::NewWindow:
             if (on_launch) {
                 on_launch(app);
@@ -1008,7 +1146,7 @@ void Dock::realize(::Window parent_arg, int x, int y)
     mark.realize(window, 0, shell_theme.dock_border);
     menu.realize(parent_arg);
     windows_menu.realize(parent_arg);
-    if (!tasks.empty() || !favorites.empty()) {
+    if (!tasks.empty() || !favorites.empty() || !extras.empty()) {
         rebuild(); // they came before the dock; it is moved by its size
     }
     update_shape(); // when `set_bar` came before the dock
@@ -1112,9 +1250,11 @@ void Dock::update_shape()
     }
     // the button, the line and the mark of a drag are squares; the server has
     // their places (the button keeps its distance to the right edge)
-    for (const Widget* other : {static_cast<const Widget*>(&icon),
-                                static_cast<const Widget*>(separator.get()),
-                                static_cast<const Widget*>(&mark)}) {
+    for (const Widget* other :
+         {static_cast<const Widget*>(&icon),
+          static_cast<const Widget*>(separator.get()),
+          static_cast<const Widget*>(extra_separator.get()),
+          static_cast<const Widget*>(&mark)}) {
         XWindowAttributes attrs;
         if (other != nullptr && (other->get_maped() || other == &icon) &&
             other->get_realized() &&

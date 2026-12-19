@@ -332,6 +332,7 @@ class Manager : public tiny::Object {
 
     //! The panel, for the widgets of the plugins
     Panel& get_panel() { return wm_panel; }
+    Dock& get_dock() { return wm_dock; }
 
     /**
      * @short Show the on-screen display at the bottom of the monitor of the

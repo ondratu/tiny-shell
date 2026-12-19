@@ -10,6 +10,7 @@
 #include "plugin/plugin_info.h"
 #include "timers.h"
 #include "wm/config.h"
+#include "wm/dock.h"
 #include "wm/osd.h"
 #include "wm/panel.h"
 
@@ -18,6 +19,9 @@ namespace tiny::plugin {
 //! What the plugins get from the shell
 struct HostServices {
     wm::Panel* panel = nullptr; //!< where the widgets go; must be realized
+    //! Where `tiny.dock.button` puts its icons; null: there is no dock and
+    //! the call is an error
+    wm::Dock* dock = nullptr;
     Timers* timers = nullptr;
     FdWatch* watches = nullptr;
     //! The symbolic icons for the widgets; null: the widgets have no icons

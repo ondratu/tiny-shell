@@ -550,6 +550,7 @@ int main(int argc, char** argv)
         // after the manager: the plugins leave the panel before it goes
         tiny::plugin::HostServices services;
         services.panel = &manager.get_panel();
+        services.dock = &manager.get_dock();
         services.timers = &manager.get_timers();
         services.watches = &manager.get_fd_watch();
         services.icons = &manager.get_icons();
