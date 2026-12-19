@@ -3044,17 +3044,17 @@ SleepRequest::Lock Manager::lock_state()
                                  : SleepRequest::Lock::Returned;
 }
 
-void Manager::sleep_computer(const std::string& title, PowerAction action)
+bool Manager::sleep_computer(const std::string& title, PowerAction action)
 {
     // one thing at a time: not while the session ends, nor asked twice
     if (!can_do(action) || !session.idle() || sleep_request.pending()) {
-        return;
+        return false;
     }
     if (!logind_decides(action)) {
         const std::string problem = command_problem(power_command(action));
         if (!problem.empty()) {
             wm_session.show_failure(title, power_command(action), problem);
-            return;
+            return false;
         }
     }
     close_switcher(false); // the shell lets the keyboard go
@@ -3068,7 +3068,7 @@ void Manager::sleep_computer(const std::string& title, PowerAction action)
         wm_session.show_message(title + " failed",
                                 "The screen could not be locked.",
                                 "Another program holds the keyboard.");
-        return;
+        return false;
     }
     sleep_title = title;
     sleep_action = action;
@@ -3077,6 +3077,13 @@ void Manager::sleep_computer(const std::string& title, PowerAction action)
     timers.cancel(sleep_timer);
     sleep_timer = timers.every(std::chrono::milliseconds(100),
                                [this] { check_sleep(); });
+    return true;
+}
+
+bool Manager::sleep_for_plugin(PowerAction action)
+{
+    return sleep_computer(
+            action == PowerAction::Suspend ? "Suspend" : "Hibernate", action);
 }
 
 void Manager::check_sleep()

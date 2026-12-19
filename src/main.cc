@@ -584,6 +584,16 @@ int main(int argc, char** argv)
             manager.show_osd(content, time);
         };
         services.hide_osd = [&manager] { manager.hide_osd(); };
+        const auto sleep_kind = [](const std::string& action) {
+            return action == "suspend" ? tiny::wm::PowerAction::Suspend
+                                       : tiny::wm::PowerAction::Hibernate;
+        };
+        services.can_sleep = [&manager, sleep_kind](const std::string& action) {
+            return manager.can_sleep(sleep_kind(action));
+        };
+        services.sleep = [&manager, sleep_kind](const std::string& action) {
+            return manager.sleep_for_plugin(sleep_kind(action));
+        };
         services.grab_key = [&manager](KeySym keysym,
                                        std::function<void(bool)> pressed,
                                        std::string& error) {

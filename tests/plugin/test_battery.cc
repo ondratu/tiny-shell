@@ -155,6 +155,23 @@ eq(alert.content("low", {percent = 12}).level, 0.12, "the bar")
 )LUA"));
 }
 
+TEST_F(BatteryTest, a_critical_charge_can_sleep_the_computer)
+{
+    EXPECT_TRUE(run(R"LUA(
+local alert = require("alert")
+eq(alert.action("suspend", "critical"), "suspend", "suspend")
+eq(alert.action("hibernate", "critical"), "hibernate", "hibernate")
+eq(alert.action("nothing", "critical"), nil, "nothing is the default")
+eq(alert.action("suspend", "low"), nil, "only a critical charge")
+eq(alert.action("suspend", nil), nil, "no warning")
+eq(alert.action("bogus", "critical"), nil, "unknown")
+eq(alert.content("critical", {percent = 4}, "suspend").text,
+   "Battery almost empty: 4 %, suspends in 30 s", "told before")
+eq(alert.content("critical", {percent = 4}, "hibernate").text,
+   "Battery almost empty: 4 %, hibernates in 30 s", "told before")
+)LUA"));
+}
+
 TEST_F(BatteryTest, openbsd_reads_the_charge_and_the_state)
 {
     EXPECT_TRUE(run(R"LUA(
@@ -260,6 +277,11 @@ class BatteryUpowerTest : public HostTest {
                                    std::chrono::milliseconds) {
             shown.push_back(content.text);
         };
+        services.can_sleep = [this](const std::string&) { return can_sleep; };
+        services.sleep = [this](const std::string& action) {
+            slept.push_back(action);
+            return sleep_works;
+        };
         daemon.set_owner("org.freedesktop.UPower", ":1.7");
         daemon.on("GetAll", [this](const Message& call) {
             ++asked;
@@ -286,10 +308,38 @@ class BatteryUpowerTest : public HostTest {
         return Value::dictionary(std::move(items));
     }
 
+    //! Replaces `from` by `to` once in a file of the copy of the plugin
+    static void change(const fs::path& file, const std::string& from,
+                       const std::string& to)
+    {
+        std::ifstream in(file);
+        std::string text{std::istreambuf_iterator<char>(in),
+                         std::istreambuf_iterator<char>()};
+        in.close();
+        const size_t at = text.find(from);
+        ASSERT_NE(at, std::string::npos) << from;
+        text.replace(at, from.size(), to);
+        std::ofstream(file) << text;
+    }
+
     void start(bool warn = true)
     {
         base = panel_children();
         fs::copy(source, tree.path / "bat", fs::copy_options::recursive);
+        if (!critical.empty()) {
+            change(tree.path / "bat" / "plugin.ini",
+                   "choices = nothing=Do nothing;suspend=Suspend;hibernate="
+                   "Hibernate\ndefault = nothing",
+                   "choices = nothing=Do nothing;suspend=Suspend;hibernate="
+                   "Hibernate\ndefault = " +
+                           critical);
+            // seconds instead of half a minute
+            const fs::path alert = tree.path / "bat" / "alert.lua";
+            change(alert, "alert.GRACE = 30", "alert.GRACE = 1");
+            change(alert, "alert.RETRY = 10", "alert.RETRY = 1");
+            change(alert, "alert.AFTER = 60",
+                   "alert.AFTER = " + std::to_string(after));
+        }
         if (!warn) {
             const fs::path ini = tree.path / "bat" / "plugin.ini";
             std::ifstream in(ini);
@@ -332,6 +382,11 @@ class BatteryUpowerTest : public HostTest {
     fs::path source;
     std::unique_ptr<PluginHost> host; //!< first to go: it uses the bus
     std::vector<std::string> shown;
+    std::vector<std::string> slept; //!< what `tiny.sleep` was asked for
+    std::string critical;           //!< the setting; empty: the default
+    bool can_sleep = true;
+    bool sleep_works = true; //!< the shell starts the sleep
+    int after = 5;           //!< seconds until a critical charge is told again
     std::string error;
     bool present = true;
     double percent = 12;
@@ -409,6 +464,118 @@ TEST_F(BatteryUpowerTest, the_setting_turns_the_warning_off)
     start(false);
     EXPECT_EQ(panel_children(), base + 1);
     EXPECT_TRUE(shown.empty());
+}
+
+TEST_F(BatteryUpowerTest, a_critical_charge_suspends_after_a_warning)
+{
+    critical = "suspend";
+    percent = 4;
+    start();
+    ASSERT_EQ(shown.size(), 1u);
+    EXPECT_EQ(shown[0], "Battery almost empty: 4 %, suspends in 1 s");
+    EXPECT_TRUE(slept.empty());
+    settle(1500ms);
+    EXPECT_EQ(slept, std::vector<std::string>{"suspend"});
+    // once for this charge, not again at the next look
+    announce("Percentage");
+    settle(1500ms);
+    EXPECT_EQ(slept.size(), 1u);
+}
+
+TEST_F(BatteryUpowerTest, a_sleep_that_did_not_start_is_tried_again)
+{
+    critical = "suspend";
+    percent = 4;
+    sleep_works = false; // another program holds the keyboard
+    start();
+    settle(1500ms);
+    EXPECT_EQ(slept.size(), 1u);
+    sleep_works = true;
+    settle(1300ms);
+    EXPECT_EQ(slept, (std::vector<std::string>{"suspend", "suspend"}));
+}
+
+TEST_F(BatteryUpowerTest, a_computer_that_wakes_up_critical_is_warned_again)
+{
+    critical = "suspend";
+    percent = 4;
+    after = 1;
+    start();
+    settle(3500ms);
+    EXPECT_EQ(slept.size(), 2u);
+    ASSERT_EQ(shown.size(), 2u);
+    EXPECT_EQ(shown[1], shown[0]);
+}
+
+TEST_F(BatteryUpowerTest, a_charger_that_came_while_asleep_is_believed)
+{
+    critical = "suspend";
+    percent = 4;
+    start();
+    state = 1; // connected, and UPower was not heard
+    settle(1500ms);
+    EXPECT_TRUE(slept.empty());
+}
+
+TEST_F(BatteryUpowerTest, a_critical_charge_can_hibernate)
+{
+    critical = "hibernate";
+    percent = 4;
+    start();
+    settle(1500ms);
+    EXPECT_EQ(slept, std::vector<std::string>{"hibernate"});
+}
+
+TEST_F(BatteryUpowerTest, a_charger_in_time_keeps_the_computer_awake)
+{
+    critical = "suspend";
+    percent = 4;
+    start();
+    state = 1; // the charger is connected
+    announce("State");
+    settle(1500ms);
+    EXPECT_TRUE(slept.empty());
+}
+
+TEST_F(BatteryUpowerTest, a_low_charge_does_not_sleep_the_computer)
+{
+    critical = "suspend";
+    start(); // 12 %
+    settle(1500ms);
+    EXPECT_TRUE(slept.empty());
+    ASSERT_EQ(shown.size(), 1u);
+    EXPECT_EQ(shown[0], "Battery low: 12 %");
+}
+
+TEST_F(BatteryUpowerTest, nothing_is_the_default_action)
+{
+    percent = 4;
+    start();
+    settle(100ms);
+    ASSERT_EQ(shown.size(), 1u);
+    EXPECT_EQ(shown[0], "Battery almost empty: 4 %");
+    EXPECT_TRUE(slept.empty());
+}
+
+TEST_F(BatteryUpowerTest, a_computer_that_cannot_sleep_only_gets_the_warning)
+{
+    critical = "suspend";
+    can_sleep = false;
+    percent = 4;
+    start();
+    settle(1500ms);
+    ASSERT_EQ(shown.size(), 1u);
+    EXPECT_EQ(shown[0], "Battery almost empty: 4 %");
+    EXPECT_TRUE(slept.empty());
+}
+
+TEST_F(BatteryUpowerTest, the_sleep_is_told_even_when_the_warning_is_off)
+{
+    critical = "suspend";
+    percent = 4;
+    start(false);
+    ASSERT_EQ(shown.size(), 1u);
+    EXPECT_EQ(shown[0], "Battery almost empty: 4 %, suspends in 1 s");
 }
 
 TEST_F(BatteryUpowerTest, only_what_is_shown_makes_a_new_look)

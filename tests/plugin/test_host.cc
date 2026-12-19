@@ -1110,6 +1110,39 @@ TEST_F(HostTest, changing_the_theme_does_nothing_where_the_shell_cannot)
     EXPECT_TRUE(logged("plugin theme: went on dark"));
 }
 
+TEST_F(HostTest, a_plugin_asks_the_computer_to_sleep)
+{
+    tree.add("zzz", "tiny.log('can', tiny.can_sleep('suspend'), "
+                    "tiny.can_sleep('hibernate'))\n"
+                    "tiny.log('did', tiny.sleep('suspend'), "
+                    "tiny.sleep('hibernate'))\n"
+                    "tiny.log('bad', pcall(tiny.sleep, 'reboot'))\n"
+                    "tiny.log('bad', pcall(tiny.can_sleep, 3))\n");
+    std::vector<std::string> asked;
+    services.can_sleep = [](const std::string& action) {
+        return action == "suspend";
+    };
+    services.sleep = [&](const std::string& action) {
+        asked.push_back(action);
+        return action == "suspend";
+    };
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_TRUE(logged("plugin zzz: can true false"));
+    EXPECT_TRUE(logged("plugin zzz: did true false"));
+    EXPECT_EQ(asked, (std::vector<std::string>{"suspend", "hibernate"}));
+    EXPECT_FALSE(logged("plugin zzz: bad true"));
+}
+
+TEST_F(HostTest, the_computer_cannot_sleep_without_the_service)
+{
+    tree.add("zzz", "tiny.log('can', tiny.can_sleep('suspend'), "
+                    "tiny.sleep('suspend'))\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_TRUE(logged("plugin zzz: can false false"));
+}
+
 TEST_F(HostTest, a_plugin_shows_the_on_screen_display)
 {
     tree.add("osd", "tiny.osd{icon = 'a', icon_under = 'b', level = 0.25, "

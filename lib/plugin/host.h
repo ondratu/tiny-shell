@@ -41,6 +41,11 @@ struct HostServices {
     std::function<void(const wm::OsdContent&, std::chrono::milliseconds)>
             show_osd;
     std::function<void()> hide_osd;
+    //! `tiny.can_sleep` and `tiny.sleep` ("suspend" or "hibernate"): whether
+    //! the computer can do it, and do it (the screen is locked first). Null:
+    //! the computer can't and `tiny.sleep` returns false.
+    std::function<bool(const std::string& action)> can_sleep;
+    std::function<bool(const std::string& action)> sleep;
     //! Take a special key of the keyboard for `tiny.on_key`: `pressed` is
     //! called when it is pressed. The id for `release_key`, or 0 and `error`
     //! when the key can't be taken (another program has it). Null: the

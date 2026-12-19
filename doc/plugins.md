@@ -30,13 +30,19 @@ your own is in [Writing plugins](developers/plugins.md).
 The icon shows the charge, with a bolt while the computer is on mains; a click
 says whether it charges. A computer without a battery shows nothing. A low
 charge is told on the screen once (and again when it gets lower), and not
-while the computer is on mains.
+while the computer is on mains. At a critical charge the computer can suspend or
+hibernate by itself, which helps on a computer that nobody watches: after a
+warning of 30 seconds, and only if the charge is still critical then; the screen
+is locked first. If the computer wakes up and the charge is still critical, it
+warns again. It is off by default, and a computer that can't suspend or
+hibernate (see [the configuration](configuration.md)) only gets the warning.
 
 It follows the changes at once when UPower is running; without it the charge is
 read every few seconds. It needs `apm` on OpenBSD and `envstat` on NetBSD.
 
-Settings: show the percentage, warn when the charge is low, seconds between the
-checks (they are for a computer without UPower).
+Settings: show the percentage, warn when the charge is low, what to do at a
+critical charge (nothing, suspend or hibernate), seconds between the checks
+(they are for a computer without UPower).
 
 ## The network
 
