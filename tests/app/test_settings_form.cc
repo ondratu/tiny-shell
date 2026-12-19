@@ -200,11 +200,23 @@ TEST(SettingsFormTest, tab_goes_round_the_fields_of_the_section_and_back)
     SettingsForm form = make();
 
     for (const Field next : {Field::Size, Field::Style, Field::Antialias,
-                             Field::Hinting, Field::Rgba, Field::Font}) {
+                             Field::Hinting, Field::Rgba}) {
         form.key(Key::Tab);
         EXPECT_EQ(form.focus(), next);
     }
+    // the way round goes by the panel with the sections
+    form.key(Key::Tab);
+    EXPECT_TRUE(form.sidebar_focused());
+    form.key(Key::Tab);
+    EXPECT_FALSE(form.sidebar_focused());
+    EXPECT_EQ(form.focus(), Field::Font);
     form.key(Key::BackTab);
+    EXPECT_TRUE(form.sidebar_focused());
+    form.key(Key::BackTab);
+    EXPECT_EQ(form.focus(), Field::Rgba);
+    form.key(Key::BackTab);
+    EXPECT_EQ(form.focus(), Field::Hinting);
+    form.key(Key::Tab);
     EXPECT_EQ(form.focus(), Field::Rgba);
     form.key(Key::BackTab);
     EXPECT_EQ(form.focus(), Field::Hinting);
@@ -225,9 +237,9 @@ TEST(SettingsFormTest, the_arrows_move_between_the_fields)
 {
     SettingsForm form = make();
 
-    form.key(Key::Up); // round to the last of the section
-    EXPECT_EQ(form.focus(), Field::Rgba);
-    form.key(Key::Down); // round to the first
+    form.key(Key::Up); // from the first field to the panel with the sections
+    EXPECT_TRUE(form.sidebar_focused());
+    form.key(Key::Tab); // and to the first field again
     EXPECT_EQ(form.focus(), Field::Font);
     EXPECT_EQ(form.view(), View::Form);
     form.key(Key::Tab);
@@ -2917,6 +2929,24 @@ TEST(SettingsFormPluginsTest, the_section_is_left_by_the_panel_and_the_keys)
     EXPECT_EQ(form.section(), SettingsForm::Section::Security);
 }
 
+TEST(SettingsFormPluginsTest, left_and_up_from_the_first_row_go_to_the_panel)
+{
+    SettingsForm form = make_plugins();
+    form.open_plugins();
+    ASSERT_EQ(form.view(), View::Plugins);
+    EXPECT_TRUE(form.key(Key::Left));
+    EXPECT_TRUE(form.sidebar_focused());
+    EXPECT_TRUE(form.key(Key::Up));
+    EXPECT_EQ(form.section(), SettingsForm::Section::Security);
+    EXPECT_EQ(form.view(), View::Form);
+    EXPECT_TRUE(form.key(Key::Down)); // the list of plugins again
+    EXPECT_EQ(form.view(), View::Plugins);
+    EXPECT_TRUE(form.key(Key::Return));
+    EXPECT_FALSE(form.sidebar_focused());
+    EXPECT_TRUE(form.key(Key::Up));
+    EXPECT_TRUE(form.sidebar_focused());
+}
+
 TEST(SettingsFormPluginsTest, a_click_left_of_a_row_switches_nothing)
 {
     SettingsForm form = make_plugins();
@@ -3316,12 +3346,172 @@ TEST(SettingsFormTest, a_field_under_the_buttons_cannot_be_pressed)
     EXPECT_FALSE(form.release(center_x(r), form.footer_rect().y + 1));
 }
 
-TEST(SettingsFormTest, the_smallest_window_has_room_for_the_sections)
+TEST(SettingsFormTest, the_smallest_window_is_lower_than_the_form)
 {
     const SettingsForm form = make();
     EXPECT_LE(form.min_height(), form.form_height());
-    EXPECT_GE(form.min_height(), static_cast<int>(SettingsForm::section_count) *
-                                         SettingsForm::Metrics().row_height);
+    EXPECT_GE(form.min_height(), SettingsForm::Metrics().row_height);
+}
+
+TEST(SettingsFormSectionTest, a_low_window_scrolls_the_panel_with_the_wheel)
+{
+    SettingsForm form = make();
+    using Section = SettingsForm::Section;
+    form.resize(500, form.min_height());
+    ASSERT_GT(form.max_sidebar_scroll(), 0);
+    // the last section is under the window until the panel is scrolled
+    const Rect last = form.section_rect(Section::Plugins);
+    EXPECT_GT(last.y + last.height, form.sidebar_rect().height);
+
+    EXPECT_EQ(form.sidebar_thumb().y, 0);
+    EXPECT_GT(form.sidebar_thumb().height, 0);
+    EXPECT_TRUE(form.wheel(1, 2));
+    EXPECT_GT(form.sidebar_scroll(), 0);
+    EXPECT_GT(form.sidebar_thumb().y, 0);
+    while (form.wheel(1, 2)) {}
+    const Rect scrolled = form.section_rect(Section::Plugins);
+    EXPECT_LE(scrolled.y + scrolled.height, form.sidebar_rect().height);
+    while (form.wheel(-1, 2)) {}
+    EXPECT_EQ(form.sidebar_scroll(), 0);
+    EXPECT_FALSE(form.wheel(-1, 2));
+}
+
+TEST(SettingsFormSectionTest, a_panel_that_fits_has_no_scroll_bar)
+{
+    SettingsForm form = make();
+    form.resize(500, 2000);
+    EXPECT_EQ(form.max_sidebar_scroll(), 0);
+    EXPECT_EQ(form.sidebar_thumb().height, 0);
+    EXPECT_FALSE(form.wheel(1, 2));
+}
+
+TEST(SettingsFormSectionTest, the_wheel_beside_the_panel_scrolls_the_form)
+{
+    SettingsForm form = make();
+    form.set_section(SettingsForm::Section::Appearance);
+    form.resize(500, form.min_height());
+    ASSERT_GT(form.max_sidebar_scroll(), 0);
+    EXPECT_TRUE(form.wheel(1, form.sidebar_rect().width + 5));
+    EXPECT_EQ(form.sidebar_scroll(), 0);
+}
+
+TEST(SettingsFormSectionTest, a_section_in_a_scrolled_panel_can_be_clicked)
+{
+    SettingsForm form = make();
+    using Section = SettingsForm::Section;
+    form.resize(500, form.min_height());
+    while (form.wheel(1, 2)) {}
+    EXPECT_TRUE(click(form, form.section_rect(Section::Plugins)));
+    EXPECT_EQ(form.section(), Section::Plugins);
+}
+
+TEST(SettingsFormSectionTest, the_panel_follows_the_section_in_a_low_window)
+{
+    SettingsForm form = make();
+    using Section = SettingsForm::Section;
+    form.resize(500, form.min_height());
+    form.set_section(Section::Plugins);
+    const Rect r = form.section_rect(Section::Plugins);
+    EXPECT_GE(r.y, 0);
+    EXPECT_LE(r.y + r.height, form.sidebar_rect().height);
+    form.set_section(Section::Appearance);
+    EXPECT_EQ(form.sidebar_scroll(), 0);
+}
+
+TEST(SettingsFormSectionTest, shift_tab_at_the_first_field_goes_to_the_panel)
+{
+    SettingsForm form = make();
+    using Section = SettingsForm::Section;
+    form.set_section(Section::Appearance);
+    ASSERT_EQ(form.focus(),
+              SettingsForm::section_fields(Section::Appearance).front());
+    EXPECT_FALSE(form.sidebar_focused());
+    EXPECT_TRUE(form.key(Key::BackTab));
+    EXPECT_TRUE(form.sidebar_focused());
+    // Down and Up change the section, the panel keeps the keyboard
+    EXPECT_TRUE(form.key(Key::Down));
+    EXPECT_EQ(form.section(), Section::Fonts);
+    EXPECT_TRUE(form.sidebar_focused());
+    EXPECT_TRUE(form.key(Key::Up));
+    EXPECT_EQ(form.section(), Section::Appearance);
+    EXPECT_TRUE(form.key(Key::Up)); // round to the last one
+    EXPECT_EQ(form.section(), Section::Plugins);
+    EXPECT_TRUE(form.sidebar_focused());
+}
+
+TEST(SettingsFormSectionTest, tab_at_the_last_field_goes_to_the_panel_and_back)
+{
+    SettingsForm form = make();
+    using Section = SettingsForm::Section;
+    form.set_section(Section::Security);
+    focus_on(form, SettingsForm::section_fields(Section::Security).back());
+    EXPECT_TRUE(form.key(Key::Tab));
+    EXPECT_TRUE(form.sidebar_focused());
+    EXPECT_TRUE(form.key(Key::Tab));
+    EXPECT_FALSE(form.sidebar_focused());
+    EXPECT_EQ(form.focus(),
+              SettingsForm::section_fields(Section::Security).front());
+}
+
+TEST(SettingsFormSectionTest, on_the_panel_return_and_right_go_to_the_fields)
+{
+    for (const Key leave : {Key::Return, Key::Right, Key::Tab}) {
+        SettingsForm form = make();
+        form.set_section(SettingsForm::Section::Appearance);
+        form.key(Key::BackTab);
+        ASSERT_TRUE(form.sidebar_focused());
+        EXPECT_TRUE(form.key(leave));
+        EXPECT_FALSE(form.sidebar_focused());
+        EXPECT_EQ(form.result(), SettingsForm::Result::Editing);
+    }
+}
+
+TEST(SettingsFormSectionTest, on_the_panel_shift_tab_goes_to_the_last_field)
+{
+    SettingsForm form = make();
+    using Section = SettingsForm::Section;
+    form.set_section(Section::Appearance);
+    form.key(Key::BackTab);
+    EXPECT_TRUE(form.key(Key::BackTab));
+    EXPECT_FALSE(form.sidebar_focused());
+    EXPECT_EQ(form.focus(),
+              SettingsForm::section_fields(Section::Appearance).back());
+}
+
+TEST(SettingsFormSectionTest, on_the_panel_home_end_and_escape)
+{
+    SettingsForm form = make();
+    using Section = SettingsForm::Section;
+    form.set_section(Section::Appearance);
+    form.key(Key::BackTab);
+    EXPECT_TRUE(form.key(Key::End));
+    EXPECT_EQ(form.section(), Section::Plugins);
+    EXPECT_TRUE(form.key(Key::Home));
+    EXPECT_EQ(form.section(), Section::Appearance);
+    EXPECT_FALSE(form.key(Key::Home));
+    EXPECT_TRUE(form.key(Key::Escape));
+    EXPECT_EQ(form.result(), SettingsForm::Result::Cancelled);
+}
+
+TEST(SettingsFormSectionTest, typing_on_the_panel_changes_no_field)
+{
+    SettingsForm form = make();
+    form.set_section(SettingsForm::Section::Fonts);
+    const std::string before = form.text(form.focus());
+    form.key(Key::BackTab);
+    ASSERT_TRUE(form.sidebar_focused());
+    EXPECT_FALSE(form.type("x"));
+    EXPECT_EQ(form.text(form.focus()), before);
+}
+
+TEST(SettingsFormSectionTest, a_click_takes_the_keyboard_from_the_panel)
+{
+    SettingsForm form = make();
+    form.set_section(SettingsForm::Section::Appearance);
+    form.key(Key::BackTab);
+    ASSERT_TRUE(form.sidebar_focused());
+    click(form, form.field_rect(Field::ClockFormat));
+    EXPECT_FALSE(form.sidebar_focused());
 }
 
 // The switches of the panel, of the lock and of the programs

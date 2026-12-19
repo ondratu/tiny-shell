@@ -20,7 +20,9 @@ shows their icons.
 the left; a field with `‹ ›` goes through its values with the arrows or a
 click, and **Edit…** opens a page of its own. **Save** (Return) writes your
 changes and most of them take effect at once; **Cancel** (Escape) writes
-nothing.
+nothing. From the keyboard, Shift+Tab at the first field (or Ctrl+Page Up and
+Ctrl+Page Down anywhere) moves to the sections; Up and Down choose one, Tab or
+Return goes back to the fields. The list of sections scrolls in a low window.
 
 | Section | What it sets |
 | ------- | ------------ |
