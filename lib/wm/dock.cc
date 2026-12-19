@@ -848,9 +848,10 @@ void Dock::remove_extra(int id)
 
 const DockIcon* Dock::extra_icon(int id) const
 {
-    const auto found = std::find_if(
-            icons.begin(), icons.end(),
-            [id](const DockIcon* icon) { return icon->get_extra() == id; });
+    const auto found = std::find_if(icons.begin(), icons.end(),
+                                    [id](const DockIcon* candidate) {
+                                        return candidate->get_extra() == id;
+                                    });
     return found == icons.end() ? nullptr : *found;
 }
 
