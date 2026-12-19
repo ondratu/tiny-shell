@@ -93,8 +93,9 @@ an icon stands for each of its windows.
   the window instead (Click on active in `tiny-settings`).
 - Drag a favorite to move it; Escape cancels.
 - The right button opens the menu: **New Window**, the actions of the
-  application (such as "New Private Window"), **All Windows**, **Add to
-  Favorites** or **Remove from Favorites**, and **Close Window**.
+  application (such as "New Private Window"), **All Windows**, **Minimize
+  Window** (**Minimize All Windows**), **Add to Favorites** or **Remove from
+  Favorites**, and **Close Window**.
 
 After the applications come the icons of [plugins](plugins.md), such as the
 [disks](plugins.md#the-removable-media) that are plugged in.

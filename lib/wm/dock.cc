@@ -1025,6 +1025,13 @@ void Dock::open_menu(const std::string& app_id, std::vector<Window*> windows,
     if (runs) {
         item(Item::Windows, "All Windows \xE2\x80\xBA");
     }
+    if (std::any_of(menu_windows.begin(), menu_windows.end(),
+                    [](const Window* w) {
+                        return !w->get_minimized() && w->is_minimizable();
+                    })) {
+        item(Item::Minimize, menu_windows.size() == 1 ? "Minimize Window"
+                                                      : "Minimize All Windows");
+    }
     if (!app_id.empty()) {
         item(Item::Favorite, is_favorite(app_id) ? "Remove from Favorites"
                                                  : "Add to Favorites");
@@ -1090,6 +1097,13 @@ void Dock::choose(size_t index)
         case Item::Favorite:
             if (on_toggle_favorite) {
                 on_toggle_favorite(app);
+            }
+            break;
+        case Item::Minimize:
+            for (Window* hidden : windows) {
+                if (contains(hidden) && hidden->is_minimizable()) {
+                    hidden->minimize();
+                }
             }
             break;
         case Item::Close:

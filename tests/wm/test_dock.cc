@@ -1668,7 +1668,7 @@ TEST_F(DockFavoritesTest, the_menu_of_another_window_adds_it)
 
     EXPECT_EQ(menu_texts(dock.get_menu()),
               (Strings{"New Window", "All Windows \xE2\x80\xBA",
-                       "Add to Favorites", "Close Window"}));
+                       "Minimize Window", "Add to Favorites", "Close Window"}));
 }
 
 TEST_F(DockFavoritesTest, the_menu_is_above_the_icon)
@@ -1692,7 +1692,8 @@ TEST_F(DockFavoritesTest, a_window_of_unknown_application_has_no_launcher_items)
     right_click(icon_at(0));
 
     EXPECT_EQ(menu_texts(dock.get_menu()),
-              (Strings{"All Windows \xE2\x80\xBA", "Close Window"}));
+              (Strings{"All Windows \xE2\x80\xBA", "Minimize Window",
+                       "Close Window"}));
 }
 
 TEST_F(DockFavoritesTest, the_icons_are_made_when_the_dock_is_realized_later)
@@ -1930,7 +1931,8 @@ TEST_F(DockGroupsTest,
 
     EXPECT_EQ(menu_texts(dock.get_menu()),
               (Strings{"New Window", "All Windows \xE2\x80\xBA",
-                       "Remove from Favorites", "Close All Windows"}));
+                       "Minimize All Windows", "Remove from Favorites",
+                       "Close All Windows"}));
 }
 
 TEST_F(DockGroupsTest, all_windows_opens_a_submenu_with_their_titles)
@@ -2053,6 +2055,69 @@ TEST_F(DockGroupsTest, a_closed_window_closes_the_menu)
     EXPECT_EQ(attributes_of(dock.get_menu()).map_state, IsUnmapped);
 }
 
+TEST_F(DockGroupsTest, minimize_window_hides_the_window)
+{
+    FakeClient c;
+    WmWindow* w = manage_app(c, "a.desktop");
+    add(w);
+
+    right_click(icon_at(0));
+    ASSERT_EQ(menu_texts(dock.get_menu())[2], "Minimize Window");
+    click_item(dock.get_menu(), 2);
+
+    EXPECT_TRUE(w->get_minimized());
+    EXPECT_EQ(attributes_of(dock.get_menu()).map_state, IsUnmapped);
+}
+
+TEST_F(DockGroupsTest, minimize_all_windows_hides_every_window)
+{
+    FakeClient c1;
+    FakeClient c2;
+    WmWindow* first = manage_app(c1, "a.desktop");
+    WmWindow* second = manage_app(c2, "a.desktop");
+    add(first);
+    add(second);
+
+    right_click(icon_at(0));
+    ASSERT_EQ(menu_texts(dock.get_menu())[2], "Minimize All Windows");
+    click_item(dock.get_menu(), 2);
+
+    EXPECT_TRUE(first->get_minimized());
+    EXPECT_TRUE(second->get_minimized());
+}
+
+TEST_F(DockGroupsTest, there_is_nothing_to_minimize_when_all_are_minimized)
+{
+    FakeClient c;
+    WmWindow* w = manage_app(c, "a.desktop");
+    add(w);
+    w->minimize();
+
+    right_click(icon_at(0));
+
+    for (const std::string& text : menu_texts(dock.get_menu())) {
+        EXPECT_EQ(text.find("Minimize"), std::string::npos) << text;
+    }
+}
+
+TEST_F(DockGroupsTest, minimize_all_windows_leaves_the_minimized_ones)
+{
+    FakeClient c1;
+    FakeClient c2;
+    WmWindow* first = manage_app(c1, "a.desktop");
+    WmWindow* second = manage_app(c2, "a.desktop");
+    add(first);
+    add(second);
+    first->minimize();
+
+    right_click(icon_at(0));
+    ASSERT_EQ(menu_texts(dock.get_menu())[2], "Minimize All Windows");
+    click_item(dock.get_menu(), 2);
+
+    EXPECT_TRUE(first->get_minimized());
+    EXPECT_TRUE(second->get_minimized());
+}
+
 TEST_F(DockGroupsTest, close_window_asks_the_window_to_close)
 {
     FakeClient c;
@@ -2113,7 +2178,7 @@ TEST_F(DockGroupsTest, the_menu_can_be_opened_at_the_pointer)
     EXPECT_EQ(menu.y, 200);
     EXPECT_EQ(menu_texts(dock.get_menu()),
               (Strings{"New Window", "All Windows \xE2\x80\xBA",
-                       "Add to Favorites", "Close Window"}));
+                       "Minimize Window", "Add to Favorites", "Close Window"}));
 }
 
 TEST_F(DockGroupsTest,
