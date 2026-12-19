@@ -1,0 +1,3 @@
+Battery state: absent, 0% remaining, unknown life estimate
+AC adapter state: not known
+Performance adjustment mode: invalid (3072 MHz)

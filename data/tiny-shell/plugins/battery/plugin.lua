@@ -74,19 +74,10 @@ local function read_freebsd(done)
         end)
 end
 
--- OpenBSD: apm prints "Battery state: high, 85% remaining, ..." and
--- "AC adapter state: connected"
+-- OpenBSD: apm
 local function read_openbsd(done)
     tiny.exec({"apm"}, function(result)
-        local percent = tonumber(result.stdout:match("(%d+)%% remaining"))
-        if not result.ok or not percent then
-            return done(nil)
-        end
-        local kind = "discharging"
-        if result.stdout:find("AC adapter state: connected", 1, true) then
-            kind = percent >= 100 and "full" or "charging"
-        end
-        done({percent = percent, state = kind})
+        done(result.ok and require("openbsd").parse(result.stdout) or nil)
     end)
 end
 

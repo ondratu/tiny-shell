@@ -1,0 +1,3 @@
+Battery state: high, 85% remaining, 120 minutes life estimate
+AC adapter state: not connected
+Performance adjustment mode: auto (1800 MHz)
