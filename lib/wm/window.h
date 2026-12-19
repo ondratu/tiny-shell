@@ -683,7 +683,8 @@ class Window {
     tiny::Signal on_modal; //!< The modal state changed
     //! `skip_taskbar()` may have changed (the dock entry comes or goes)
     tiny::Signal on_skip_taskbar;
-    //! The layer (above, below) changed; the manager restacks the windows
+    //! The layer (above, below, full screen) changed; the manager restacks
+    //! the windows
     tiny::Signal on_layer;
     //! `demands_attention()` changed (the dock marks the icon)
     tiny::Signal on_attention;

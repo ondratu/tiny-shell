@@ -628,6 +628,8 @@ void Window::set_maximized(bool maximized)
 
 void Window::set_fullscreen(bool fullscreen_arg)
 {
+    const bool changed = fullscreen_arg !=
+                         static_cast<bool>(wm_states & WMState::FULLSCREEN);
     if (fullscreen_arg) {
         wm_states |= WMState::FULLSCREEN;
     } else {
@@ -640,6 +642,9 @@ void Window::set_fullscreen(bool fullscreen_arg)
 
     publish_wm_states();
     publish_frame_extents();
+    if (changed) { // a full screen window is a layer of its own
+        on_layer(nullptr, XEvent());
+    }
 }
 
 //! Set or clear a flag of `_NET_WM_STATE`; true when it changed

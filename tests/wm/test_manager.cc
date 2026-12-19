@@ -6690,6 +6690,77 @@ TEST_F(ManagerTest, a_fullscreen_window_is_over_a_window_above_and_the_panel)
                               full_frame));
 }
 
+TEST_F(ManagerTest, a_focused_window_that_goes_fullscreen_covers_a_window_above)
+{
+    start();
+    FakeClient& above = add_client(false);
+    above.set_state({dsp()._NET_WM_STATE_ABOVE});
+    above.map();
+    run_loop();
+    pump_events();
+    const FakeClient& full = add_client(); // it takes the focus
+    run_loop();
+    pump_events();
+
+    request(full.window, dsp()._NET_WM_STATE, tiny::Display::_NET_WM_STATE_ADD,
+            static_cast<long>(dsp()._NET_WM_STATE_FULLSCREEN));
+    run_loop();
+    pump_events();
+
+    ASSERT_TRUE(manager->wm_windows[full.window]->is_fullscreen());
+    ASSERT_EQ(manager->active, manager->wm_windows[full.window]);
+    EXPECT_TRUE(stacked_under(manager->wm_windows[above.window]->frame(),
+                              manager->wm_windows[full.window]->frame()));
+}
+
+TEST_F(ManagerTest, a_window_back_from_fullscreen_is_under_a_window_above)
+{
+    start();
+    FakeClient& above = add_client(false);
+    above.set_state({dsp()._NET_WM_STATE_ABOVE});
+    above.map();
+    const FakeClient& full = add_client();
+    run_loop();
+    pump_events();
+    auto* window = manager->wm_windows[full.window];
+    window->fullscreen(true);
+
+    window->fullscreen(false);
+
+    EXPECT_TRUE(stacked_under(window->frame(),
+                              manager->wm_windows[above.window]->frame()));
+    EXPECT_TRUE(stacked_under(window->frame(), manager->wm_panel.get_window()));
+}
+
+TEST_F(ManagerTest, a_dialog_stays_over_its_window_that_goes_fullscreen)
+{
+    start();
+    FakeClient& above = add_client(false);
+    above.set_state({dsp()._NET_WM_STATE_ABOVE});
+    above.map();
+    const FakeClient& parent = add_client();
+    run_loop();
+    pump_events();
+    FakeClient& dialog = add_client(false);
+    dialog.set_transient_for(parent.window);
+    dialog.map();
+    run_loop();
+    pump_events();
+
+    request(parent.window, dsp()._NET_WM_STATE,
+            tiny::Display::_NET_WM_STATE_ADD,
+            static_cast<long>(dsp()._NET_WM_STATE_FULLSCREEN));
+    run_loop();
+    pump_events();
+
+    ASSERT_TRUE(manager->wm_windows[parent.window]->is_fullscreen());
+    const ::Window dialog_frame = manager->wm_windows[dialog.window]->frame();
+    EXPECT_TRUE(stacked_under(manager->wm_windows[parent.window]->frame(),
+                              dialog_frame));
+    EXPECT_TRUE(stacked_under(manager->wm_windows[above.window]->frame(),
+                              dialog_frame));
+}
+
 TEST_F(ManagerTest, the_dock_of_a_client_is_over_the_normal_windows)
 {
     start();
