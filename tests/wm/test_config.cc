@@ -1145,6 +1145,33 @@ TEST(ConfigTest, the_choices_of_the_click_start_with_the_default)
     EXPECT_FALSE(tiny::wm::valid_dock_click_choice("close"));
 }
 
+TEST(ConfigTest, the_dock_has_no_icon_of_the_desktop_by_default)
+{
+    EXPECT_FALSE(Config().dock_show_desktop);
+    EXPECT_FALSE(parse_config({}).dock_show_desktop);
+}
+
+TEST(ConfigTest, reads_the_icon_of_the_desktop)
+{
+    EXPECT_TRUE(parse_config({{"a", "[dock]\nshow_desktop = yes\n"}})
+                        .dock_show_desktop);
+    EXPECT_FALSE(parse_config({{"a", "[dock]\nshow_desktop = yes\n"},
+                               {"b", "[dock]\nshow_desktop = no\n"}})
+                         .dock_show_desktop);
+}
+
+TEST(ConfigTest, a_wrong_icon_of_the_desktop_is_a_problem)
+{
+    Strings problems;
+
+    const Config c =
+            parse_config({{"a", "[dock]\nshow_desktop = maybe\n"}}, &problems);
+
+    EXPECT_FALSE(c.dock_show_desktop);
+    ASSERT_EQ(problems.size(), 1u);
+    EXPECT_NE(problems[0].find("show_desktop"), std::string::npos);
+}
+
 TEST(ConfigTest, the_hot_corner_does_nothing_by_default)
 {
     EXPECT_EQ(Config().hot_corner, "");

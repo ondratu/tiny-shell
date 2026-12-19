@@ -86,6 +86,7 @@ namespace tiny::wm {
  * [dock]
  * mode = autohide
  * click_active = minimize
+ * show_desktop = no
  * favorites = firefox.desktop;org.gnome.Nautilus.desktop
  *
  * [plugin.weather]
@@ -151,6 +152,9 @@ struct Config {
     //! [dock] click_active: minimize (the default; a click on the icon of an
     //! application with one window that has the focus hides it) or focus
     DockClick dock_click = DockClick::Minimize;
+    //! [dock] show_desktop: an icon in the dock that hides all the windows
+    //! and brings them back (yes or no)
+    bool dock_show_desktop = false;
     std::string
             lock_checker; //!< [lock] checker: path of unix_chkpwd, "" is searched
     std::string

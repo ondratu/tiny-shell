@@ -946,6 +946,13 @@ void apply(const Ini& ini, const std::string& name, Config& config,
             problem("[dock] bar must be full, half or none");
         }
     }
+    if (const auto value = ini.get("dock", "show_desktop")) {
+        if (*value == "yes" || *value == "no") {
+            config.dock_show_desktop = *value == "yes";
+        } else {
+            problem("[dock] show_desktop must be yes or no");
+        }
+    }
     if (const auto value = ini.get("dock", "click_active")) {
         if (const auto click = parse_dock_click(*value)) {
             config.dock_click = *click;
