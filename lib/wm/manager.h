@@ -384,6 +384,10 @@ class Manager : public tiny::Object {
     //! `Dock::set_click`
     void set_dock_click(DockClick click);
 
+    //! The icon in the dock that hides all the windows and brings them back
+    //! (the same as Super + D), or no icon
+    void set_dock_show_desktop(bool show);
+
     /**
      * @short Which monitors the shell uses, see `[monitors]` of the
      * configuration.
@@ -522,6 +526,9 @@ class Manager : public tiny::Object {
 
     //! Write `_NET_SHOWING_DESKTOP` on the root window
     void publish_showing_desktop();
+
+    //! What the icon of the dock for the desktop shows
+    DockExtra desktop_look() const;
 
     //! Remove what `set_supported` and `publish_clients` put on the root
     void clear_published();
@@ -989,7 +996,8 @@ class Manager : public tiny::Object {
     bool switcher_grabbed = false; //!< the keyboard is ours for the switcher
     //! Is Alt held (a test replaces it)
     std::function<bool()> is_alt_down;
-    bool showing_desktop = false;         //!< see `show_desktop()`
+    bool showing_desktop = false; //!< see `show_desktop()`
+    int desktop_icon = 0; //!< the icon in the dock that does it, 0 for none
     std::vector<::Window> desktop_hidden; //!< clients that it minimized
     unsigned long last_user_time = 0; //!< of the last user action we know of
     bool has_user_time = false;

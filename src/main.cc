@@ -330,6 +330,9 @@ void apply_config(tiny::wm::Manager& manager, tiny::plugin::PluginHost& plugins,
     if (old == nullptr || old->dock_bar != config.dock_bar) {
         manager.set_dock_bar(config.dock_bar);
     }
+    if (old == nullptr || old->dock_show_desktop != config.dock_show_desktop) {
+        manager.set_dock_show_desktop(config.dock_show_desktop);
+    }
     if (old == nullptr || old->dock_click != config.dock_click) {
         manager.set_dock_click(config.dock_click);
     }

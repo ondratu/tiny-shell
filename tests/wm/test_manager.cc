@@ -1438,6 +1438,90 @@ TEST_F(ManagerTest, only_the_last_adopted_window_gets_the_focus)
     EXPECT_TRUE(manager->wm_windows[last.window]->is_focused());
 }
 
+TEST_F(ManagerTest, the_dock_has_no_icon_of_the_desktop_by_default)
+{
+    start();
+
+    EXPECT_EQ(manager->get_dock().extra_count(), 0u);
+    EXPECT_EQ(manager->desktop_icon, 0);
+}
+
+TEST_F(ManagerTest,
+       the_icon_of_the_desktop_hides_the_windows_and_brings_them_back)
+{
+    start();
+    const FakeClient& client = add_client();
+    run_loop();
+    pump_events();
+    manager->set_dock_show_desktop(true);
+    pump_events();
+    ASSERT_EQ(manager->get_dock().extra_count(), 1u);
+    const tiny::wm::DockIcon* icon =
+            manager->get_dock().extra_icon(manager->desktop_icon);
+    ASSERT_NE(icon, nullptr);
+
+    send(icon->get_window(), make_event(ButtonRelease));
+    pump_events();
+
+    EXPECT_TRUE(manager->showing_desktop);
+    EXPECT_TRUE(manager->wm_windows[client.window]->get_minimized());
+
+    icon = manager->get_dock().extra_icon(manager->desktop_icon);
+    ASSERT_NE(icon, nullptr);
+    send(icon->get_window(), make_event(ButtonRelease));
+    pump_events();
+
+    EXPECT_FALSE(manager->showing_desktop);
+    EXPECT_FALSE(manager->wm_windows[client.window]->get_minimized());
+}
+
+TEST_F(ManagerTest,
+       the_icon_of_the_desktop_has_a_dot_while_the_windows_are_hidden)
+{
+    start();
+    add_client();
+    run_loop();
+    pump_events();
+    manager->set_dock_show_desktop(true);
+    pump_events();
+    const auto dot = [this] {
+        const tiny::wm::DockIcon* icon =
+                manager->get_dock().extra_icon(manager->desktop_icon);
+        const int size = tiny::wm::shell_theme.dock_dot;
+        const Image img(icon->get_window(), icon->get_width(),
+                        icon->get_height());
+        return img.at((tiny::wm::shell_theme.icon - size) / 2 + size / 2,
+                      tiny::wm::shell_theme.icon +
+                              std::max(0, tiny::wm::shell_theme.dock_border -
+                                                  size - 1) +
+                              size / 2);
+    };
+    const uint32_t without = dot();
+
+    manager->get_actions().run("show-desktop"); // the key does it too
+    pump_events();
+
+    EXPECT_NE(dot(), without);
+    manager->get_actions().run("show-desktop");
+    pump_events();
+    EXPECT_EQ(dot(), without);
+}
+
+TEST_F(ManagerTest, the_icon_of_the_desktop_is_made_once_and_can_be_taken_away)
+{
+    start();
+
+    manager->set_dock_show_desktop(true);
+    manager->set_dock_show_desktop(true);
+    EXPECT_EQ(manager->get_dock().extra_count(), 1u);
+
+    manager->set_dock_show_desktop(false);
+    EXPECT_EQ(manager->get_dock().extra_count(), 0u);
+    EXPECT_EQ(manager->desktop_icon, 0);
+    manager->set_dock_show_desktop(false); // nothing to take away
+    EXPECT_EQ(manager->get_dock().extra_count(), 0u);
+}
+
 TEST_F(ManagerTest, adopted_windows_get_an_icon_in_the_dock)
 {
     add_client();

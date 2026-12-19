@@ -463,6 +463,31 @@ void Manager::set_dock_click(DockClick click)
     wm_dock.set_click(click);
 }
 
+void Manager::set_dock_show_desktop(bool show)
+{
+    if (!show) {
+        if (desktop_icon != 0) {
+            wm_dock.remove_extra(desktop_icon);
+            desktop_icon = 0;
+        }
+        return;
+    }
+    if (desktop_icon == 0) {
+        desktop_icon = wm_dock.add_extra(
+                desktop_look(), [this] { show_desktop(!showing_desktop); },
+                nullptr);
+    }
+}
+
+DockExtra Manager::desktop_look() const
+{
+    DockExtra look;
+    look.icon = "user-desktop";
+    look.title = "Show desktop";
+    look.marked = showing_desktop; // a dot while the windows are hidden
+    return look;
+}
+
 void Manager::restyle_widgets()
 {
     wm_panel.restyle();
@@ -623,6 +648,9 @@ void Manager::publish_showing_desktop()
     XChangeProperty(display, root, tiny::get_display()._NET_SHOWING_DESKTOP,
                     XA_CARDINAL, 32, PropModeReplace,
                     reinterpret_cast<const unsigned char*>(&value), 1);
+    if (desktop_icon != 0) {
+        wm_dock.set_extra(desktop_icon, desktop_look());
+    }
 }
 
 void Manager::toggle_desktop()

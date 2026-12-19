@@ -126,6 +126,9 @@ window can do:
 back; focusing any window brings them back too. A small message at the bottom
 of the screen says what happened. The top left corner of the screen can do the
 same: `[desktop] hot_corner = show-desktop` (Panel & Dock in `tiny-settings`).
+`[dock] show_desktop = yes` puts an icon for it in the dock, for a screen
+without a keyboard (Desktop icon in `tiny-settings`); a dot under it says that
+the windows are hidden.
 
 ## Notifications of programs
 

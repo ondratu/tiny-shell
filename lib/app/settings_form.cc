@@ -97,6 +97,7 @@ constexpr SettingsForm::Field fields[] = {
         SettingsForm::Field::DockStyle,
         SettingsForm::Field::DockBar,
         SettingsForm::Field::DockClick,
+        SettingsForm::Field::DockDesktop,
         SettingsForm::Field::LockStyle,
         SettingsForm::Field::LauncherStyle,
         SettingsForm::Field::SessionAutostart,
@@ -222,6 +223,7 @@ SettingsForm::SettingsForm(const Values& initial,
             TextField(initial.dock_style),
             TextField(initial.dock_bar),
             TextField(initial.dock_click),
+            TextField(initial.dock_desktop),
             TextField(initial.lock_style),
             TextField(initial.launcher_style),
             TextField(initial.session_autostart),
@@ -393,6 +395,7 @@ SettingsForm::Values SettingsForm::values() const
                  text(Field::DockStyle),
                  text(Field::DockBar),
                  text(Field::DockClick),
+                 text(Field::DockDesktop),
                  text(Field::LockStyle),
                  text(Field::LauncherStyle),
                  text(Field::SessionAutostart),
@@ -483,15 +486,11 @@ SettingsForm::section_fields(Section section)
             Field::PanelStyle,    Field::DockStyle, Field::DockBar,
             Field::LauncherStyle, Field::Wallpaper, Field::WallpaperMode,
             Field::CursorTheme,   Field::CursorSize};
-    static const std::vector<Field> panel = {Field::Dock,
-                                             Field::DockClick,
-                                             Field::ClockFormat,
-                                             Field::ClockPosition,
-                                             Field::WeekStart,
-                                             Field::Notifications,
-                                             Field::ApplicationsMenu,
-                                             Field::SystemTray,
-                                             Field::HotCorner};
+    static const std::vector<Field> panel = {
+            Field::Dock,          Field::DockClick,        Field::DockDesktop,
+            Field::ClockFormat,   Field::ClockPosition,    Field::WeekStart,
+            Field::Notifications, Field::ApplicationsMenu, Field::SystemTray,
+            Field::HotCorner};
     static const std::vector<Field> displays = {
             Field::Scale, Field::PrimaryMonitor, Field::SecondaryMonitor,
             Field::MonitorPlacement};
@@ -665,6 +664,9 @@ const char* SettingsForm::hint(Field field)
         case Field::DockClick:
             return "A click on the application that has the focus hides its "
                    "window.";
+        case Field::DockDesktop:
+            return "An icon in the dock hides all the windows; a click on it "
+                   "brings them back.";
         case Field::PrimaryMonitor:
             return "The monitor of the panel and the dock; the numbers are "
                    "on the screens.";
@@ -772,9 +774,9 @@ bool SettingsForm::is_choice(Field field)
            field == Field::Theme || field == Field::LightFrom ||
            field == Field::LightTo || field == Field::PanelStyle ||
            field == Field::DockStyle || field == Field::DockBar ||
-           field == Field::DockClick || field == Field::LockStyle ||
-           field == Field::LauncherStyle || field == Field::PrimaryMonitor ||
-           field == Field::SecondaryMonitor ||
+           field == Field::DockClick || field == Field::DockDesktop ||
+           field == Field::LockStyle || field == Field::LauncherStyle ||
+           field == Field::PrimaryMonitor || field == Field::SecondaryMonitor ||
            field == Field::MonitorPlacement || field == Field::LockDelay ||
            field == Field::DisplayOff || field == Field::DisplayDpms ||
            field == Field::SessionAutostart || field == Field::SessionConfirm ||
@@ -1008,7 +1010,8 @@ wm::XftChoices SettingsForm::choices_of(Field field)
     if (field == Field::DisplayDpms || field == Field::SessionAutostart ||
         field == Field::SessionConfirm || field == Field::KeyboardIndicator ||
         field == Field::SystemTray || field == Field::ApplicationsMenu ||
-        field == Field::LockBeforeSleep || field == Field::Xsettings) {
+        field == Field::LockBeforeSleep || field == Field::Xsettings ||
+        field == Field::DockDesktop) {
         return wm::dpms_choices(); // yes or no
     }
     return field == Field::WallpaperMode ? wm::wallpaper_choices()
@@ -1168,6 +1171,7 @@ std::string SettingsForm::problem(Field field) const
         case Field::ApplicationsMenu:
         case Field::LockBeforeSleep:
         case Field::Xsettings:
+        case Field::DockDesktop:
             return wm::valid_dpms_choice(value)
                            ? ""
                            : "Choose one of the values that are offered.";
@@ -1246,6 +1250,7 @@ SettingsForm::Values SettingsForm::clean_values() const
                  clean(v.dock_style),
                  clean(v.dock_bar),
                  clean(v.dock_click),
+                 clean(v.dock_desktop),
                  clean(v.lock_style),
                  clean(v.launcher_style),
                  clean(v.session_autostart),
@@ -2395,6 +2400,7 @@ bool SettingsForm::act(size_t target, int x, int y)
         case DockStyleField:
         case DockBarField:
         case DockClickField:
+        case DockDesktopField:
         case LockStyleField:
         case LauncherStyleField:
         case SessionAutostartField:
@@ -2596,6 +2602,7 @@ std::string SettingsForm::default_choice(Field field)
             return "yes";
         case Field::SessionConfirm:
         case Field::KeyboardIndicator:
+        case Field::DockDesktop:
             return "no";
         default:
             break;

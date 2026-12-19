@@ -131,6 +131,8 @@ mode = autohide
 # What a click on the icon of the application that has the focus does:
 # minimize (hides its window, when it has one) or focus
 click_active = minimize
+# An icon in the dock that hides all the windows and brings them back
+show_desktop = no
 # The ids of the desktop files of the favorites
 favorites = firefox.desktop;org.gnome.Nautilus.desktop
 ```

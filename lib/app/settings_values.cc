@@ -124,6 +124,7 @@ SettingsForm::Values settings_values(const wm::Config& config,
     v.dock_click = config.dock_click == wm::DockClick::Minimize
                            ? ""
                            : wm::dock_click_name(config.dock_click);
+    v.dock_desktop = yes_no(config.dock_show_desktop);
     v.lock_style = look_value(config.lock_style);
     v.launcher_style = look_value(config.launcher_style);
     v.session_autostart = yes_no(config.session_autostart);
@@ -218,6 +219,7 @@ SettingsChanges settings_changes(const SettingsForm::Values& initial,
     put(&SettingsForm::Values::dock_style, "dock", "style", "auto");
     put(&SettingsForm::Values::dock_bar, "dock", "bar", "full");
     put(&SettingsForm::Values::dock_click, "dock", "click_active", "minimize");
+    put(&SettingsForm::Values::dock_desktop, "dock", "show_desktop");
     put(&SettingsForm::Values::launcher_style, "launcher", "style", "auto");
     put(&SettingsForm::Values::lock_style, "lock", "style", "auto");
     put(&SettingsForm::Values::lock_delay, "lock", "delay", "never");

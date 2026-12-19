@@ -102,11 +102,12 @@ TEST(SettingsValuesTest,
 {
     const Values v = values_of(Config{});
 
-    EXPECT_EQ(v.dock, "");           // auto-hide
-    EXPECT_EQ(v.theme, "");          // dark
-    EXPECT_EQ(v.panel_style, "");    // auto
-    EXPECT_EQ(v.dock_bar, "");       // full
-    EXPECT_EQ(v.dock_click, "");     // minimize
+    EXPECT_EQ(v.dock, "");        // auto-hide
+    EXPECT_EQ(v.theme, "");       // dark
+    EXPECT_EQ(v.panel_style, ""); // auto
+    EXPECT_EQ(v.dock_bar, "");    // full
+    EXPECT_EQ(v.dock_click, "");  // minimize
+    EXPECT_EQ(v.dock_desktop, "no");
     EXPECT_EQ(v.clock_position, ""); // center
     EXPECT_EQ(v.week_start, "");     // Monday
     EXPECT_EQ(v.notifications, "");  // auto
@@ -123,6 +124,7 @@ TEST(SettingsValuesTest, a_choice_that_is_not_the_default_is_named)
     config.panel_style = tiny::Look::Dark;
     config.dock_bar = tiny::wm::DockBar::Half;
     config.dock_click = tiny::wm::DockClick::Focus;
+    config.dock_show_desktop = true;
     config.clock_position = tiny::wm::ClockPosition::Left;
     config.week_start = tiny::wm::WeekStart::Sunday;
     config.notification_count = tiny::wm::NotificationCount::Shown;
@@ -137,6 +139,7 @@ TEST(SettingsValuesTest, a_choice_that_is_not_the_default_is_named)
     EXPECT_EQ(v.panel_style, "dark");
     EXPECT_EQ(v.dock_bar, "half");
     EXPECT_EQ(v.dock_click, "focus");
+    EXPECT_EQ(v.dock_desktop, "yes");
     EXPECT_EQ(v.clock_position, "left");
     EXPECT_EQ(v.week_start, "sunday");
     EXPECT_EQ(v.notifications, "always");
@@ -311,6 +314,16 @@ TEST(SettingsChangesTest, the_first_choice_is_written_with_its_name)
                      "lock.delay=never", "theme.cursor_size=0",
                      "monitors.primary=auto", "monitors.secondary=auto",
                      "monitors.placement=keep", "desktop.hot_corner=off"}));
+}
+
+TEST(SettingsChangesTest, the_icon_of_the_desktop_is_written_as_yes_or_no)
+{
+    const Values before = values_of(Config{});
+    Values after = before;
+    after.dock_desktop = "yes";
+
+    EXPECT_EQ(written(before, after), (Strings{"dock.show_desktop=yes"}));
+    EXPECT_EQ(written(after, before), (Strings{"dock.show_desktop=no"}));
 }
 
 TEST(SettingsChangesTest, the_options_of_xft_are_written_when_they_change)
