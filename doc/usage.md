@@ -91,6 +91,9 @@ an icon stands for each of its windows.
 - A click on the application that has the focus and one window hides the
   window (a click on it brings it back). `[dock] click_active = focus` keeps
   the window instead (Click on active in `tiny-settings`).
+- While an application starts (from the dock, the launcher or the menus), one
+  more dot under its icon changes its color until its window comes, at most
+  10 seconds.
 - Drag a favorite to move it; Escape cancels.
 - The right button opens the menu: **New Window**, the actions of the
   application (such as "New Private Window"), **All Windows**, **Minimize

@@ -62,6 +62,13 @@ inline constexpr std::chrono::milliseconds dock_show_delay{250};
 /// it).
 inline constexpr std::chrono::milliseconds dock_hide_delay{400};
 
+/// How long the dock says that an application starts when no window of it
+/// comes (a program that does not start, or has a window of another class).
+inline constexpr std::chrono::seconds dock_starting_time{10};
+
+/// How often the dot of an application that starts changes its color.
+inline constexpr std::chrono::milliseconds dock_blink_period{400};
+
 /// Whether two rectangles have a pixel in common.
 bool overlaps(const Rect& a, const Rect& b);
 
