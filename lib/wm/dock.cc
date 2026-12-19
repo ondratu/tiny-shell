@@ -151,8 +151,11 @@ void DockIcon::set_events(long mask)
     XGrabButton(display, Button1, AnyModifier, window, false,
                 ButtonPressMask | ButtonReleaseMask | ButtonMotionMask,
                 GrabModeAsync, GrabModeAsync, None, None);
-    XGrabButton(display, Button3, AnyModifier, window, false, ButtonReleaseMask,
-                GrabModeAsync, GrabModeAsync, None, None);
+    for (const unsigned int other : {2u, 3u}) { // Button2, Button3
+        XGrabButton(display, other, AnyModifier, window, false,
+                    ButtonReleaseMask, GrabModeAsync, GrabModeAsync, None,
+                    None);
+    }
 
     connect(ButtonPress, [this](const XEvent& e) { on_button_press(e); });
     connect(MotionNotify, [this](const XEvent& e) { on_motion(e); });
@@ -237,6 +240,10 @@ void DockIcon::handle_release(const XEvent& e, void* data)
 {
     if (e.xbutton.button == Button3) {
         on_menu(this, e);
+        return;
+    }
+    if (e.xbutton.button == Button2) {
+        on_middle(this, e);
         return;
     }
     const bool was_dragging = dragging;
@@ -743,6 +750,12 @@ void Dock::rebuild()
         });
         task_icon->on_menu.connect([this, task_icon](const XEvent& e) {
             show_menu(*task_icon, e.xbutton);
+        });
+        task_icon->on_middle.connect([this, task_icon](const XEvent&) {
+            // another instance, as "New Window" of the menu does
+            if (!task_icon->get_app_id().empty() && on_launch) {
+                on_launch(task_icon->get_app_id());
+            }
         });
         task_icon->on_drag = [this](const DockIcon& dragged, int x_root) {
             drag(dragged, x_root);

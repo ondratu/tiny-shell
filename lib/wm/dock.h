@@ -67,7 +67,8 @@ class DockLine : public tiny::Widget {
  * Under the icon there is a dot for every window. A click focuses a window
  * (the next one of the application when one of them has the focus already), a
  * click on the icon of an application that does not run only tells
- * `on_click`. The right button tells `on_menu`. A favorite can be dragged
+ * `on_click`. The right button tells `on_menu`, the middle one `on_middle`.
+ * A favorite can be dragged
  * (see `set_draggable`): the press and a move of more than `wm_dock_drag`
  * start it, the icon is drawn smaller meanwhile, the release ends it and is
  * not a click.
@@ -125,6 +126,9 @@ class DockIcon : public DockButton {
     int get_extra() const { return extra; }
 
     tiny::Signal on_menu;
+
+    //! The middle button was released on the icon (not a click)
+    tiny::Signal on_middle;
 
     /// The icon is dragged: told on every move (the root x of the pointer)
     std::function<void(const DockIcon&, int)> on_drag;
