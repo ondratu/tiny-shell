@@ -390,6 +390,22 @@ TEST_F(DockIconFavoriteTest, the_right_button_tells_the_menu_not_the_click)
     EXPECT_EQ(menu.last_owner, icon.get());
 }
 
+TEST_F(DockIconFavoriteTest, the_middle_button_tells_it_not_the_click)
+{
+    Recorder click;
+    Recorder middle;
+    icon->on_click.connect(click.slot());
+    icon->on_middle.connect(middle.slot());
+    XEvent e = make_event(ButtonRelease);
+    e.xbutton.button = Button2;
+
+    send(icon->get_window(), e);
+
+    EXPECT_EQ(click.calls, 0);
+    EXPECT_EQ(middle.calls, 1);
+    EXPECT_EQ(middle.last_owner, icon.get());
+}
+
 TEST_F(DockIconFavoriteTest, draws_its_icon)
 {
     if (pixmap == None) {
@@ -1235,6 +1251,14 @@ class DockFavoritesTest : public DockTest {
         pump_events();
     }
 
+    void middle_click(::Window icon)
+    {
+        XEvent e = make_event(ButtonRelease);
+        e.xbutton.button = Button2;
+        send(icon, e);
+        pump_events();
+    }
+
     WmWindow* manage_app(FakeClient& c, const std::string& app)
     {
         WmWindow* w = manage(c);
@@ -1352,6 +1376,61 @@ TEST_F(DockFavoritesTest, a_click_on_a_favorite_that_runs_does_not_launch_it)
     dock.on_launch = [&launched](const std::string&) { ++launched; };
 
     send(icon_at(0), make_event(ButtonRelease));
+
+    EXPECT_EQ(launched, 0);
+}
+
+TEST_F(DockFavoritesTest, the_middle_button_launches_a_favorite_that_runs)
+{
+    set({"a.desktop"});
+    FakeClient c;
+    add(manage_app(c, "a.desktop"));
+    Strings launched;
+    dock.on_launch = [&launched](const std::string& id) {
+        launched.push_back(id);
+    };
+
+    middle_click(icon_at(0));
+
+    EXPECT_EQ(launched, (Strings{"a.desktop"}));
+}
+
+TEST_F(DockFavoritesTest,
+       the_middle_button_starts_a_favorite_that_is_not_running)
+{
+    set({"a.desktop", "b.desktop"});
+    Strings launched;
+    dock.on_launch = [&launched](const std::string& id) {
+        launched.push_back(id);
+    };
+
+    middle_click(icon_at(1));
+
+    EXPECT_EQ(launched, (Strings{"b.desktop"}));
+}
+
+TEST_F(DockFavoritesTest, the_middle_button_does_not_focus_the_window)
+{
+    FakeClient c;
+    WmWindow* w = manage_app(c, "a.desktop");
+    add(w);
+    ASSERT_FALSE(w->is_focused());
+    dock.on_launch = [](const std::string&) {};
+
+    middle_click(icon_at(0));
+
+    EXPECT_FALSE(w->is_focused());
+}
+
+TEST_F(DockFavoritesTest,
+       the_middle_button_on_an_unknown_application_is_ignored)
+{
+    FakeClient c;
+    add(manage(c)); // no application id
+    int launched = 0;
+    dock.on_launch = [&launched](const std::string&) { ++launched; };
+
+    middle_click(icon_at(0));
 
     EXPECT_EQ(launched, 0);
 }
@@ -2263,6 +2342,18 @@ TEST_F(DockExtraTest, a_click_on_the_icon_tells_the_plugin)
     send(icon_at(0), make_event(ButtonRelease));
 
     EXPECT_EQ(clicks, 1);
+}
+
+TEST_F(DockExtraTest, the_middle_button_does_not_click_the_icon_of_a_plugin)
+{
+    make(look());
+    int launched = 0;
+    dock.on_launch = [&launched](const std::string&) { ++launched; };
+
+    middle_click(icon_at(0));
+
+    EXPECT_EQ(clicks, 0);
+    EXPECT_EQ(launched, 0);
 }
 
 TEST_F(DockExtraTest, the_right_button_opens_the_items_of_the_plugin)

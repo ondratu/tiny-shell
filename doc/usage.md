@@ -86,7 +86,8 @@ The dock has one icon for every application, the favorites first; a dot under
 an icon stands for each of its windows.
 
 - A click starts a favorite, or focuses the window of a running application;
-  the next click goes to its next window.
+  the next click goes to its next window. The middle button starts another
+  instance of the application, the same as **New Window** in the menu.
 - Drag a favorite to move it; Escape cancels.
 - The right button opens the menu: **New Window**, the actions of the
   application (such as "New Private Window"), **All Windows**, **Add to
