@@ -2701,6 +2701,20 @@ TEST_F(WindowTest, the_layer_and_taskbar_changes_are_reported_only_once)
     EXPECT_EQ(taskbar.calls, 1);
 }
 
+TEST_F(WindowTest, a_change_of_the_full_screen_is_a_change_of_the_layer)
+{
+    auto window = manage();
+    Recorder layer;
+    window->on_layer.connect(layer.slot());
+
+    window->set_fullscreen(true);
+    window->set_fullscreen(true);
+    EXPECT_EQ(layer.calls, 1);
+
+    window->set_fullscreen(false);
+    EXPECT_EQ(layer.calls, 2);
+}
+
 TEST_F(WindowTest, focusing_the_window_clears_the_demand_for_attention)
 {
     client.map();
