@@ -458,6 +458,11 @@ void Manager::set_dock_bar(DockBar bar)
     wm_dock.set_bar(bar);
 }
 
+void Manager::set_dock_click(DockClick click)
+{
+    wm_dock.set_click(click);
+}
+
 void Manager::restyle_widgets()
 {
     wm_panel.restyle();

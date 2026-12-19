@@ -106,6 +106,7 @@ TEST(SettingsValuesTest,
     EXPECT_EQ(v.theme, "");          // dark
     EXPECT_EQ(v.panel_style, "");    // auto
     EXPECT_EQ(v.dock_bar, "");       // full
+    EXPECT_EQ(v.dock_click, "");     // minimize
     EXPECT_EQ(v.clock_position, ""); // center
     EXPECT_EQ(v.week_start, "");     // Monday
     EXPECT_EQ(v.notifications, "");  // auto
@@ -121,6 +122,7 @@ TEST(SettingsValuesTest, a_choice_that_is_not_the_default_is_named)
     config.style = tiny::Variant::Light;
     config.panel_style = tiny::Look::Dark;
     config.dock_bar = tiny::wm::DockBar::Half;
+    config.dock_click = tiny::wm::DockClick::Focus;
     config.clock_position = tiny::wm::ClockPosition::Left;
     config.week_start = tiny::wm::WeekStart::Sunday;
     config.notification_count = tiny::wm::NotificationCount::Shown;
@@ -134,6 +136,7 @@ TEST(SettingsValuesTest, a_choice_that_is_not_the_default_is_named)
     EXPECT_EQ(v.theme, "light");
     EXPECT_EQ(v.panel_style, "dark");
     EXPECT_EQ(v.dock_bar, "half");
+    EXPECT_EQ(v.dock_click, "focus");
     EXPECT_EQ(v.clock_position, "left");
     EXPECT_EQ(v.week_start, "sunday");
     EXPECT_EQ(v.notifications, "always");
@@ -281,6 +284,7 @@ TEST(SettingsChangesTest, the_first_choice_is_written_with_its_name)
     before.panel_style = "dark";
     before.dock_style = "dark";
     before.dock_bar = "half";
+    before.dock_click = "focus";
     before.launcher_style = "dark";
     before.lock_style = "dark";
     before.lock_delay = "5";
@@ -293,6 +297,7 @@ TEST(SettingsChangesTest, the_first_choice_is_written_with_its_name)
     after.clock_position = after.week_start = after.notifications = "";
     after.dock = after.theme = after.panel_style = after.dock_style = "";
     after.dock_bar = after.launcher_style = after.lock_style = "";
+    after.dock_click = "";
     after.lock_delay = after.cursor_size = after.primary_monitor = "";
     after.secondary_monitor = after.monitor_placement = after.hot_corner = "";
 
@@ -301,7 +306,8 @@ TEST(SettingsChangesTest, the_first_choice_is_written_with_its_name)
             (Strings{"panel.clock_position=center", "panel.week_start=monday",
                      "panel.notifications=auto", "dock.mode=autohide",
                      "theme.style=dark", "panel.style=auto", "dock.style=auto",
-                     "dock.bar=full", "launcher.style=auto", "lock.style=auto",
+                     "dock.bar=full", "dock.click_active=minimize",
+                     "launcher.style=auto", "lock.style=auto",
                      "lock.delay=never", "theme.cursor_size=0",
                      "monitors.primary=auto", "monitors.secondary=auto",
                      "monitors.placement=keep", "desktop.hot_corner=off"}));

@@ -40,6 +40,19 @@ std::optional<DockBar> parse_dock_bar(const std::string& text);
 /// The text a setting has for the bar.
 const char* dock_bar_name(DockBar bar);
 
+/// What a click on the icon of the application that has the focus does.
+enum class DockClick {
+    Minimize, //!< an application with one window hides it (the default)
+    Focus     //!< the window only stays focused
+};
+
+/// The click from the text of a setting: "minimize" or "focus" (the case is
+/// ignored); nothing for any other text.
+std::optional<DockClick> parse_dock_click(const std::string& text);
+
+/// The text a setting has for the click.
+const char* dock_click_name(DockClick click);
+
 /// How long the pointer must stay at the bottom edge of the screen before a
 /// hidden dock shows (a pointer that only passes does not show it).
 inline constexpr std::chrono::milliseconds dock_show_delay{250};

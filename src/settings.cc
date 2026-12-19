@@ -1070,6 +1070,7 @@ class SettingsApp : public tiny::XftWindow {
                     {SettingsForm::Field::PanelStyle, "Panel"},
                     {SettingsForm::Field::DockStyle, "Dock"},
                     {SettingsForm::Field::DockBar, "Dock bar"},
+                    {SettingsForm::Field::DockClick, "Click on active"},
                     {SettingsForm::Field::LauncherStyle, "Launcher"},
                     {SettingsForm::Field::LockStyle, "Lock style"},
                     {SettingsForm::Field::SessionAutostart, "Autostart"},

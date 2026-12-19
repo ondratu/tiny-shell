@@ -128,6 +128,9 @@ style = auto
 bar = full
 # autohide, on or off
 mode = autohide
+# What a click on the icon of the application that has the focus does:
+# minimize (hides its window, when it has one) or focus
+click_active = minimize
 # The ids of the desktop files of the favorites
 favorites = firefox.desktop;org.gnome.Nautilus.desktop
 ```

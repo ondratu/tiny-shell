@@ -85,6 +85,7 @@ namespace tiny::wm {
  *
  * [dock]
  * mode = autohide
+ * click_active = minimize
  * favorites = firefox.desktop;org.gnome.Nautilus.desktop
  *
  * [plugin.weather]
@@ -147,6 +148,9 @@ struct Config {
     //! [dock] bar: full (the default), half (the bar as high as a half of the
     //! dock with the icons sticking out above it) or none (only the icons)
     DockBar dock_bar = DockBar::Full;
+    //! [dock] click_active: minimize (the default; a click on the icon of an
+    //! application with one window that has the focus hides it) or focus
+    DockClick dock_click = DockClick::Minimize;
     std::string
             lock_checker; //!< [lock] checker: path of unix_chkpwd, "" is searched
     std::string
@@ -365,6 +369,16 @@ XftChoices dock_bar_choices();
 
 //! Whether the text is one of the values of `dock_bar_choices()`
 bool valid_dock_bar_choice(const std::string& text);
+
+/**
+ * @short The values that `[dock] click_active` can have: "" (minimize, the
+ * default) and focus, with the names a form shows.
+ */
+XftChoices dock_click_choices();
+
+//! Whether the text is "minimize" or one of the values of
+//! `dock_click_choices()`
+bool valid_dock_click_choice(const std::string& text);
 
 /**
  * @short The values that `[desktop] hot_corner` can have: "" (nothing, the

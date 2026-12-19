@@ -65,7 +65,8 @@ class DockLine : public tiny::Widget {
  * alone when it is a favorite that does not run.
  *
  * Under the icon there is a dot for every window. A click focuses a window
- * (the next one of the application when one of them has the focus already), a
+ * (the next one of the application when one of them has the focus already; an
+ * application with one window that has it hides the window, see `DockClick`), a
  * click on the icon of an application that does not run only tells
  * `on_click`. The right button tells `on_menu`, the middle one `on_middle`.
  * A favorite can be dragged
@@ -108,6 +109,9 @@ class DockIcon : public DockButton {
 
     //! Only a draggable icon starts a drag
     void set_draggable(bool value) { draggable = value; }
+
+    //! What a click does when the only window of the icon has the focus
+    void set_click(DockClick value) { click = value; }
 
     bool is_draggable() const { return draggable; }
 
@@ -186,6 +190,7 @@ class DockIcon : public DockButton {
     bool marked = false;
     int extra = 0;
     bool draggable = false;
+    DockClick click = DockClick::Minimize;
     bool pressed = false; //!< the left button is down on a draggable icon
     bool dragging = false;
     bool cancelled = false; //!< Escape ended the drag, the button is down yet
@@ -315,6 +320,9 @@ class Dock : public tiny::Box {
     /// The applications that stay in the dock when they do not run; the
     /// icons are made again.
     void set_favorites(std::vector<DockFavorite> list);
+
+    /// What a click on the icon of the window that has the focus does
+    void set_click(DockClick value);
 
     const std::vector<DockFavorite>& get_favorites() const { return favorites; }
 
@@ -497,6 +505,7 @@ class Dock : public tiny::Box {
     int wanted_width = 0;
     int wanted_height = 0;
     DockBar bar = DockBar::Full;
+    DockClick click = DockClick::Minimize;
     bool shaped = false; //!< the window has a shape
 };
 

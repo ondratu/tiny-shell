@@ -1357,7 +1357,7 @@ TEST(SettingsFormSectionTest, every_field_is_in_one_section)
             ++count;
         }
     }
-    EXPECT_EQ(count, 47u);
+    EXPECT_EQ(count, 48u);
 }
 
 TEST(SettingsFormSectionTest, the_sections_go_from_the_look_to_the_system)
@@ -2279,6 +2279,30 @@ TEST(SettingsFormStyleTest, a_wrong_bar_is_a_problem)
     v.dock_bar = "tall";
     EXPECT_FALSE(make(v).problem(Field::DockBar).empty());
     v.dock_bar = "half";
+    EXPECT_TRUE(make(v).problem().empty());
+}
+
+TEST(SettingsFormStyleTest, the_click_on_the_focused_window_is_a_choice)
+{
+    EXPECT_TRUE(SettingsForm::is_choice(Field::DockClick));
+    EXPECT_EQ(SettingsForm::section_of(Field::DockClick),
+              SettingsForm::Section::PanelDock);
+    EXPECT_NE(std::string(SettingsForm::hint(Field::DockClick)), "");
+    SettingsForm form = make();
+    EXPECT_EQ(form.choice_label(Field::DockClick), "Minimize");
+    focus_on(form, Field::DockClick);
+    form.key(Key::Right);
+    EXPECT_EQ(form.text(Field::DockClick), "focus");
+    EXPECT_EQ(form.clean_values().dock_click, "focus");
+    EXPECT_EQ(form.choice_label(Field::DockClick), "Keep");
+}
+
+TEST(SettingsFormStyleTest, a_wrong_click_is_a_problem)
+{
+    SettingsForm::Values v = V("Gamma", "xterm -e", "1");
+    v.dock_click = "close";
+    EXPECT_FALSE(make(v).problem(Field::DockClick).empty());
+    v.dock_click = "focus";
     EXPECT_TRUE(make(v).problem().empty());
 }
 
@@ -3520,10 +3544,11 @@ TEST(SettingsFormSwitchTest, every_switch_is_in_its_section)
 {
     using Section = SettingsForm::Section;
     EXPECT_EQ(SettingsForm::section_fields(Section::PanelDock),
-              (std::vector<Field>{Field::Dock, Field::ClockFormat,
-                                  Field::ClockPosition, Field::WeekStart,
-                                  Field::Notifications, Field::ApplicationsMenu,
-                                  Field::SystemTray, Field::HotCorner}));
+              (std::vector<Field>{Field::Dock, Field::DockClick,
+                                  Field::ClockFormat, Field::ClockPosition,
+                                  Field::WeekStart, Field::Notifications,
+                                  Field::ApplicationsMenu, Field::SystemTray,
+                                  Field::HotCorner}));
     EXPECT_EQ(SettingsForm::section_of(Field::LockBeforeSleep),
               Section::Security);
     EXPECT_EQ(SettingsForm::section_of(Field::Xsettings),
