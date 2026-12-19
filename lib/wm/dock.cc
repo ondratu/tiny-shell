@@ -243,7 +243,11 @@ void DockIcon::handle_release(const XEvent& e, void* data)
         return;
     }
     if (e.xbutton.button == Button2) {
-        on_middle(this, e);
+        // the release comes to the grab, also from outside of the icon
+        if (e.xbutton.x >= 0 && e.xbutton.x < width && e.xbutton.y >= 0 &&
+            e.xbutton.y < height) {
+            on_middle(this, e);
+        }
         return;
     }
     const bool was_dragging = dragging;
@@ -330,11 +334,11 @@ void DockIcon::draw_dots(GC gc)
     const Dots d = dots();
     for (int i = 0; i < d.count; ++i) {
         const auto number = static_cast<size_t>(i);
-        const auto state =
-                number < windows.size() && windows[number]->is_focused()
-                        ? tiny::Style::State::Hover
-                        : tiny::Style::State::Normal;
-        const bool start_dot = starting && number == windows.size();
+        const bool start_dot = starting && i == d.count - 1; // the last one
+        const auto state = !start_dot && number < windows.size() &&
+                                           windows[number]->is_focused()
+                                   ? tiny::Style::State::Hover
+                                   : tiny::Style::State::Normal;
         XSetForeground(
                 display, gc,
                 start_dot && blink

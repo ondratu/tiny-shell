@@ -1633,6 +1633,59 @@ TEST_F(DockFavoritesTest,
     EXPECT_EQ(launched, (Strings{"b.desktop"}));
 }
 
+TEST_F(DockFavoritesTest,
+       a_middle_button_released_outside_of_the_icon_is_ignored)
+{
+    set({"a.desktop"});
+    int launched = 0;
+    dock.on_launch = [&launched](const std::string&) { ++launched; };
+    XEvent e = make_event(ButtonRelease);
+    e.xbutton.button = Button2;
+    e.xbutton.x = icon_size() + 20;
+    e.xbutton.y = 5;
+
+    send(icon_at(0), e);
+    pump_events();
+
+    EXPECT_EQ(launched, 0);
+}
+
+TEST_F(DockFavoritesTest,
+       the_icon_may_be_made_again_by_the_click_that_starts_it)
+{
+    set({"a.desktop"});
+    dock.on_launch = [this](const std::string& id) {
+        dock.start_feedback(id, Clock::now() + std::chrono::seconds(10));
+    };
+
+    send(icon_at(0), make_event(ButtonRelease)); // the left button
+    pump_events();
+    EXPECT_EQ(dot_color(icon_at(0), 0, 1), normal_dot());
+
+    middle_click(icon_at(0));
+    EXPECT_EQ(dot_color(icon_at(0), 0, 1), normal_dot());
+}
+
+TEST_F(DockFavoritesTest, the_dot_of_a_start_stays_when_the_dots_do_not_fit)
+{
+    set({"a.desktop"});
+    std::vector<std::unique_ptr<FakeClient>> clients;
+    for (int i = 0; i < 20; ++i) {
+        clients.push_back(std::make_unique<FakeClient>());
+        add(manage_app(*clients.back(), "a.desktop"));
+    }
+    const auto now = Clock::now();
+
+    dock.start_feedback("a.desktop", now + std::chrono::seconds(10));
+    dock.step_starting(now); // the other color
+    pump_events();
+
+    const int dot = tiny::wm::shell_theme.dock_dot;
+    const int count = std::max(1, (icon_size() + dot) / (2 * dot));
+    EXPECT_EQ(dot_color(icon_at(0), count - 1, count),
+              tiny::wm::shell_theme.dock.attention);
+}
+
 TEST_F(DockFavoritesTest, the_middle_button_does_not_focus_the_window)
 {
     FakeClient c;
