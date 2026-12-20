@@ -319,6 +319,30 @@ TEST_F(ManagerTest, the_theme_actions_change_the_colors_of_the_shown_widgets)
     EXPECT_EQ(tiny::theme.get_variant(), tiny::Variant::Dark);
 }
 
+TEST_F(ManagerTest, the_portal_is_told_the_variant_of_the_theme)
+{
+    const VariantGuard guard;
+    start();
+    FakeDaemon daemon;
+    manager->set_portal_settings(std::make_unique<tiny::wm::PortalSettings>(
+            daemon.connect(manager->get_timers()), tiny::Variant::Dark));
+    EXPECT_TRUE(daemon.sent_of("SettingChanged").empty());
+
+    manager->get_actions().run("theme-light");
+    const auto told = daemon.sent_of("SettingChanged");
+    ASSERT_EQ(told.size(), 1u);
+    EXPECT_EQ(told[0].arg(1).as_string(), "color-scheme");
+    EXPECT_EQ(told[0].arg(2).as_uint(), 2u);
+
+    manager->get_actions().run("theme-dark");
+    ASSERT_EQ(daemon.sent_of("SettingChanged").size(), 2u);
+    EXPECT_EQ(daemon.sent_of("SettingChanged")[1].arg(2).as_uint(), 1u);
+
+    manager->set_portal_settings(nullptr);
+    manager->get_actions().run("theme-light");
+    EXPECT_EQ(daemon.sent_of("SettingChanged").size(), 2u);
+}
+
 TEST_F(ManagerTest, the_frames_of_the_windows_follow_the_variant)
 {
     const VariantGuard guard;

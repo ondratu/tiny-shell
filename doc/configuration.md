@@ -233,8 +233,12 @@ status icons stay together whatever the order says.
 The shell tells GTK and Qt programs the dark or the light theme, the font, the
 scale, the mouse pointer and the `[xft]` settings, and they change at once. A
 settings daemon that already runs (`xsettingsd`, `gsd-xsettings`) is left
-alone, and `[theme] xsettings = no` turns it off. GTK 4 and libadwaita do not
-follow the theme yet.
+alone, and `[theme] xsettings = no` turns it off.
+
+libadwaita programs and others that ask the desktop portal for `color-scheme`
+are told the dark or light theme too. The shell answers them itself where
+`xdg-desktop-portal` is not installed. Qt 6 programs follow the theme when they
+start with `QT_QPA_PLATFORMTHEME=gtk3` (`qt6-gtk-platformtheme`).
 
 The mouse pointer theme (`[theme] cursor_theme` and `cursor_size`) needs a
 build with libXcursor.

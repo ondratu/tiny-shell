@@ -81,7 +81,8 @@ builds without them:
 
 - Lua 5.3 or newer (`liblua5.4-dev`) runs the [plugins](doc/plugins.md).
 - libdbus-1 (`libdbus-1-dev`) is for the status icons of modern applications,
-  for videos that keep the display on and for logind.
+  for videos that keep the display on, for logind and for telling the
+  programs that ask the desktop portal the dark or light theme.
 
 To use it as your window manager, choose "Tiny Shell" on the login screen of a
 display manager, or end your `~/.xinitrc` with `exec tiny-shell-session`. More is

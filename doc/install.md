@@ -88,6 +88,7 @@ the second column says.
 | `xrandr` | the position of the secondary monitor |
 | `systemctl`, `shutdown`, `zzz` | restart, shutdown and sleep where logind does not do it, see [Configuration](configuration.md#restart-shutdown-and-sleep) |
 | `dbus-run-session` | a session bus where the system has none |
+| `xdg-desktop-portal` | optional, the shell answers the questions of programs about the dark or light theme without it, see [Configuration](configuration.md#settings-for-gtk-and-qt-xsettings) |
 | `unix_chkpwd` | checking the password of the screen lock on Linux without PAM, see [Screen lock](lock.md) |
 | `curl` | the weather plugin |
 | `pactl`, or `wpctl` with `pw-dump` and `pw-cli`, or `amixer` | the volume plugin on Linux |

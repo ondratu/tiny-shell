@@ -26,10 +26,8 @@ do not disturb; what is left is below).
 1. **`org.freedesktop.Application` activation** in the launcher and the dock
    (`DBusActivatable=true`).
 2. **The network plugin over NetworkManager.**
-3. **`org.freedesktop.portal.Settings`** (`color-scheme`) after the switching of
-   themes.
 
-Item 1 is in todo.txt. The others wait until they are needed.
+Item 1 is in todo.txt. The other waits until it is needed.
 
 ## D-Bus services
 
@@ -54,12 +52,6 @@ Sounds are not planned, see wont.md.
   `Activate`, `Open` and `ActivateAction` and not by `Exec`. Without it such
   applications start twice or not at all. Matters for the launcher and the dock.
 - `org.freedesktop.FileManager1.ShowItems` for "Show in folder".
-
-### Settings and themes
-- `org.freedesktop.portal.Settings`: applications read `color-scheme`
-  (dark/light). The theme switch then reaches GTK4 and Electron, which plain X11
-  cannot do. Backends of the other portals (screenshot, file chooser) are not the
-  business of a window manager.
 
 ### Panel applets (later, with the Lua plugins)
 - MPRIS (`org.mpris.MediaPlayer2.*`) as a client: the player in the panel,
