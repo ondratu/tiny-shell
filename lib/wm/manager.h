@@ -21,6 +21,7 @@
 #include "wm/clock_label.h"
 #include "wm/keyboard_indicator.h"
 #include "wm/idle_inhibitor.h"
+#include "wm/portal_settings.h"
 #include "wm/notification_center.h"
 #include "wm/notification_dialog.h"
 #include "wm/notification_view.h"
@@ -115,6 +116,13 @@ class Manager : public tiny::Object {
      * again when the last of them lets go.
      */
     void set_idle_inhibitor(std::unique_ptr<IdleInhibitor> inhibitor);
+
+    /**
+     * @short The portal that tells the applications the dark or light look
+     * (`color-scheme`). Null for none. It is told every change of the variant
+     * of the theme, and the manager starts with the variant that is in use.
+     */
+    void set_portal_settings(std::unique_ptr<PortalSettings> portal);
 
     /**
      * @short The notifications of programs: their popups in the corner of the
@@ -1118,7 +1126,8 @@ class Manager : public tiny::Object {
     //! under the shortest time of the settings
     static constexpr std::chrono::seconds awake_interval{30};
     tiny::Timers::Id awake_timer = 0;
-    std::unique_ptr<IdleInhibitor> idle_inhibitor; //!< null: none
+    std::unique_ptr<IdleInhibitor> idle_inhibitor;   //!< null: none
+    std::unique_ptr<PortalSettings> portal_settings; //!< null: none
     //! Before the widgets that use it
     std::unique_ptr<NotificationCenter> notification_center; //!< null: none
     NotificationToasts wm_toasts;

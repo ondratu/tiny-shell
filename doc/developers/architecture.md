@@ -92,7 +92,12 @@
   values is refused.
 - What is built on it: `Logind` (`lib/wm/logind.*`), `ScreenSaverService`
   (`lib/wm/screen_saver_service.*`, the `org.freedesktop.ScreenSaver` that
-  keeps the display on, no X), `NotificationService`
+  keeps the display on, no X), `PortalSettings`
+  (`lib/wm/portal_settings.*`, `color-scheme` of the portal: the backend
+  `org.freedesktop.impl.portal.Settings` of `xdg-desktop-portal`, and
+  `org.freedesktop.portal.Settings` itself where that portal is not installed,
+  no X; the files that make the portal find the backend are in
+  `data/xdg-desktop-portal/`), `NotificationService`
   (`lib/wm/notification_service.*`, the `org.freedesktop.Notifications` that
   programs send their notifications to; it is a part of the shell and not a
   process of its own) and the status icons:

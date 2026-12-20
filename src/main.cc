@@ -25,6 +25,7 @@
 #include "dbus/connect.h"
 #include "wm/logind.h"
 #include "wm/notification_service.h"
+#include "wm/portal_settings.h"
 #include "wm/screen_saver_service.h"
 #include "wm/session_status.h"
 #endif
@@ -374,6 +375,8 @@ void connect_buses(tiny::wm::Manager& manager, ::Window root,
                 manager.get_timers()));
         manager.set_idle_inhibitor(
                 std::make_unique<tiny::wm::ScreenSaverService>(session));
+        manager.set_portal_settings(std::make_unique<tiny::wm::PortalSettings>(
+                session, tiny::theme.get_variant()));
         manager.set_notification_center(
                 std::make_unique<tiny::wm::NotificationService>(
                         session, manager.get_timers(),

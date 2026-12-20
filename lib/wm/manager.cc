@@ -441,6 +441,9 @@ void Manager::set_variant(Variant variant)
     if (wm_xsettings) { // the programs that run follow the theme
         wm_xsettings->set(xsettings_source(variant));
     }
+    if (portal_settings) { // the applications of the new toolkits too
+        portal_settings->set_variant(variant);
+    }
     if (wallpaper_command.empty()) { // a picture does not change with the theme
         XSetWindowBackground(display, root, shell_theme.root_background);
         XClearWindow(display, root);
@@ -3265,6 +3268,11 @@ void Manager::update_idle_lock()
     }
     idle_lock->set_limit(std::chrono::duration_cast<IdleLock::Duration>(limit));
     check_idle_lock();
+}
+
+void Manager::set_portal_settings(std::unique_ptr<PortalSettings> portal)
+{
+    portal_settings = std::move(portal);
 }
 
 void Manager::set_idle_inhibitor(std::unique_ptr<IdleInhibitor> inhibitor)
