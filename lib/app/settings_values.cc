@@ -138,6 +138,8 @@ SettingsForm::Values settings_values(const wm::Config& config,
     v.applications_menu = yes_no(config.applications_menu);
     v.lock_before_sleep = yes_no(config.lock_before_sleep);
     v.xsettings = yes_no(config.xsettings);
+    v.gtk_theme = config.gtk_theme;
+    v.gtk_theme_dark = config.gtk_theme_dark;
     v.hot_corner = config.hot_corner;
     v.clock_position = clock_position_value(config.clock_position);
     v.week_start = week_start_value(config.week_start);
@@ -258,6 +260,8 @@ SettingsChanges settings_changes(const SettingsForm::Values& initial,
     put(&SettingsForm::Values::applications_menu, "panel", "applications_menu");
     put(&SettingsForm::Values::lock_before_sleep, "lock", "before_sleep");
     put(&SettingsForm::Values::xsettings, "theme", "xsettings");
+    put(&SettingsForm::Values::gtk_theme, "theme", "gtk_theme");
+    put(&SettingsForm::Values::gtk_theme_dark, "theme", "gtk_theme_dark");
     put(&SettingsForm::Values::hot_corner, "desktop", "hot_corner", "off");
 
     std::vector<wm::IniValue> commands = command_changes(initial, v);
@@ -267,6 +271,8 @@ SettingsChanges settings_changes(const SettingsForm::Values& initial,
                   differs(&SettingsForm::Values::applications_menu) ||
                   differs(&SettingsForm::Values::lock_before_sleep) ||
                   differs(&SettingsForm::Values::xsettings) ||
+                  differs(&SettingsForm::Values::gtk_theme) ||
+                  differs(&SettingsForm::Values::gtk_theme_dark) ||
                   differs(&SettingsForm::Values::hot_corner) ||
                   differs(&SettingsForm::Values::clock_format) ||
                   differs(&SettingsForm::Values::clock_position) ||

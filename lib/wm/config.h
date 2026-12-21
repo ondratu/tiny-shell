@@ -32,6 +32,8 @@ namespace tiny::wm {
  * light_from = 07:00
  * light_to = 19:00
  * xsettings = yes
+ * gtk_theme = Adwaita
+ * gtk_theme_dark = Adwaita-dark
  * cursor_theme = Adwaita
  * cursor_size = 32
  *
@@ -182,6 +184,10 @@ struct Config {
     Look launcher_style = Look::Auto;
     //! [theme] xsettings: tell GTK and Qt the look (yes or no)
     bool xsettings = true;
+    //! [theme] gtk_theme and gtk_theme_dark: the names of the GTK 3 themes that
+    //! the programs are told (`Net/ThemeName`) for the light and the dark style
+    std::string gtk_theme = "Adwaita";
+    std::string gtk_theme_dark = "Adwaita-dark";
     //! [theme] cursor_theme: the name of a cursor theme; "" keeps the one of
     //! the system. Needs libXcursor, else the cursors of the X server stay.
     std::string cursor_theme;

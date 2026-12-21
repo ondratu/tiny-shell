@@ -72,6 +72,7 @@
 #include "style.h"
 #include "wm/config.h"
 #include "wm/cursor_theme.h"
+#include "wm/gtk_theme.h"
 #include "wm/keyboard.h"
 #include "wm/reload.h"
 #include "wm/symbolic_icons.h"
@@ -187,6 +188,8 @@ class SettingsApp : public tiny::XftWindow {
                                         kind, installed, initial.*kind.value));
         }
         form.set_cursor_themes(tiny::wm::installed_cursor_themes(
+                tiny::xdg::default_data_dirs(), getenv("HOME")));
+        form.set_gtk_themes(tiny::wm::installed_gtk_themes(
                 tiny::xdg::default_data_dirs(), getenv("HOME")));
         form.set_measure([this](const std::string& text) {
             return text_width(ui_font, text);
@@ -1088,6 +1091,8 @@ class SettingsApp : public tiny::XftWindow {
                     {SettingsForm::Field::ApplicationsMenu, "Applications"},
                     {SettingsForm::Field::LockBeforeSleep, "Sleep lock"},
                     {SettingsForm::Field::Xsettings, "App theme"},
+                    {SettingsForm::Field::GtkTheme, "GTK light"},
+                    {SettingsForm::Field::GtkThemeDark, "GTK dark"},
                     {SettingsForm::Field::HotCorner, "Top left corner"},
                     {SettingsForm::Field::ClockPosition, "Clock at"},
                     {SettingsForm::Field::WeekStart, "Week starts"},

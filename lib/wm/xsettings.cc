@@ -1,6 +1,7 @@
 #include "wm/xsettings.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -209,10 +210,21 @@ std::vector<XSetting> decode_xsettings(const std::vector<unsigned char>& bytes)
 std::optional<Variant>
 variant_of_xsettings(const std::vector<XSetting>& settings)
 {
+    // the shell says the variant itself: its themes can have any names
+    for (const XSetting& setting : settings) {
+        if (setting.name == "Tiny/Variant" &&
+            setting.type == XSetting::Type::String) {
+            return setting.text == "dark" ? Variant::Dark : Variant::Light;
+        }
+    }
     for (const XSetting& setting : settings) {
         if (setting.name == "Net/ThemeName" &&
             setting.type == XSetting::Type::String) {
-            const std::string& name = setting.text;
+            std::string name = setting.text;
+            std::transform(name.begin(), name.end(), name.begin(), [](char c) {
+                return static_cast<char>(
+                        std::tolower(static_cast<unsigned char>(c)));
+            });
             const bool dark = name.size() >= 5 &&
                               name.compare(name.size() - 5, 5, "-dark") == 0;
             return dark ? Variant::Dark : Variant::Light;
@@ -262,9 +274,13 @@ std::optional<Variant> running_variant(::Display* display, int screen)
 std::vector<XSetting> xsettings_of(const Config& config, Variant variant)
 {
     std::vector<XSetting> rv;
-    rv.push_back(XSetting::string("Net/ThemeName", variant == Variant::Dark
-                                                           ? "Adwaita-dark"
-                                                           : "Adwaita"));
+    rv.push_back(XSetting::string(
+            "Net/ThemeName", variant == Variant::Dark ? config.gtk_theme_dark
+                                                      : config.gtk_theme));
+    // the programs of the shell read the variant from here: a theme can be
+    // named as the user likes
+    rv.push_back(XSetting::string("Tiny/Variant",
+                                  variant == Variant::Dark ? "dark" : "light"));
 
     std::string font = first_family(config.font);
     if (!config.font_style.empty()) {

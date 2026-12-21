@@ -30,6 +30,9 @@ light_from = 07:00
 light_to = 19:00
 # Tell GTK and Qt programs the theme, the font and the DPI
 xsettings = yes
+# The GTK 3 themes (directories in themes/) of the light and the dark style
+gtk_theme = Adwaita
+gtk_theme_dark = Adwaita-dark
 # The theme and the size of the mouse pointer; empty and 0 leave the system's
 cursor_theme = Adwaita
 cursor_size = 32
@@ -230,15 +233,28 @@ status icons stay together whatever the order says.
 
 ## Settings for GTK and Qt (XSETTINGS)
 
-The shell tells GTK and Qt programs the dark or the light theme, the font, the
-scale, the mouse pointer and the `[xft]` settings, and they change at once. A
-settings daemon that already runs (`xsettingsd`, `gsd-xsettings`) is left
-alone, and `[theme] xsettings = no` turns it off.
+The shell tells programs the dark or the light theme, the font, the scale, the
+mouse pointer and the `[xft]` settings. A settings daemon that already runs
+(`xsettingsd`, `gsd-xsettings`) is left alone, and `[theme] xsettings = no`
+turns it off. The theme follows the toolkit of the program:
 
-libadwaita programs and others that ask the desktop portal for `color-scheme`
-are told the dark or light theme too. The shell answers them itself where
-`xdg-desktop-portal` is not installed. Qt 6 programs follow the theme when they
-start with `QT_QPA_PLATFORMTHEME=gtk3` (`qt6-gtk-platformtheme`).
+| Program | Follows | How |
+|---|---|---|
+| GTK 3 and GTK 4 without libadwaita | the GTK theme | `gtk_theme` and `gtk_theme_dark`, installed in `themes/` |
+| libadwaita (GTK 4) | dark or light | at once, the shell answers `color-scheme` of the desktop portal |
+| Qt 6 | the GTK theme | `QT_QPA_PLATFORMTHEME=gtk3` (Debian: `qt6-gtk-platformtheme`), at once |
+| Qt 6 | dark or light | `QT_QPA_PLATFORMTHEME=xdgdesktopportal` (Debian: `qt6-xdgdesktopportal-platformtheme`), programs that start later |
+| Qt 5 | does not follow | |
+
+`gtk_theme` and `gtk_theme_dark` are the names of directories in `themes/`
+(`/usr/share/themes`, `~/.themes`) and `tiny-settings` lists them. Without a
+theme of that name a GTK 3 program stays light, so install the theme
+(`Adwaita-dark` is in `gnome-themes-extra`, [adw-gtk3](https://github.com/lassekongo83/adw-gtk3)
+has `adw-gtk3` and `adw-gtk3-dark`) or set the names of another pair. The shell
+answers the portal itself where `xdg-desktop-portal` is not installed. The
+platform themes of Qt are described in
+[QStyleHints::colorScheme](https://doc.qt.io/qt-6/qstylehints.html#colorScheme-prop)
+and [QGuiApplication](https://doc.qt.io/qt-6/qguiapplication.html).
 
 The mouse pointer theme (`[theme] cursor_theme` and `cursor_size`) needs a
 build with libXcursor.
