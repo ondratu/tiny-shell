@@ -105,6 +105,8 @@ class SettingsForm {
         ApplicationsMenu,  //!< a choice: yes or no, the menu in the panel
         LockBeforeSleep,   //!< a choice: yes or no, a closed lid locks
         Xsettings,         //!< a choice: yes or no, GTK and Qt get the theme
+        GtkTheme,          //!< a choice: an installed GTK theme, light look
+        GtkThemeDark,      //!< a choice: an installed GTK theme, dark look
         HotCorner, //!< a choice: what the top left corner of the screen does
         ClockPosition, //!< a choice: the clock is in the center, left or right
         WeekStart,     //!< a choice: the calendar starts with Monday or Sunday
@@ -219,6 +221,10 @@ class SettingsForm {
         std::string applications_menu = "yes";
         std::string lock_before_sleep = "yes";
         std::string xsettings = "yes";
+        //! `[theme] gtk_theme` and `gtk_theme_dark`: the themes of GTK 3 that
+        //! the programs are told; never empty
+        std::string gtk_theme = "Adwaita";
+        std::string gtk_theme_dark = "Adwaita-dark";
         //! `[desktop] hot_corner`: "" is nothing, then "show-desktop"
         std::string hot_corner{};
         //! `[panel] clock_position`: "" is the center, then left and right
@@ -343,6 +349,10 @@ class SettingsForm {
     //! The names of the cursor themes that can be chosen (the one in the
     //! form is offered too, when it is not there)
     void set_cursor_themes(std::vector<std::string> names);
+
+    //! The names of the GTK themes that are installed (the choices of
+    //! `GtkTheme` and `GtkThemeDark`)
+    void set_gtk_themes(std::vector<std::string> names);
 
     /// The value that the form uses for the monitor a setting names ("auto",
     /// a number or an output): "" is auto, else the name or the number.
@@ -765,6 +775,8 @@ class SettingsForm {
         ApplicationsMenuField,
         LockBeforeSleepField,
         XsettingsField,
+        GtkThemeField,
+        GtkThemeDarkField,
         HotCornerField,
         ClockPositionField,
         WeekStartField,
@@ -858,9 +870,10 @@ class SettingsForm {
     bool key_in_view(Key pressed); //!< a row, the gap and the note
     int controls_top() const;
 
-    std::array<TextField, 50> fields_;
+    std::array<TextField, 52> fields_;
     //! value and label of the monitors, Auto first
     std::vector<std::string> cursor_themes_;
+    std::vector<std::string> gtk_themes_;
     //! The applications of the three default-application fields
     std::array<std::vector<AppOption>, 3> applications_;
     std::vector<std::pair<std::string, std::string>> monitor_options_ = {

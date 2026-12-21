@@ -668,6 +668,38 @@ TEST(ConfigTest, a_wrong_value_of_xsettings_is_refused)
               std::string::npos);
 }
 
+TEST(ConfigTest, the_gtk_themes_are_adwaita_by_default)
+{
+    const auto c = parse_config({});
+
+    EXPECT_EQ(c.gtk_theme, "Adwaita");
+    EXPECT_EQ(c.gtk_theme_dark, "Adwaita-dark");
+}
+
+TEST(ConfigTest, the_gtk_themes_are_read)
+{
+    const auto c = parse_config({{"a", "[theme]\ngtk_theme = adw-gtk3\n"
+                                       "gtk_theme_dark = adw-gtk3-dark\n"}});
+
+    EXPECT_EQ(c.gtk_theme, "adw-gtk3");
+    EXPECT_EQ(c.gtk_theme_dark, "adw-gtk3-dark");
+}
+
+TEST(ConfigTest, an_empty_gtk_theme_is_the_default_and_a_wrong_one_is_refused)
+{
+    std::vector<std::string> problems;
+
+    const auto c = parse_config({{"a", "[theme]\ngtk_theme =\n"
+                                       "gtk_theme_dark = ../x\n"}},
+                                &problems);
+
+    EXPECT_EQ(c.gtk_theme, "Adwaita");
+    EXPECT_EQ(c.gtk_theme_dark, "Adwaita-dark");
+    ASSERT_EQ(problems.size(), 1u);
+    EXPECT_NE(problems[0].find("[theme] gtk_theme_dark must be"),
+              std::string::npos);
+}
+
 TEST(ConfigTest, the_cursor_theme_is_not_set_by_default)
 {
     const auto c = parse_config({});

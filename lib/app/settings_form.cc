@@ -13,6 +13,7 @@
 #include "style.h"
 #include "wm/config.h"
 #include "wm/cursor_theme.h"
+#include "wm/gtk_theme.h"
 #include "xdg/desktop_entry.h"
 #include "xdg/mime_apps.h"
 
@@ -114,6 +115,8 @@ constexpr SettingsForm::Field fields[] = {
         SettingsForm::Field::ApplicationsMenu,
         SettingsForm::Field::LockBeforeSleep,
         SettingsForm::Field::Xsettings,
+        SettingsForm::Field::GtkTheme,
+        SettingsForm::Field::GtkThemeDark,
         SettingsForm::Field::HotCorner,
         SettingsForm::Field::ClockPosition,
         SettingsForm::Field::WeekStart,
@@ -240,6 +243,8 @@ SettingsForm::SettingsForm(const Values& initial,
             TextField(initial.applications_menu),
             TextField(initial.lock_before_sleep),
             TextField(initial.xsettings),
+            TextField(initial.gtk_theme),
+            TextField(initial.gtk_theme_dark),
             TextField(initial.hot_corner),
             TextField(initial.clock_position),
             TextField(initial.week_start),
@@ -408,6 +413,8 @@ SettingsForm::Values SettingsForm::values() const
                  text(Field::ApplicationsMenu),
                  text(Field::LockBeforeSleep),
                  text(Field::Xsettings),
+                 text(Field::GtkTheme),
+                 text(Field::GtkThemeDark),
                  text(Field::HotCorner),
                  text(Field::ClockPosition),
                  text(Field::WeekStart),
@@ -501,8 +508,9 @@ SettingsForm::section_fields(Section section)
     static const std::vector<Field> security = {
             Field::LockDelay, Field::LockBeforeSleep, Field::LockStyle};
     static const std::vector<Field> applications = {
-            Field::Terminal, Field::FileManager, Field::WebBrowser,
-            Field::ImageViewer, Field::Xsettings};
+            Field::Terminal,    Field::FileManager, Field::WebBrowser,
+            Field::ImageViewer, Field::Xsettings,   Field::GtkTheme,
+            Field::GtkThemeDark};
     static const std::vector<Field> session = {Field::SessionAutostart,
                                                Field::SessionPrograms,
                                                Field::SessionConfirm};
@@ -689,6 +697,11 @@ const char* SettingsForm::hint(Field field)
             return "The applications in groups, next to the main menu.";
         case Field::Xsettings:
             return "GTK and Qt programs get the theme and the font.";
+        case Field::GtkTheme:
+            return "The GTK 3 theme of the programs when the style is light; "
+                   "it must be installed.";
+        case Field::GtkThemeDark:
+            return "The same when the style is dark, e.g. adw-gtk3-dark.";
         case Field::HotCorner:
             return "The pointer in the top left corner of the screen; Super "
                    "+ D does it too.";
@@ -785,6 +798,7 @@ bool SettingsForm::is_choice(Field field)
            field == Field::CursorSize || field == Field::SystemTray ||
            field == Field::ApplicationsMenu ||
            field == Field::LockBeforeSleep || field == Field::Xsettings ||
+           field == Field::GtkTheme || field == Field::GtkThemeDark ||
            field == Field::HotCorner || field == Field::ClockPosition ||
            field == Field::WeekStart || field == Field::Notifications ||
            field == Field::FileManager || field == Field::WebBrowser ||
@@ -871,6 +885,11 @@ void SettingsForm::set_cursor_themes(std::vector<std::string> names)
     cursor_themes_ = std::move(names);
 }
 
+void SettingsForm::set_gtk_themes(std::vector<std::string> names)
+{
+    gtk_themes_ = std::move(names);
+}
+
 void SettingsForm::set_monitors(const wm::Monitors& monitors)
 {
     monitor_options_ = {{"", "Auto"}};
@@ -939,6 +958,23 @@ SettingsForm::options_of(Field field) const
         if (std::none_of(options.begin(), options.end(),
                          [&](const auto& o) { return o.first == now; })) {
             options.insert(options.begin(), {now, now.empty() ? "None" : now});
+        }
+        return options;
+    }
+    if (field == Field::GtkTheme || field == Field::GtkThemeDark) {
+        // the theme of GTK that is built in has no directory, so the default
+        // is always in the list; so is a value of the file that is not found
+        const std::string builtin = default_choice(field);
+        options.emplace_back(builtin, builtin);
+        for (const std::string& name : gtk_themes_) {
+            if (name != builtin) {
+                options.emplace_back(name, name);
+            }
+        }
+        const std::string& now = text(field);
+        if (std::none_of(options.begin(), options.end(),
+                         [&](const auto& o) { return o.first == now; })) {
+            options.emplace_back(now, now);
         }
         return options;
     }
@@ -1185,6 +1221,11 @@ std::string SettingsForm::problem(Field field) const
                            ? ""
                            : "A monitor is auto, a number or an output name "
                              "without blanks.";
+        case Field::GtkTheme:
+        case Field::GtkThemeDark:
+            return wm::valid_gtk_theme(value)
+                           ? ""
+                           : "The name of a GTK theme has no slash.";
         case Field::CursorTheme:
             return value.empty() || wm::valid_cursor_theme(value)
                            ? ""
@@ -1263,6 +1304,8 @@ SettingsForm::Values SettingsForm::clean_values() const
                  clean(v.applications_menu),
                  clean(v.lock_before_sleep),
                  clean(v.xsettings),
+                 clean(v.gtk_theme),
+                 clean(v.gtk_theme_dark),
                  clean(v.hot_corner),
                  clean(v.clock_position),
                  clean(v.week_start),
@@ -2413,6 +2456,8 @@ bool SettingsForm::act(size_t target, int x, int y)
         case ApplicationsMenuField:
         case LockBeforeSleepField:
         case XsettingsField:
+        case GtkThemeField:
+        case GtkThemeDarkField:
         case HotCornerField:
         case ClockPositionField:
         case WeekStartField:
@@ -2600,6 +2645,10 @@ std::string SettingsForm::default_choice(Field field)
         case Field::LockBeforeSleep:
         case Field::Xsettings:
             return "yes";
+        case Field::GtkTheme:
+            return "Adwaita";
+        case Field::GtkThemeDark:
+            return "Adwaita-dark";
         case Field::SessionConfirm:
         case Field::KeyboardIndicator:
         case Field::DockDesktop:

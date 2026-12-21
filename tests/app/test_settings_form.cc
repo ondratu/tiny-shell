@@ -1357,7 +1357,7 @@ TEST(SettingsFormSectionTest, every_field_is_in_one_section)
             ++count;
         }
     }
-    EXPECT_EQ(count, 49u);
+    EXPECT_EQ(count, 51u);
 }
 
 TEST(SettingsFormSectionTest, the_sections_go_from_the_look_to_the_system)
@@ -1639,6 +1639,81 @@ TEST(SettingsFormCursorTest, a_theme_of_the_file_that_is_not_installed_stays)
     EXPECT_TRUE(form.key(Key::Right)); // from the unknown one to the first
     EXPECT_EQ(form.text(Field::CursorTheme), "");
     EXPECT_TRUE(form.problem().empty());
+}
+
+TEST(SettingsFormGtkThemeTest, the_themes_are_in_the_applications_and_chosen)
+{
+    for (const Field f : {Field::GtkTheme, Field::GtkThemeDark}) {
+        EXPECT_EQ(SettingsForm::section_of(f),
+                  SettingsForm::Section::Applications);
+        EXPECT_TRUE(SettingsForm::is_choice(f));
+        EXPECT_STRNE(SettingsForm::hint(f), "");
+    }
+}
+
+TEST(SettingsFormGtkThemeTest, the_default_is_adwaita_and_it_is_always_offered)
+{
+    SettingsForm form = make();
+
+    EXPECT_EQ(form.text(Field::GtkTheme), "Adwaita");
+    EXPECT_EQ(form.text(Field::GtkThemeDark), "Adwaita-dark");
+    EXPECT_EQ(form.choice_label(Field::GtkThemeDark), "Adwaita-dark");
+    // no theme is installed, so the list is the built-in theme and no empty one
+    focus_on(form, Field::GtkThemeDark);
+    form.key(Key::Right);
+    EXPECT_EQ(form.text(Field::GtkThemeDark), "Adwaita-dark");
+}
+
+TEST(SettingsFormGtkThemeTest, the_arrows_go_through_the_installed_themes)
+{
+    SettingsForm form = make();
+    form.set_gtk_themes({"Adwaita", "adw-gtk3", "adw-gtk3-dark"});
+    focus_on(form, Field::GtkTheme);
+
+    EXPECT_TRUE(form.key(Key::Right));
+    EXPECT_EQ(form.text(Field::GtkTheme), "adw-gtk3");
+    EXPECT_TRUE(form.key(Key::Right));
+    EXPECT_EQ(form.text(Field::GtkTheme), "adw-gtk3-dark");
+    EXPECT_TRUE(form.key(Key::Right)); // round to the built-in one
+    EXPECT_EQ(form.text(Field::GtkTheme), "Adwaita");
+}
+
+TEST(SettingsFormGtkThemeTest, a_theme_of_the_file_that_is_not_installed_stays)
+{
+    SettingsForm::Values v = V("Gamma", "xterm -e", "1");
+    v.gtk_theme = "Gone";
+    SettingsForm form = make(v);
+    form.set_gtk_themes({"Alpha"});
+    focus_on(form, Field::GtkTheme);
+
+    EXPECT_EQ(form.choice_label(Field::GtkTheme), "Gone");
+    EXPECT_TRUE(form.problem().empty());
+    EXPECT_EQ(form.clean_values().gtk_theme, "Gone");
+}
+
+TEST(SettingsFormGtkThemeTest, delete_brings_a_theme_back_to_adwaita)
+{
+    SettingsForm::Values v = V("Gamma", "xterm -e", "1");
+    v.gtk_theme = "Gone";
+    v.gtk_theme_dark = "Gone-dark";
+    SettingsForm form = make(v);
+    focus_on(form, Field::GtkTheme);
+    EXPECT_TRUE(form.key(Key::Delete));
+    focus_on(form, Field::GtkThemeDark);
+    EXPECT_TRUE(form.key(Key::Delete));
+
+    EXPECT_EQ(form.text(Field::GtkTheme), "Adwaita");
+    EXPECT_EQ(form.text(Field::GtkThemeDark), "Adwaita-dark");
+}
+
+TEST(SettingsFormGtkThemeTest, a_name_with_a_slash_is_a_problem)
+{
+    SettingsForm::Values v = V("Gamma", "xterm -e", "1");
+    v.gtk_theme = "../x";
+    v.gtk_theme_dark = "";
+
+    EXPECT_FALSE(make(v).problem(Field::GtkTheme).empty());
+    EXPECT_FALSE(make(v).problem(Field::GtkThemeDark).empty());
 }
 
 TEST(SettingsFormCursorTest, the_size_is_chosen_from_the_sizes)
@@ -4065,7 +4140,8 @@ TEST(SettingsFormDefaultAppsTest, the_fields_are_in_the_applications_section)
     EXPECT_EQ(SettingsForm::section_fields(SettingsForm::Section::Applications),
               (std::vector<Field>{Field::Terminal, Field::FileManager,
                                   Field::WebBrowser, Field::ImageViewer,
-                                  Field::Xsettings}));
+                                  Field::Xsettings, Field::GtkTheme,
+                                  Field::GtkThemeDark}));
     for (const Field f :
          {Field::FileManager, Field::WebBrowser, Field::ImageViewer}) {
         EXPECT_TRUE(SettingsForm::is_choice(f));

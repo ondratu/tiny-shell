@@ -21,6 +21,7 @@
 #include "ini.h"
 #include "text.h"
 #include "wm/cursor_theme.h"
+#include "wm/gtk_theme.h"
 #include "wm/keyboard.h"
 #include "xdg/application_launch.h"
 #include "xdg/dirs.h"
@@ -776,6 +777,22 @@ void apply(const Ini& ini, const std::string& name, Config& config,
             config.xsettings = *value == "yes";
         } else {
             problem("[theme] xsettings must be yes or no");
+        }
+    }
+    // an empty name is the default one: the programs always get a theme
+    for (const auto& [key, member] :
+         {std::pair<const char*, std::string Config::*>{"gtk_theme",
+                                                        &Config::gtk_theme},
+          {"gtk_theme_dark", &Config::gtk_theme_dark}}) {
+        if (const auto value = ini.get("theme", key)) {
+            if (value->empty()) {
+                config.*member = Config().*member;
+            } else if (valid_gtk_theme(*value)) {
+                config.*member = *value;
+            } else {
+                problem(std::string("[theme] ") + key +
+                        " must be the name of a GTK theme, without a slash");
+            }
         }
     }
     if (const auto value = ini.get("theme", "cursor_theme")) {

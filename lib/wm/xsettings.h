@@ -57,9 +57,9 @@ encode_xsettings(const std::vector<XSetting>& settings, uint32_t serial);
 std::vector<XSetting> decode_xsettings(const std::vector<unsigned char>& bytes);
 
 /**
- * @short The variant of the theme in a list of settings: `Net/ThemeName` that
- * ends with `-dark` is the dark one, any other name is the light one; none
- * when there is no such setting.
+ * @short The variant of the theme in a list of settings: `Tiny/Variant` of the
+ * shell, else `Net/ThemeName` that ends with `-dark` (in any case) is the dark
+ * one, any other name is the light one; none when there is no such setting.
  */
 std::optional<Variant>
 variant_of_xsettings(const std::vector<XSetting>& settings);
@@ -74,8 +74,11 @@ std::optional<Variant> running_variant(::Display* display, int screen);
 /**
  * @short What the programs (GTK, Qt) are told about the look.
  *
- * - `Net/ThemeName`: Adwaita-dark for the dark variant, Adwaita for the light
- *   one (GTK 2 and 3 know no other way to choose a dark theme).
+ * - `Net/ThemeName`: `[theme] gtk_theme_dark` for the dark variant,
+ *   `gtk_theme` for the light one (GTK 2 and 3 know no other way to choose
+ *   a dark theme).
+ * - `Tiny/Variant`: dark or light, for the programs of the shell (the names of
+ *   the themes can be any).
  * - `Gtk/FontName`: the first family of `[theme] font`, the style and the
  *   size, like Pango writes it ("DejaVu Sans Bold 12").
  * - `Xft/DPI`, `Gdk/UnscaledDPI` and `Gdk/WindowScalingFactor`: from

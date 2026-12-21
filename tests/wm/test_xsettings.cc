@@ -149,6 +149,34 @@ TEST(XSettingsOfTest, the_theme_name_follows_the_variant)
     EXPECT_EQ(theme(light), "Adwaita");
 }
 
+TEST(XSettingsOfTest, the_theme_name_is_the_one_of_the_config)
+{
+    tiny::wm::Config config;
+    config.gtk_theme = "adw-gtk3";
+    config.gtk_theme_dark = "adw-gtk3-dark";
+
+    const auto name = [&](tiny::Variant variant) {
+        for (const XSetting& s : tiny::wm::xsettings_of(config, variant)) {
+            if (s.name == "Net/ThemeName") {
+                return s.text;
+            }
+        }
+        return std::string("none");
+    };
+
+    EXPECT_EQ(name(tiny::Variant::Dark), "adw-gtk3-dark");
+    EXPECT_EQ(name(tiny::Variant::Light), "adw-gtk3");
+    // the variant is told whatever the names are
+    config.gtk_theme = "Mine";
+    config.gtk_theme_dark = "Other";
+    EXPECT_EQ(tiny::wm::variant_of_xsettings(
+                      tiny::wm::xsettings_of(config, tiny::Variant::Dark)),
+              tiny::Variant::Dark);
+    EXPECT_EQ(tiny::wm::variant_of_xsettings(
+                      tiny::wm::xsettings_of(config, tiny::Variant::Light)),
+              tiny::Variant::Light);
+}
+
 TEST(XSettingsOfTest, the_cursor_theme_is_told_only_when_it_is_set)
 {
     tiny::wm::Config config;
@@ -438,6 +466,15 @@ TEST(VariantOfXSettingsTest, the_name_of_the_theme_tells_the_variant)
     EXPECT_EQ(variant_of_xsettings(theme("Adwaita-dark")), tiny::Variant::Dark);
     EXPECT_EQ(variant_of_xsettings(theme("Adwaita")), tiny::Variant::Light);
     EXPECT_EQ(variant_of_xsettings(theme("Breeze")), tiny::Variant::Light);
+    EXPECT_EQ(variant_of_xsettings(theme("Arc-Dark")), tiny::Variant::Dark);
+    // the shell says it, whatever the name of the theme is
+    const auto told = [](const char* name, const char* variant) {
+        return std::vector<XSetting>{XSetting::string("Net/ThemeName", name),
+                                     XSetting::string("Tiny/Variant", variant)};
+    };
+    EXPECT_EQ(variant_of_xsettings(told("Mine", "dark")), tiny::Variant::Dark);
+    EXPECT_EQ(variant_of_xsettings(told("Mine-dark", "light")),
+              tiny::Variant::Light);
     EXPECT_FALSE(variant_of_xsettings({}).has_value());
     EXPECT_FALSE(variant_of_xsettings({XSetting::integer("Net/ThemeName", 1)})
                          .has_value());

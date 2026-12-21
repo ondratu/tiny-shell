@@ -171,6 +171,32 @@ TEST(SettingsValuesTest, the_time_to_switch_the_display_off)
     EXPECT_EQ(values_of(config).display_off, "15");
 }
 
+TEST(SettingsValuesTest, the_gtk_themes_are_the_names_of_the_config)
+{
+    EXPECT_EQ(values_of(Config{}).gtk_theme, "Adwaita");
+    EXPECT_EQ(values_of(Config{}).gtk_theme_dark, "Adwaita-dark");
+
+    Config config;
+    config.gtk_theme = "adw-gtk3";
+    config.gtk_theme_dark = "adw-gtk3-dark";
+
+    EXPECT_EQ(values_of(config).gtk_theme, "adw-gtk3");
+    EXPECT_EQ(values_of(config).gtk_theme_dark, "adw-gtk3-dark");
+}
+
+TEST(SettingsChangesTest, the_gtk_themes_are_written_and_followed_at_once)
+{
+    const Values before = values_of(Config{});
+    Values after = before;
+    after.gtk_theme = "adw-gtk3";
+    after.gtk_theme_dark = "adw-gtk3-dark";
+
+    EXPECT_EQ(written(before, after),
+              (Strings{"theme.gtk_theme=adw-gtk3",
+                       "theme.gtk_theme_dark=adw-gtk3-dark"}));
+    EXPECT_TRUE(settings_changes(before, after, {}).switches);
+}
+
 TEST(SettingsValuesTest, the_switches_are_yes_or_no)
 {
     Config config;
@@ -421,9 +447,10 @@ TEST(SettingsChangesTest, the_switches_are_what_the_shell_follows_while_it_runs)
     const Values before = values_of(Config{});
     for (const auto member :
          {&Values::system_tray, &Values::applications_menu,
-          &Values::lock_before_sleep, &Values::xsettings, &Values::hot_corner,
-          &Values::clock_format, &Values::clock_position, &Values::week_start,
-          &Values::notifications, &Values::lock_command}) {
+          &Values::lock_before_sleep, &Values::xsettings, &Values::gtk_theme,
+          &Values::gtk_theme_dark, &Values::hot_corner, &Values::clock_format,
+          &Values::clock_position, &Values::week_start, &Values::notifications,
+          &Values::lock_command}) {
         Values after = before;
         after.*member = before.*member + "x";
         EXPECT_TRUE(settings_changes(before, after, {}).switches);
