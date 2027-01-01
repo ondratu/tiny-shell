@@ -66,11 +66,13 @@ The optional libraries are used when they are found; `=no` builds without them,
 ```sh
 sudo make install                 # into /usr/local
 make install PREFIX=/usr DESTDIR=/tmp/stage   # a package: /tmp/stage/usr/...
-sudo make uninstall               # the same PREFIX
+sudo make uninstall               # the same PREFIX (and MANDIR)
 ```
 
-It installs the programs, the icons, the desktop files, the plugins, the
-wallpapers and the session for display managers. Where the screen lock needs
+It installs the programs, their manual pages, the icons, the desktop files, the
+plugins, the wallpapers and the session for display managers. The manual pages
+go to `MANDIR` (`PREFIX/share/man`); where `man` does not look there, as it may
+be on OpenBSD, set it, for example `make install MANDIR=/usr/local/man`. Where the screen lock needs
 `tiny-lock-pwcheck` (no PAM, the BSD systems), run also
 `sudo make install-setuid`, see [Screen lock](lock.md#how-the-password-is-checked).
 

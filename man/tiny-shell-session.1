@@ -1,0 +1,75 @@
+.\" Made from man/tiny-shell-session.rst by tools/build_man.py, do not edit.
+.\" Man page generated from reStructuredText
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+..
+.TH "tiny-shell-session" "1" "" "" "tiny-shell manual"
+.SH NAME
+tiny-shell-session \- start a tiny-shell session
+.SH SYNOPSIS
+.sp
+\fBtiny\-shell\-session\fP [\fIOPTION\fP]...
+.SH DESCRIPTION
+.sp
+\fBtiny\-shell\-session\fP prepares a session and then runs \fBtiny\-shell\fP(1).
+A display manager starts it from \fIxsessions/tiny\-shell.desktop\fP; with
+\fBstartx\fP or \fBxinit\fP, end \fI~/.xinitrc\fP with:
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+exec tiny\-shell\-session
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+It sets \fBXDG_CURRENT_DESKTOP\fP and \fBXDG_SESSION_DESKTOP\fP when they are
+empty, adds \fI~/.local/bin\fP to \fBPATH\fP, sets \fBXDG_DATA_DIRS\fP when it is
+empty, and reads the environment file of the user. When there is no D\-Bus
+session bus and \fBdbus\-run\-session\fP is installed, the shell is started inside
+a new bus.
+.sp
+The options are passed to \fBtiny\-shell\fP\&.
+.SH FILES
+.INDENT 0.0
+.TP
+.B \fI~/.config/tiny\-shell/environment\fP
+A shell script of the user that is read before the shell starts, for
+variables and commands of the graphical session.
+.UNINDENT
+.SH SEE ALSO
+.sp
+\fBtiny\-shell\fP(1)
+.sp
+The documentation: \%<https://\:ondratu\:.github\:.io/\:tiny-shell/\:session\:.html>
+.SH REPORTING BUGS
+.sp
+\%<https://\:github\:.com/\:ondratu/\:tiny-shell/\:issues>
+.SH COPYRIGHT
+.sp
+Copyright (c) Ond\[u0159]ej T\[u016F]ma. BSD 2\-Clause License.
+.\" End of generated man page.

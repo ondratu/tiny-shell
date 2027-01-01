@@ -77,6 +77,29 @@ in a test (for example code that runs only in a forked child, whose counters
 are lost on `_exit`) is the only acceptable gap, and it is better to keep such
 code small.
 
+## Manual pages
+
+Every installed program has a manual page in `man/`, written in
+reStructuredText (`man/<program>.rst`). The page made from it
+(`man/<program>.1`) is committed, so a build and `make install` need no
+documentation tool.
+
+```sh
+.venv/bin/pip install -r doc/requirements.txt
+make man PYTHON=.venv/bin/python     # or make man, when python3-docutils is 0.23
+make man-check                       # every program has a page
+```
+
+The version of docutils is the one of `doc/requirements.txt` (other releases
+write other pages); a change of it changes `.pre-commit-config.yaml` too, and
+the pages are made again. A new program needs a page of section 1 with the
+usual sections (synopsis, description, options, exit status, files, see also).
+The settings are not copied into the pages, they link to the
+[configuration](../configuration.md).
+
+`make man-check` is a part of `make check`, and the pre-commit hook (also run
+in CI) fails when a committed page does not match its source.
+
 ## The documentation and the web site
 
 The documentation is the Markdown files in `doc/`. They are read on GitHub as

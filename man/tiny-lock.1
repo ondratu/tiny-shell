@@ -1,0 +1,85 @@
+.\" Made from man/tiny-lock.rst by tools/build_man.py, do not edit.
+.\" Man page generated from reStructuredText
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+..
+.TH "tiny-lock" "1" "" "" "tiny-shell manual"
+.SH NAME
+tiny-lock \- lock the screen
+.SH SYNOPSIS
+.sp
+\fBtiny\-lock\fP [\fB\-\-probe\fP | \fB\-\-help\fP]
+.SH DESCRIPTION
+.sp
+\fBtiny\-lock\fP covers all the monitors, takes the keyboard and the pointer and
+asks for the password of the user in the system. The password is checked by
+\fBtiny\-lock\-auth\fP(1).
+.sp
+When the password cannot be checked, the screen is not locked: try
+\fBtiny\-lock \-\-probe\fP after the installation.
+.sp
+It cannot stop a switch to a text console where the X server allows it.
+.SH OPTIONS
+.INDENT 0.0
+.TP
+.B  \-\-probe
+Only check that the password can be checked, and exit.
+.TP
+.B  \-\-help
+Print a short help and exit.
+.UNINDENT
+.SH EXIT STATUS
+.INDENT 0.0
+.TP
+.B 0
+The screen was unlocked, or \fB\-\-probe\fP succeeded.
+.TP
+.B 1
+The screen was not locked.
+.TP
+.B 3
+An error after the screen was locked.
+.UNINDENT
+.SH FILES
+.INDENT 0.0
+.TP
+.B \fI~/.config/tiny\-shell.ini\fP
+The \fI[lock]\fP settings, see
+\%<https://\:ondratu\:.github\:.io/\:tiny-shell/\:configuration\:.html>\&.
+.UNINDENT
+.SH SEE ALSO
+.sp
+\fBtiny\-lock\-auth\fP(1), \fBtiny\-lock\-pwcheck\fP(1), \fBtiny\-shell\fP(1)
+.sp
+The documentation: \%<https://\:ondratu\:.github\:.io/\:tiny-shell/\:lock\:.html>
+.SH REPORTING BUGS
+.sp
+\%<https://\:github\:.com/\:ondratu/\:tiny-shell/\:issues>
+.SH COPYRIGHT
+.sp
+Copyright (c) Ond\[u0159]ej T\[u016F]ma. BSD 2\-Clause License.
+.\" End of generated man page.

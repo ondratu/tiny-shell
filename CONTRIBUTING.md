@@ -54,6 +54,11 @@ Wayland.
   never goes down.
 - Code is formatted by `clang-format` and checked by `clang-tidy` and
   `cppcheck`; `pre-commit install` sets the hooks.
+- Every program that `make install` puts into `bin` has a manual page: the
+  source is `man/<program>.rst` and the page made from it, `man/<program>.1`,
+  is committed with it (`make man`). A change of an option, a key, a file or an
+  exit status of a program changes its page. `make check` fails when a page is
+  missing, the pre-commit hook (also in CI) when a page was not made again.
 - Documentation is in `doc/` and the web site is built from it
   (`python3 doc/build.py`); a change of behavior changes the page that
   describes it.

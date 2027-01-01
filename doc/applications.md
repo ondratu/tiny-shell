@@ -1,7 +1,7 @@
 # Applications
 
 The programs that come with tiny-shell. The launcher lists them and the dock
-shows their icons.
+shows their icons. Every program has a manual page (`man tiny-shell`).
 
 | Program | What it is |
 | ------- | ---------- |
