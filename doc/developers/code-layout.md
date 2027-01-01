@@ -40,6 +40,7 @@ the pixmap, the colors, the font cache and the loop are there).
 | Directory | What is in it |
 | --------- | ------------- |
 | `data/` | the layout of the `share/` directory (symbolic icons, application icons, desktop files, wallpapers) that `make install` copies to `PREFIX`; the shell finds them in the XDG data directories and draws without them when they are not installed |
+| `man/` | the manual pages of the programs: the sources (`.rst`) and the pages made from them (`.1`), see [Manual pages](testing.md#manual-pages) |
 | `tests/` | the unit tests, they mirror `lib/` |
 | `examples/` | small toolkit programs (`make examples`) and a default session |
 | `tools/` | development scripts |

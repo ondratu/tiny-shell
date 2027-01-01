@@ -238,7 +238,8 @@ OBJ = $(LIB_OBJ) $(BUILD)/src/main.o $(BUILD)/src/fonts.o $(BUILD)/src/settings.
 DEP = $(OBJ:.o=.d)
 
 .PHONY: FORCE all release examples clean check coverage format lint lint-fast \
-    lint-analyze asan cppcheck help deps layers install install-setuid uninstall
+    lint-analyze asan cppcheck help deps layers man man-check install install-man \
+    install-setuid uninstall
 .DELETE_ON_ERROR:
 
 all: $(TARGET) $(FONTS) $(SETTINGS) $(ABOUT) $(WALLPAPER) $(LOCK_PWCHECK) \
@@ -266,7 +267,34 @@ INSTALLED_PROGS = $(TARGET) $(FONTS) $(SETTINGS) $(ABOUT) $(WALLPAPER) $(LOCK) \
 # data/xsessions/tiny-shell.desktop)
 SESSION_SCRIPT = src/tiny-shell-session
 
-install: all
+# Every installed program has a manual page in man/. The pages are made from
+# the .rst files by `make man` (needs docutils) and committed, so a build and
+# an install need nothing for them.
+MANDIR ?= $(DATADIR)/man
+PYTHON ?= python3
+MAN_NAMES = $(notdir $(INSTALLED_PROGS) $(SESSION_SCRIPT))
+MAN_PAGES = $(MAN_NAMES:%=man/%.1)
+
+man:
+	$(PYTHON) tools/build_man.py
+
+# no program without a page and no page without a program; whether the pages
+# match their sources is checked by the pre-commit hook
+man-check:
+	@rc=0; for p in $(MAN_NAMES); do \
+	    for f in man/$$p.rst man/$$p.1; do \
+	        [ -f $$f ] || { echo "man-check: $$f is missing" >&2; rc=1; }; \
+	    done; done; \
+	for f in man/*.rst man/*.1; do n=$${f##*/}; \
+	    case " $(MAN_NAMES) " in *" $${n%.*} "*) ;; \
+	    *) echo "man-check: $$f has no program" >&2; rc=1 ;; esac; \
+	done; exit $$rc
+
+install-man:
+	install -d $(DESTDIR)$(MANDIR)/man1
+	install -m 644 $(MAN_PAGES) $(DESTDIR)$(MANDIR)/man1/
+
+install: all install-man
 	install -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(DATADIR)
 	for p in $(INSTALLED_PROGS); do \
 	    install -m 755 $$p $(DESTDIR)$(BINDIR)/ || exit 1; done
@@ -294,6 +322,7 @@ install-setuid: install
 uninstall:
 	for p in $(INSTALLED_PROGS) $(SESSION_SCRIPT); do \
 	    rm -f $(DESTDIR)$(BINDIR)/$$(basename $$p); done
+	for p in $(MAN_NAMES); do rm -f $(DESTDIR)$(MANDIR)/man1/$$p.1; done
 	cd data && find . -type f | while read -r f; do \
 	    rm -f "$(DESTDIR)$(DATADIR)/$$f"; done
 	rm -f $(DESTDIR)$(DATADIR)/backgrounds/tiny-shell/tiny-shell-*.png
@@ -311,8 +340,10 @@ help:
 	@echo "make            build tiny-shell, its programs (tiny-settings, tiny-fonts, tiny-about, tiny-wallpaper, tiny-lock...)"
 	@echo "make deps       print which libraries of the build are installed, and which the build would use"
 	@echo "make layers     check that the widgets do not include the shell"
+	@echo "make man        make the manual pages from man/*.rst (needs docutils)"
+	@echo "make man-check  check that every installed program has a manual page"
 	@echo "make release    build small stripped programs into build-release"
-	@echo "make install    install the programs and data/ (PREFIX=/usr/local, DESTDIR)"
+	@echo "make install    install the programs, data/ and the manual pages (PREFIX=/usr/local, DESTDIR, MANDIR)"
 	@echo "make install-setuid  install, and give tiny-lock-pwcheck the rights to read the hash of the password (root)"
 	@echo "make uninstall  remove what install put there"
 	@echo "make examples   build the toolkit examples"
@@ -464,11 +495,13 @@ layers:
 # the test of `make deps` runs make again; $(MAKE) in the recipe itself would
 # make `make -n check` run all the tests
 check: export TEST_MAKE = $(MAKE)
-check: layers $(BUILD)/.gtest_check $(TESTS) $(TARGET)
+check: layers man-check $(BUILD)/.gtest_check $(TESTS) $(TARGET)
 	@rc=0; for t in $(TESTS); do \
 	    echo "running $$t"; $(XVFB_RUN) $$t || rc=1; done; \
 	    echo "running tests/test_deps.sh"; \
-	    MAKE="$$TEST_MAKE" CXX="$(CXX)" tests/test_deps.sh || rc=1; exit $$rc
+	    MAKE="$$TEST_MAKE" CXX="$(CXX)" tests/test_deps.sh || rc=1; \
+	    echo "running tests/test_man.sh"; \
+	    MAKE="$$TEST_MAKE" tests/test_man.sh || rc=1; exit $$rc
 
 $(BUILD)/.gtest_check: Makefile
 	@mkdir -p $(BUILD)

@@ -1,0 +1,78 @@
+.\" Made from man/tiny-lock-auth.rst by tools/build_man.py, do not edit.
+.\" Man page generated from reStructuredText
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+..
+.TH "tiny-lock-auth" "1" "" "" "tiny-shell manual"
+.SH NAME
+tiny-lock-auth \- check the password for tiny-lock
+.SH SYNOPSIS
+.sp
+\fBtiny\-lock\-auth\fP [\fB\-\-method\fP \fIMETHOD\fP] [\fB\-\-service\fP \fINAME\fP]
+[\fB\-\-checker\fP \fIPATH\fP] [\fB\-\-pwcheck\fP \fIPATH\fP] [\fB\-\-probe\fP]
+.SH DESCRIPTION
+.sp
+\fBtiny\-lock\-auth\fP is a helper of \fBtiny\-lock\fP(1) and is not meant to be run
+by hand, except with \fB\-\-probe\fP\&. It runs one try of the password, talking to
+the lock on its standard input and output, and ends. It has no privileges.
+.SH OPTIONS
+.INDENT 0.0
+.TP
+.BI \-\-method \ METHOD
+How to check: \fBauto\fP (the default) takes the first that works of PAM,
+\fBunix_chkpwd\fP and \fBtiny\-lock\-pwcheck\fP(1); \fBpam\fP, \fBchecker\fP
+(\fBunix_chkpwd\fP) or \fBpwcheck\fP asks for one of them.
+.TP
+.BI \-\-service \ NAME
+The PAM service, \fBtiny\-lock\fP by default.
+.TP
+.BI \-\-checker \ PATH
+Where \fBunix_chkpwd\fP is.
+.TP
+.BI \-\-pwcheck \ PATH
+Where \fBtiny\-lock\-pwcheck\fP is; by default next to this program.
+.TP
+.B  \-\-probe
+Check that the way can be used, print which it is and exit.
+.UNINDENT
+.SH EXIT STATUS
+.sp
+With \fB\-\-probe\fP: 0 when the password can be checked, 1 when not (the reason is
+on the standard error). For a try: 0 when a result was said, 2 for a wrong
+option.
+.SH SEE ALSO
+.sp
+\fBtiny\-lock\fP(1), \fBtiny\-lock\-pwcheck\fP(1)
+.sp
+The documentation: \%<https://\:ondratu\:.github\:.io/\:tiny-shell/\:lock\:.html>
+.SH REPORTING BUGS
+.sp
+\%<https://\:github\:.com/\:ondratu/\:tiny-shell/\:issues>
+.SH COPYRIGHT
+.sp
+Copyright (c) Ond\[u0159]ej T\[u016F]ma. BSD 2\-Clause License.
+.\" End of generated man page.

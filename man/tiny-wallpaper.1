@@ -1,0 +1,90 @@
+.\" Made from man/tiny-wallpaper.rst by tools/build_man.py, do not edit.
+.\" Man page generated from reStructuredText
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+..
+.TH "tiny-wallpaper" "1" "" "" "tiny-shell manual"
+.SH NAME
+tiny-wallpaper \- draw a picture as the wallpaper of the screen
+.SH SYNOPSIS
+.sp
+\fBtiny\-wallpaper\fP [\fB\-m\fP \fIMODE\fP] [\fB\-s\fP \fISTYLE\fP] [\fIFILE\fP]
+.SH DESCRIPTION
+.sp
+\fBtiny\-wallpaper\fP draws a PNG or JPEG \fIFILE\fP as the background of the root
+window and publishes it in \fI_XROOTPMAP_ID\fP, so that transparent programs can
+show it. The picture stays after the program ends.
+.sp
+Without a \fIFILE\fP and a \fIMODE\fP it uses the \fI[wallpaper]\fP section of
+\fItiny\-shell.ini\fP; when the file is not there, the wallpaper of the style.
+.SH OPTIONS
+.INDENT 0.0
+.TP
+.BI \-m \ MODE\fR,\fB \ \-\-mode \ MODE
+\fBfill\fP (the default) scales the picture to cover the screen,
+\fBcenter\fP draws it in the middle without scaling, \fBtile\fP repeats it.
+.TP
+.BI \-s \ STYLE\fR,\fB \ \-\-style \ STYLE
+The style whose wallpaper is the default, \fBdark\fP or \fBlight\fP\&. Without
+it, the \fI[theme] style\fP setting is used.
+.TP
+.B  \-h\fP,\fB  \-\-help
+Print a short help and exit.
+.UNINDENT
+.SH EXIT STATUS
+.sp
+0 on success, 1 when the picture could not be drawn, 2 for a wrong argument.
+.SH FILES
+.INDENT 0.0
+.TP
+.B \fI~/.config/tiny\-shell.ini\fP
+The \fI[wallpaper]\fP and \fI[theme]\fP settings, see
+\%<https://\:ondratu\:.github\:.io/\:tiny-shell/\:configuration\:.html>\&.
+.UNINDENT
+.SH EXAMPLES
+.sp
+Show a photo in the middle of the screen:
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+tiny\-wallpaper \-m center ~/Pictures/mountains.jpg
+.EE
+.UNINDENT
+.UNINDENT
+.SH SEE ALSO
+.sp
+\fBtiny\-shell\fP(1), \fBtiny\-settings\fP(1)
+.sp
+The documentation: \%<https://\:ondratu\:.github\:.io/\:tiny-shell/\:configuration\:.html>
+.SH REPORTING BUGS
+.sp
+\%<https://\:github\:.com/\:ondratu/\:tiny-shell/\:issues>
+.SH COPYRIGHT
+.sp
+Copyright (c) Ond\[u0159]ej T\[u016F]ma. BSD 2\-Clause License.
+.\" End of generated man page.

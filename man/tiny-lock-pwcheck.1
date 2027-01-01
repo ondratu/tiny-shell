@@ -1,0 +1,78 @@
+.\" Made from man/tiny-lock-pwcheck.rst by tools/build_man.py, do not edit.
+.\" Man page generated from reStructuredText
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+..
+.TH "tiny-lock-pwcheck" "1" "" "" "tiny-shell manual"
+.SH NAME
+tiny-lock-pwcheck \- compare a password with the one of the user
+.SH SYNOPSIS
+.sp
+\fBtiny\-lock\-pwcheck\fP [\fB\-\-probe\fP]
+.SH DESCRIPTION
+.sp
+\fBtiny\-lock\-pwcheck\fP is a helper of the screen lock on systems where PAM and
+\fBunix_chkpwd\fP cannot be used. It is not meant to be run by hand. It reads one
+line, the password, from its standard input and compares it with the hash of
+the password of the user who runs it. It prints nothing; the answer is the exit
+status. A wrong password is answered after two seconds.
+.sp
+To read the hash it needs to be set\-group\-ID \fBshadow\fP (Linux) or set\-user\-ID
+\fBroot\fP (BSD). \fBmake install\fP does not set this, \fBmake install\-setuid\fP
+does. The privileges are given up as soon as the hash is read.
+.SH OPTIONS
+.INDENT 0.0
+.TP
+.B  \-\-probe
+Tell whether the account has a password to unlock with.
+.UNINDENT
+.sp
+Any other argument is refused.
+.SH EXIT STATUS
+.INDENT 0.0
+.TP
+.B 0
+The password is right, or \fB\-\-probe\fP succeeded.
+.TP
+.B 1
+The password is wrong.
+.TP
+.B 2
+It cannot be checked.
+.UNINDENT
+.SH SEE ALSO
+.sp
+\fBtiny\-lock\fP(1), \fBtiny\-lock\-auth\fP(1)
+.sp
+The documentation: \%<https://\:ondratu\:.github\:.io/\:tiny-shell/\:lock\:.html>
+.SH REPORTING BUGS
+.sp
+\%<https://\:github\:.com/\:ondratu/\:tiny-shell/\:issues>
+.SH COPYRIGHT
+.sp
+Copyright (c) Ond\[u0159]ej T\[u016F]ma. BSD 2\-Clause License.
+.\" End of generated man page.

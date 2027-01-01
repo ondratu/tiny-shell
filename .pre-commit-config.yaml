@@ -27,7 +27,8 @@ repos:
     rev: v2.4.1
     hooks:
       - id: codespell
-        exclude: ^LICENSE$
+        # man/*.1 is made from man/*.rst, which is checked
+        exclude: ^(LICENSE|man/.*\.1)$
 
   - repo: https://github.com/shellcheck-py/shellcheck-py
     rev: v0.10.0.1
@@ -45,6 +46,15 @@ repos:
         language: system
         types_or: [c++, c]
         files: ^(lib|src|examples|tests)/
+      # the committed manual pages are what their sources give; the version of
+      # docutils is the one of doc/requirements.txt
+      - id: man-pages
+        name: manual pages (make man)
+        entry: tools/build_man.py --check
+        language: python
+        additional_dependencies: [docutils==0.23]
+        pass_filenames: false
+        files: ^(man/|tools/build_man\.py$|doc/requirements\.txt$|\.pre-commit-config\.yaml$)
       - id: clang-tidy
         name: make lint
         entry: make lint

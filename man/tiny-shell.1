@@ -1,0 +1,126 @@
+.\" Made from man/tiny-shell.rst by tools/build_man.py, do not edit.
+.\" Man page generated from reStructuredText
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+..
+.TH "tiny-shell" "1" "" "" "tiny-shell manual"
+.SH NAME
+tiny-shell \- very small window manager and desktop shell for X11
+.SH SYNOPSIS
+.sp
+\fBtiny\-shell\fP [\fB\-\-replace\fP]
+.sp
+\fBtiny\-shell\fP \fB\-\-info\fP | \fB\-\-reload\fP | \fB\-\-version\fP | \fB\-\-help\fP
+.SH DESCRIPTION
+.sp
+\fBtiny\-shell\fP is a reparenting window manager for X11 with a panel, a dock,
+a menu of the applications, a full screen launcher, a run dialog and
+notifications. It follows ICCCM, EWMH and the freedesktop.org specifications.
+.sp
+It is usually not started by hand: a display manager or \fBstartx\fP runs
+\fBtiny\-shell\-session\fP(1), which prepares the session and starts it.
+.sp
+Only one window manager can run on a display. Without \fB\-\-replace\fP,
+\fBtiny\-shell\fP stops when another one runs.
+.SH OPTIONS
+.INDENT 0.0
+.TP
+.B  \-\-replace
+Take over from the window manager that is running now. It has to support
+the \fIWM_Sn\fP selection of ICCCM.
+.TP
+.B  \-\-info
+Print the version, the configuration files and the settings in use, and
+exit.
+.TP
+.B  \-\-reload
+Tell the \fBtiny\-shell\fP that runs on the display to read the settings
+again, and exit.
+.TP
+.B  \-V\fP,\fB  \-\-version
+Print the version and exit.
+.TP
+.B  \-h\fP,\fB  \-\-help
+Print a short help and exit.
+.UNINDENT
+.SH SIGNALS
+.INDENT 0.0
+.TP
+.B \fBSIGHUP\fP
+Read the settings again, as \fB\-\-reload\fP does.
+.TP
+.B \fBSIGTERM\fP, \fBSIGINT\fP
+Stop.
+.UNINDENT
+.SH EXIT STATUS
+.sp
+0 on success, 1 when the window manager could not start or the request failed,
+2 for a wrong option.
+.SH ENVIRONMENT
+.INDENT 0.0
+.TP
+.B \fBDISPLAY\fP
+The X display to manage.
+.TP
+.B \fBXDG_CONFIG_HOME\fP, \fBXDG_CONFIG_DIRS\fP
+Where the configuration is, by default \fI~/.config\fP and \fI/etc/xdg\fP\&.
+.TP
+.B \fBXDG_DATA_HOME\fP, \fBXDG_DATA_DIRS\fP
+Where the applications, icons and plugins are.
+.TP
+.B \fBXDG_STATE_HOME\fP
+Where the shell keeps its state, by default \fI~/.local/state\fP\&.
+.TP
+.B \fBXDG_CURRENT_DESKTOP\fP
+Set to \fBtiny\-shell\fP when it is empty; it decides which autostart
+programs and applications are for this desktop.
+.UNINDENT
+.SH FILES
+.INDENT 0.0
+.TP
+.B \fI$XDG_CONFIG_DIRS/tiny\-shell.ini\fP
+The configuration for all users.
+.TP
+.B \fI~/.config/tiny\-shell.ini\fP
+The configuration of the user; its keys win. The keys are described at
+\%<https://\:ondratu\:.github\:.io/\:tiny-shell/\:configuration\:.html>\&.
+.TP
+.B \fI~/.local/share/tiny\-shell/plugins/\fP
+The plugins of the user.
+.UNINDENT
+.SH SEE ALSO
+.sp
+\fBtiny\-shell\-session\fP(1), \fBtiny\-settings\fP(1), \fBtiny\-lock\fP(1)
+.sp
+The documentation: \%<https://\:ondratu\:.github\:.io/\:tiny-shell/\:usage\:.html>
+.SH REPORTING BUGS
+.sp
+\%<https://\:github\:.com/\:ondratu/\:tiny-shell/\:issues>
+.SH COPYRIGHT
+.sp
+Copyright (c) Ond\[u0159]ej T\[u016F]ma. BSD 2\-Clause License.
+.\" End of generated man page.

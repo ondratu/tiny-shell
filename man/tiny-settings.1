@@ -1,0 +1,103 @@
+.\" Made from man/tiny-settings.rst by tools/build_man.py, do not edit.
+.\" Man page generated from reStructuredText
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+..
+.TH "tiny-settings" "1" "" "" "tiny-shell manual"
+.SH NAME
+tiny-settings \- change the settings of tiny-shell
+.SH SYNOPSIS
+.sp
+\fBtiny\-settings\fP [\fB\-\-help\fP]
+.SH DESCRIPTION
+.sp
+\fBtiny\-settings\fP is a window that changes most of the configuration of
+\fBtiny\-shell\fP(1): the appearance, the fonts, the panel and the dock, the
+displays, the keyboard, the power saving, the default applications, the
+session, the screen lock and the plugins.
+.sp
+\fBSave\fP writes the configuration file of the user, tells the running shell to
+read it and closes the window. Most changes take effect at once; the scale and
+the font of the shell need a new login. Comments in the file are lost.
+\fBCancel\fP writes nothing.
+.sp
+The default programs for folders, web pages and pictures are saved with
+\fBxdg\-mime\fP instead.
+.SH OPTIONS
+.INDENT 0.0
+.TP
+.B  \-\-help
+Print a short help and exit.
+.UNINDENT
+.SH KEYS
+.INDENT 0.0
+.TP
+.B \fBReturn\fP
+Open the list or the page of a field that has one, else save. On such a
+page, keep the choice and close it.
+.TP
+.B \fBEscape\fP
+Close a page without its changes; elsewhere quit without saving.
+.TP
+.B \fBCtrl+Q\fP, \fBCtrl+W\fP
+Quit without saving.
+.TP
+.B \fBCtrl+Page Up\fP, \fBCtrl+Page Down\fP
+Move to the previous or the next section.
+.UNINDENT
+.SH EXIT STATUS
+.sp
+0 on success, 1 when the window could not be opened, 2 for a wrong argument.
+.SH FILES
+.INDENT 0.0
+.TP
+.B \fI~/.config/tiny\-shell.ini\fP
+The file that is written, see
+\%<https://\:ondratu\:.github\:.io/\:tiny-shell/\:configuration\:.html>\&.
+.TP
+.B \fI~/.config/mimeapps.list\fP
+The default applications.
+.TP
+.B \fI~/.config/autostart/\fP
+Written when programs of the autostart are switched on or off.
+.TP
+.B \fI~/.local/share/tiny\-shell/plugins/\fP
+The plugins of the user; \fBSave\fP deletes the ones that were removed in the
+list.
+.UNINDENT
+.SH SEE ALSO
+.sp
+\fBtiny\-shell\fP(1), \fBtiny\-fonts\fP(1), \fBtiny\-wallpaper\fP(1)
+.sp
+The documentation: \%<https://\:ondratu\:.github\:.io/\:tiny-shell/\:applications\:.html>
+.SH REPORTING BUGS
+.sp
+\%<https://\:github\:.com/\:ondratu/\:tiny-shell/\:issues>
+.SH COPYRIGHT
+.sp
+Copyright (c) Ond\[u0159]ej T\[u016F]ma. BSD 2\-Clause License.
+.\" End of generated man page.
