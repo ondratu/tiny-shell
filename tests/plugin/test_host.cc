@@ -227,6 +227,64 @@ TEST_F(HostTest, an_error_in_a_function_is_logged_and_the_plugin_goes_on)
     EXPECT_EQ(host.running(), std::vector<std::string>{"bad"});
 }
 
+TEST_F(HostTest, watch_gives_the_lines_of_a_program_and_tells_its_end)
+{
+    tree.add("watch",
+             "tiny.watch({'sh', '-c', 'echo one; echo two'},\n"
+             "  function(l) tiny.log('line=' .. l) end,\n"
+             "  function() tiny.log('ended') end)\n"
+             "tiny.watch({'true'}, function() end)\n"
+             "local w\n"
+             "w = tiny.watch({'sh', '-c', 'echo a; echo b; sleep 30'},\n"
+             "  function(l) tiny.log('stopped=' .. l); w:stop() w:stop() end,\n"
+             "  function() tiny.log('never') end)\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_TRUE(loop.run_until([&] {
+        return logged("plugin watch: ended") &&
+               logged("plugin watch: stopped=a");
+    }));
+    EXPECT_TRUE(logged("plugin watch: line=one"));
+    EXPECT_TRUE(logged("plugin watch: line=two"));
+    loop.run_until([] { return false; }, std::chrono::milliseconds(100));
+    EXPECT_FALSE(logged("stopped=b"));
+    EXPECT_FALSE(logged("never"));
+    EXPECT_EQ(host.error_of("watch"), "");
+}
+
+TEST_F(HostTest, watch_tells_at_once_that_a_program_can_not_start)
+{
+    tree.add("missing",
+             "local w, why = tiny.watch({'/nonexistent/tiny-program'},\n"
+             "  function() end)\n"
+             "tiny.log('watch=' .. tostring(w), why)\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_TRUE(logged("watch=nil No such file or directory"));
+}
+
+TEST_F(HostTest, watch_wants_a_list_of_strings_and_functions)
+{
+    tree.add("bad1", "tiny.watch('ls', function() end)");
+    tree.add("bad2", "tiny.watch({'ls'})");
+    tree.add("bad3", "tiny.watch({'ls'}, function() end, 1)");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    EXPECT_TRUE(host.running().empty());
+}
+
+TEST_F(HostTest, a_watched_program_ends_with_its_plugin)
+{
+    const auto mark = tree.path / "alive";
+    tree.add("long", "tiny.watch({'sh', '-c', 'sleep 0.3; touch " +
+                             mark.string() + "'},\n  function() end)\n");
+    PluginHost host(services);
+    host.apply(tree.find(), config);
+    host.stop();
+    loop.run_until([] { return false; }, std::chrono::milliseconds(600));
+    EXPECT_FALSE(std::filesystem::exists(mark));
+}
+
 TEST_F(HostTest, exec_runs_a_program_and_tells_the_result_later)
 {
     tree.add("run",

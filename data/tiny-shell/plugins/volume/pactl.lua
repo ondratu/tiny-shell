@@ -156,6 +156,18 @@ function pactl.quick(done)
     when_served(done, function() ask_quick(done) end)
 end
 
+-- `pactl subscribe` writes a line for every change: "Event 'change' on sink
+-- #1". Also every run of pactl is one ("on client"), so only what the mixer
+-- shows counts, or the plugin would answer itself for ever.
+local SHOWN = {sink = true, source = true, ["sink-input"] = true, server = true, card = true}
+
+function pactl.watch()
+    -- LANGUAGE: a translated line would not be understood
+    return {"env", "LC_ALL=C.UTF-8", "LANGUAGE=", "pactl", "subscribe"}, function(line)
+        return SHOWN[line:match(" on ([%a-]+) #") or ""] == true
+    end
+end
+
 function pactl.master(done)
     pactl.quick(done)
 end

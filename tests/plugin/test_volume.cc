@@ -552,6 +552,56 @@ done()
 )LUA"));
 }
 
+// the lines are what the programs write (PipeWire 1.6, sndioctl.c, monitor.c)
+TEST_F(VolumeTest, only_the_lines_that_tell_of_a_change_count)
+{
+    EXPECT_TRUE(run(R"LUA(
+local argv, changed = require("pactl").watch()
+eq(argv[#argv], "subscribe", "the monitor of pactl")
+yes(changed("Event 'change' on sink #51"), "an output")
+yes(changed("Event 'change' on source #51"), "an input")
+yes(changed("Event 'new' on sink-input #82"), "a program that plays")
+yes(changed("Event 'change' on server #4294967295"), "the default device")
+yes(changed("Event 'change' on card #1"), "a card")
+yes(not changed("Event 'new' on client #66"), "every run of pactl")
+yes(not changed("Event 'new' on source-output #3"), "a recording")
+yes(not changed("rubbish"), "something else")
+
+argv, changed = require("wp").watch()
+eq(argv[1], "pw-mon", "the monitor of PipeWire")
+local function object(event, id, kind)
+    local any = false
+    for _, line in ipairs({event .. ":", "\tid: " .. id, "\tpermissions: rwxm-",
+            kind and "\ttype: PipeWire:Interface:" .. kind .. " (version 3)" or ""}) do
+        any = changed(line) or any
+    end
+    return any
+end
+yes(not object("added", 54, "Client"), "a run of wpctl")
+yes(not object("removed", 54), "and its end")
+yes(object("added", 56, "Node"), "a program that plays")
+yes(object("changed", 48, "Node"), "a volume")
+yes(object("changed", 44, "Device"), "a route")
+yes(not object("changed", 41, "Port"), "a port")
+yes(object("removed", 56), "the program ended")
+yes(not object("removed", 56), "it is forgotten")
+
+argv, changed = require("alsa").watch()
+eq(argv[2], "monitor", "alsactl")
+yes(changed("node hw:0, #1 (2,0,0,Master Playback Volume,0) VALUE"), "a control")
+yes(not changed("Ready to listen..."), "the start")
+
+argv, changed = require("sndio").watch()
+eq(table.concat(argv, " "), "sndioctl -v -m", "the monitor of sndioctl")
+yes(changed("output.level=0.500"), "a control")
+yes(not changed(""), "nothing")
+
+eq(require("mixer").watch, nil, "FreeBSD has none")
+eq(require("netbsd").watch, nil, "nor NetBSD")
+done()
+)LUA"));
+}
+
 TEST_F(VolumeTest, the_changes_on_the_bsd_systems)
 {
     program("mixer", "case \"$*\" in\n"
@@ -970,6 +1020,45 @@ TEST_F(VolumeTest, a_failed_change_is_told_and_the_system_is_read_again)
     EXPECT_TRUE(loop.run_until([&] {
         return written().find("list sinks", at) != std::string::npos;
     }));
+}
+
+TEST_F(VolumeTest, a_change_made_elsewhere_is_seen_at_once)
+{
+    // the monitor waits for a file and then tells of a change
+    const fs::path touch = root / "changed";
+    program("pactl",
+            "case \"$*\" in\n"
+            "  subscribe) while [ ! -e \"" +
+                    touch.string() +
+                    "\" ]; do sleep 0.02; done\n"
+                    "    echo \"Event 'change' on sink #1\"; exec sleep 30 ;;\n"
+                    "  *info) /bin/cat \"$F/pactl-info.json\" ;;\n"
+                    "  *'list sinks') /bin/cat \"$F/pactl-sinks.json\" ;;\n"
+                    "esac\n");
+    const EnvVar path("PATH", with_first(bin));
+    start(); // the next look by the clock is a minute away
+    ASSERT_TRUE(wait_for("pactl subscribe"));
+    wait(200ms);
+    const size_t before = written().size();
+    std::ofstream(touch) << "";
+    EXPECT_TRUE(loop.run_until([&] {
+        return written().find("list sinks", before) != std::string::npos;
+    }));
+    wait(300ms);
+}
+
+TEST_F(VolumeTest, a_monitor_that_ended_is_not_started_again_at_once)
+{
+    pactl(); // `subscribe` ends at once
+    const EnvVar path("PATH", with_first(bin));
+    const ::Window button = start();
+    ASSERT_TRUE(wait_for("pactl subscribe"));
+    wait(200ms);
+    wheel(button, Button4); // a change, and so another look
+    ASSERT_TRUE(wait_for("set-sink-volume"));
+    wait(300ms);
+    const std::string log = written();
+    EXPECT_EQ(log.find("pactl subscribe"), log.rfind("pactl subscribe")) << log;
 }
 
 TEST_F(VolumeTest, without_sound_the_icon_stays_and_the_window_says_why)

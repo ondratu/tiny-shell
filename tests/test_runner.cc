@@ -1,10 +1,16 @@
 #include <gtest/gtest.h>
 
 #include <poll.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
+#include <csignal>
+#include <cstdlib>
+#include <fstream>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -208,3 +214,171 @@ TEST(RunnerTest, a_program_that_closed_its_output_leaves_no_timer_behind)
     loop.timers.run_due(Timers::Clock::now() + 1h);
     EXPECT_FALSE(called);
 }
+
+TEST(RunnerTest, a_watched_program_gives_its_lines_as_they_come)
+{
+    Loop loop;
+    Runner runner(loop.timers, loop.watches);
+    std::vector<std::string> lines;
+    bool ended = false;
+    // the second line is written in two pieces, the last one has no end
+    ASSERT_NE(runner.watch(
+                      {"sh", "-c",
+                       "printf 'one\\n\\ntw'; sleep 0.1; "
+                       "printf 'o\\nrest'"},
+                      [&](const std::string& l) { lines.push_back(l); },
+                      [&](const RunResult&) { ended = true; }),
+              0u);
+    EXPECT_TRUE(loop.timers.empty()) << "no time limit";
+    ASSERT_TRUE(loop.run_until([&] { return ended; }));
+    EXPECT_EQ(lines, (std::vector<std::string>{"one", "", "two"}));
+    EXPECT_EQ(runner.running(), 0u);
+    EXPECT_TRUE(loop.watches.empty());
+}
+
+TEST(RunnerTest, a_line_that_is_too_long_is_dropped)
+{
+    Loop loop;
+    Runner runner(loop.timers, loop.watches);
+    std::vector<std::string> lines;
+    bool ended = false;
+    ASSERT_NE(runner.watch(
+                      {"sh", "-c",
+                       "printf '%5000s\\n' x; printf '%4096s\\n' y; "
+                       "echo short"},
+                      [&](const std::string& l) { lines.push_back(l); },
+                      [&](const RunResult&) { ended = true; }),
+              0u);
+    ASSERT_TRUE(loop.run_until([&] { return ended; }));
+    ASSERT_EQ(lines.size(), 2u);
+    EXPECT_EQ(lines[0].size(), Runner::max_line);
+    EXPECT_EQ(lines[1], "short");
+}
+
+TEST(RunnerTest, a_watched_program_that_closed_its_output_is_killed)
+{
+    Loop loop;
+    Runner runner(loop.timers, loop.watches);
+    std::optional<RunResult> got;
+    ASSERT_NE(runner.watch(
+                      {"sh", "-c", "exec >&-; sleep 30"},
+                      [](const std::string&) {},
+                      [&](const RunResult& r) { got = r; }),
+              0u);
+    ASSERT_TRUE(loop.run_until([&] { return got.has_value(); }));
+    EXPECT_FALSE(got.value_or(RunResult{}).ok);
+    EXPECT_TRUE(loop.timers.empty());
+}
+
+TEST(RunnerTest, stop_ends_a_watched_program_without_a_call)
+{
+    Loop loop;
+    Runner runner(loop.timers, loop.watches);
+    int lines = 0;
+    bool ended = false;
+    unsigned long id = 0;
+    // stopped by its own function: the lines already read are not given
+    id = runner.watch(
+            {"sh", "-c", "printf 'a\\nb\\n'; sleep 30"},
+            [&](const std::string&) {
+                ++lines;
+                runner.stop(id);
+                runner.stop(id); // twice is harmless
+            },
+            [&](const RunResult&) { ended = true; });
+    ASSERT_NE(id, 0u);
+    ASSERT_TRUE(loop.run_until([&] { return runner.running() == 0; }));
+    EXPECT_EQ(lines, 1);
+    EXPECT_FALSE(ended);
+    EXPECT_TRUE(loop.watches.empty());
+}
+
+TEST(RunnerTest, a_line_function_may_destroy_the_runner)
+{
+    Loop loop;
+    auto runner = std::make_unique<Runner>(loop.timers, loop.watches);
+    int lines = 0;
+    ASSERT_NE(runner->watch(
+                      {"sh", "-c", "printf 'a\\nb\\n'; sleep 30"},
+                      [&](const std::string&) {
+                          ++lines;
+                          runner.reset();
+                      },
+                      [](const RunResult&) {}),
+              0u);
+    ASSERT_TRUE(loop.run_until([&] { return runner == nullptr; }));
+    EXPECT_EQ(lines, 1);
+    EXPECT_TRUE(loop.watches.empty());
+}
+
+TEST(RunnerTest, a_program_that_is_not_there_is_not_watched)
+{
+    Loop loop;
+    Runner runner(loop.timers, loop.watches);
+    EXPECT_EQ(runner.watch(
+                      {"/nonexistent/tiny-program"}, [](const std::string&) {},
+                      [](const RunResult&) {}),
+              0u);
+    EXPECT_EQ(errno, ENOENT);
+    EXPECT_EQ(runner.running(), 0u);
+}
+
+TEST(RunnerTest, a_program_that_is_read_does_not_ignore_sigpipe)
+{
+    Loop loop;
+    Runner runner(loop.timers, loop.watches);
+    std::optional<RunResult> got;
+    struct sigaction ignore = {};
+    struct sigaction saved = {};
+    ignore.sa_handler = SIG_IGN;
+    sigaction(SIGPIPE, &ignore, &saved);
+    // a shell can't reset a signal that it got ignored
+    const bool started =
+            runner.run({"sh", "-c", "kill -PIPE $$; echo survived"},
+                       [&](const RunResult& r) { got = r; });
+    sigaction(SIGPIPE, &saved, nullptr);
+    ASSERT_TRUE(started);
+    ASSERT_TRUE(loop.run_until([&] { return got.has_value(); }));
+    EXPECT_EQ(got.value_or(RunResult{}).output, "");
+}
+
+#ifdef __linux__
+TEST(RunnerTest, a_watched_program_dies_with_a_shell_that_did_not_stop_it)
+{
+    int fds[2];
+    ASSERT_EQ(pipe(fds), 0);
+    const pid_t shell = fork();
+    if (shell == 0) {
+        close(fds[0]);
+        Loop loop;
+        Runner runner(loop.timers, loop.watches);
+        // tells its pid and then says nothing more, so no SIGPIPE ends it
+        runner.watch(
+                {"sh", "-c", "echo $$; exec sleep 30"},
+                [&](const std::string& line) {
+                    const ssize_t n = write(fds[1], line.data(), line.size());
+                    _exit(n > 0 ? 0 : 1); // no destructor runs
+                },
+                [](const RunResult&) {});
+        loop.run_until([] { return false; });
+        _exit(1);
+    }
+    close(fds[1]);
+    char text[32] = {};
+    const ssize_t got = read(fds[0], text, sizeof(text) - 1);
+    close(fds[0]);
+    waitpid(shell, nullptr, 0);
+    ASSERT_GT(got, 0);
+    const pid_t monitor = static_cast<pid_t>(std::strtol(text, nullptr, 10));
+    ASSERT_GT(monitor, 0);
+    // gone, or a zombie that nobody has collected yet
+    const auto ended = [monitor] {
+        std::ifstream stat("/proc/" + std::to_string(monitor) + "/stat");
+        std::string line;
+        return !std::getline(stat, line) ||
+               line.find(") Z ") != std::string::npos;
+    };
+    Loop loop;
+    EXPECT_TRUE(loop.run_until(ended));
+}
+#endif

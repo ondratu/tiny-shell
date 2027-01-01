@@ -138,9 +138,13 @@ A click opens the mixer: the output with its balance, the microphone, the
 programs that play, and a click on the name of a device chooses another one.
 Without sound the icon is dimmed and the mixer says why.
 
+A change made elsewhere (another mixer, a plugged headset) shows at once on
+Linux, OpenBSD and FreeBSD with PulseAudio, otherwise at the next check. With
+`wpctl` a change of the default device also waits for the check.
+
 | System | Program |
 | ------ | ------- |
-| Linux | `pactl` (PulseAudio, PipeWire), `wpctl` (PipeWire) or `amixer` (ALSA) |
+| Linux | `pactl` (PulseAudio, PipeWire), `wpctl` (PipeWire) or `amixer` (ALSA, with `alsactl`) |
 | FreeBSD | `pactl` or `mixer` |
 | OpenBSD | `sndioctl` |
 | NetBSD | `mixerctl`, `audiocfg` |
@@ -151,7 +155,8 @@ system lets you change its default one (usually only the administrator).
 
 Settings: show the percentage, the step, the keys (change and show, only show,
 or leave them to other programs; on OpenBSD the kernel changes the volume
-itself, so the default only shows it), seconds between the checks.
+itself, so the default only shows it), seconds between the checks (for what is
+not seen at once).
 
 ## The brightness
 

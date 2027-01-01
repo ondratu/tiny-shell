@@ -93,7 +93,7 @@ the second column says.
 | `xdg-desktop-portal` | optional, the shell answers the questions of programs about the dark or light theme without it, see [Configuration](configuration.md#settings-for-gtk-and-qt-xsettings) |
 | `unix_chkpwd` | checking the password of the screen lock on Linux without PAM, see [Screen lock](lock.md) |
 | `curl` | the weather plugin |
-| `pactl`, or `wpctl` with `pw-dump` and `pw-cli`, or `amixer` | the volume plugin on Linux |
+| `pactl`, or `wpctl` with `pw-dump` and `pw-cli` (and `pw-mon`), or `amixer` (and `alsactl`) | the volume plugin on Linux; the ones in brackets show changes made elsewhere at once |
 | `mixer` (or `pactl`), `sndioctl`, `mixerctl` and `audiocfg` | the volume plugin on FreeBSD, OpenBSD and NetBSD |
 | `busctl` or `dbus-send` (logind), or `brightnessctl` | the brightness plugin on Linux |
 | `backlight`, `wsconsctl`, `sysctl`, `xbacklight` | the brightness plugin on FreeBSD, OpenBSD and NetBSD |

@@ -1,5 +1,8 @@
 #include "spawn.h"
 
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 #include <sys/wait.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -56,6 +59,12 @@ void on_sigchld(int)
             }
         }
         dup2(output, STDOUT_FILENO);
+        // A program that is read is of no use without its reader: it must not
+        // stay when the shell ends without killing it (a lost X server)
+        signal(SIGPIPE, SIG_DFL);
+#ifdef __linux__
+        prctl(PR_SET_PDEATHSIG, SIGKILL);
+#endif
         if (input >= 0) { // the text that was given to the program
             dup2(input, STDIN_FILENO);
         }

@@ -215,11 +215,10 @@ next steps:
     the window, `bus:export` answers later), and the Bluetooth stacks of
     the BSD systems (`hccontrol` of FreeBSD, `btconfig` of NetBSD); it is tried
     with BlueZ only.
-  - The volume plugin, what is left: a change made elsewhere is seen only at the
-    next look (`pactl subscribe` and `pw-mon` need a program that runs long,
-    which `tiny.exec` has not), and a try of `pactl`, `sndioctl` and `audiocfg
-    default` with a real server and card (written after the sources of the
-    programs).
+  - The volume plugin, what is left: a try on real hardware of what was
+    written after the sources of the programs (`sndioctl` with its monitor on
+    OpenBSD, `alsactl monitor` on a card without a sound server, `audiocfg
+    default` on NetBSD).
   - The network plugin, what is left: it talks to NetworkManager through
     `nmcli`, which has no way to ask for a password but the standard input, no
     signals (the plugin looks every few seconds) and no hidden networks or

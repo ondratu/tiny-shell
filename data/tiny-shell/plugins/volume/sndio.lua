@@ -126,6 +126,13 @@ function sndio.read(done)
     end)
 end
 
+-- `sndioctl -m` writes the controls and then a line for every change
+function sndio.watch()
+    return {"sndioctl", "-v", "-m"}, function(line)
+        return line:find("=", 1, true) ~= nil
+    end
+end
+
 function sndio.quick(done)
     sndio.read(function(state, why)
         done(state and state.output, why)

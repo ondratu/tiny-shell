@@ -65,7 +65,7 @@ bool Runner::run(const std::vector<std::string>& argv, Done done,
         return false;
     }
     const unsigned long id = next_id++;
-    auto job = std::make_unique<Job>();
+    auto job = std::make_shared<Job>();
     job->pid = pid;
     job->fd = fd;
     job->options = options;
@@ -79,13 +79,70 @@ bool Runner::run(const std::vector<std::string>& argv, Done done,
     return true;
 }
 
+unsigned long Runner::watch(const std::vector<std::string>& argv, Line line,
+                            Done done)
+{
+    int fd = -1;
+    const pid_t pid = spawn_capture(argv, &fd);
+    if (pid < 0) {
+        return 0;
+    }
+    const unsigned long id = next_id++;
+    auto job = std::make_shared<Job>();
+    job->pid = pid;
+    job->fd = fd;
+    job->line = std::move(line);
+    job->done = std::move(done);
+    job->watch = watches.add(fd, [this, id] { on_readable(id); });
+    jobs[id] = std::move(job);
+    return id;
+}
+
+void Runner::stop(unsigned long id)
+{
+    const auto it = jobs.find(id);
+    if (it == jobs.end() || !it->second->line) {
+        return;
+    }
+    Job& job = *it->second;
+    discard(job);
+    kill_session(job.pid);
+    waitpid(job.pid, nullptr, WNOHANG); // see on_timeout()
+    jobs.erase(it);
+}
+
+void Runner::deliver(const std::shared_ptr<Job>& job, const char* data,
+                     size_t size)
+{
+    for (size_t i = 0; i < size; ++i) {
+        if (data[i] != '\n') {
+            if (job->partial.size() < max_line) {
+                job->partial += data[i];
+            } else {
+                job->too_long = true;
+            }
+            continue;
+        }
+        const std::string text = std::move(job->partial);
+        job->partial.clear();
+        if (std::exchange(job->too_long, false)) {
+            continue;
+        }
+        job->line(text);
+        if (job->fd < 0) {
+            return; // the function stopped it (or ended the runner)
+        }
+    }
+}
+
 void Runner::on_readable(unsigned long id)
 {
     const auto it = jobs.find(id);
     if (it == jobs.end()) {
         return;
     }
-    Job& job = *it->second;
+    const std::shared_ptr<Job> held = it->second;
+    Job& job = *held;
     char buffer[4096];
     // A program that writes without a pause must not keep the loop here: the
     // rest is read at the next round, and the timers (its time limit) run.
@@ -95,6 +152,11 @@ void Runner::on_readable(unsigned long id)
             return; // still ready, so the loop comes back at once
         }
         const ssize_t n = read(job.fd, buffer, sizeof(buffer));
+        if (n > 0 && job.line) {
+            // one piece a round: every line is a call of a function
+            deliver(held, buffer, static_cast<size_t>(n));
+            return;
+        }
         if (n > 0) {
             budget -= std::min(budget, static_cast<size_t>(n));
             const size_t room =
@@ -122,6 +184,10 @@ void Runner::on_readable(unsigned long id)
     job.eof = true;
     watches.remove(job.watch); // it would be ready again and again
     job.watch = 0;
+    if (job.line) {
+        // a monitor that says no more is of no use: nothing waits for it
+        kill_session(job.pid);
+    }
     finish(id);
 }
 
