@@ -6,7 +6,7 @@ this page describes the file that it writes.
 ## The configuration file
 
 The settings are in `tiny-shell.ini`: the global one in `$XDG_CONFIG_DIRS`
-(`/etc/xdg`; `/usr/local/etc/xdg` on the BSDs) and the one of the user in
+(`/etc/xdg` by default, on every system) and the one of the user in
 `$XDG_CONFIG_HOME` (`~/.config`), whose keys win. Both are optional;
 `tiny-shell --info` shows the files and the settings in use. A wrong value is
 reported on stderr and the default is used.
