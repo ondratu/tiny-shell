@@ -1,7 +1,7 @@
 -- The sound of NetBSD: the program mixerctl (the controls of the card, from 0
 -- to 255). The cards are listed by audiocfg, which also changes the one in use
 -- when the user may (the administrator only, as a rule); mixerctl then has the
--- controls of that one.
+-- controls of that one. No program tells of changes.
 
 local model = require("model")
 

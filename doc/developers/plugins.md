@@ -96,6 +96,7 @@ Lua state, so globals are not shared between plugins.
 | `tiny.after(ms, fn)` | calls `fn()` once after `ms` milliseconds (10 at least); returns a timer with `:cancel()` |
 | `tiny.every(ms, fn)` | calls `fn()` every `ms` milliseconds; returns a timer |
 | `tiny.exec(argv, fn[, options])` | runs a program in the background, then calls `fn(result)`. See below. |
+| `tiny.watch(argv, fn[, on_end])` | runs a program that goes on, a monitor, and calls `fn(line)` for every line; returns it with `:stop()`, or `nil, error`. See below. |
 | `tiny.launch(argv)` | starts a program that is left running; returns `true`, or `false, error` |
 | `tiny.read_file(path[, max])` | the content of a file (at most `max` bytes, 1 MiB by default), or `nil, error`. Works for the files of `/proc` and `/sys` too. |
 | `tiny.list_dir(path)` | the names in a directory, sorted, or `nil, error` |
@@ -148,6 +149,31 @@ at most). Give a password this way: on the command line every user of the system
 sees it in `ps`. A program that can't be started is reported the same way, later (`ok = false` and
 `error`), so the function is never called while the plugin is still in the
 call that asked for it. The programs of a plugin that is stopped are killed.
+
+### Monitors: `tiny.watch`
+
+Where a program tells of changes (`pactl subscribe`, `udevadm monitor`), a
+plugin does not have to ask again and again:
+
+```lua
+local monitor, why = tiny.watch({"udevadm", "monitor", "--udev"}, function(line)
+    tiny.log("device", line)
+end, function()
+    tiny.log("the monitor ended")
+end)
+```
+
+The arguments are those of `tiny.exec`, without `options`: there is no time
+limit and the standard input is empty. `fn(line)` gets every line without its
+end; a line longer than 4096 bytes is dropped. The program runs until it ends
+(then `on_end()` is called), `monitor:stop()` or the end of the plugin kills
+it; one that closes its output is killed too. A program that can't be started
+is told at once (`nil` and the reason). It must not keep its lines in a buffer
+when it writes to a pipe.
+
+A burst of lines is common: note that something changed and look a moment
+later (`notice` in the volume plugin). And mind that the programs that the
+plugin runs itself may show up in the monitor.
 
 ### Widgets of the panel
 
@@ -681,6 +707,8 @@ shows what a plugin does when the user can change things quickly:
   kept (`send` in `plugin.lua`).
 - The plugin shows what the user set at once, and an answer of the system that
   is older than the last change is thrown away.
+- A change made elsewhere is told by a monitor (`tiny.watch`) where the system
+  has one; the plugin still looks now and then.
 - It tries the backends one after the other and keeps the first that answers;
   without any of them the icon stays, dimmed, and the window says why.
 - Some programs end with the status 0 also when they failed (`mixer`,

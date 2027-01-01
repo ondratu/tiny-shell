@@ -15,8 +15,10 @@
 --   sndio.lua  OpenBSD (sndioctl)
 --   netbsd.lua NetBSD (mixerctl, audiocfg)
 -- The first one that answers is used; when it stops to answer they are all
--- asked again. view.lua makes the icon and the window. Nothing is linked: the
--- plugin only runs programs, so the shell does not need a library for it.
+-- asked again. A change made elsewhere is seen at once where the backend has a
+-- program that tells of changes (`watch`), else at the next look. view.lua
+-- makes the icon and the window. Nothing is linked: the plugin only runs
+-- programs, so the shell does not need a library for it.
 
 local model = require("model")
 local view = require("view")
@@ -65,6 +67,60 @@ function ui.balance_of(dev)
     return balances[dev.id]
 end
 
+local NOTICE_AFTER = 100 -- milliseconds: one look for a burst of changes
+local WATCH_AGAIN = 30   -- seconds before a monitor that ended is started again
+local look               -- defined below
+local noticed            -- the timer of a look that was asked for by the monitor
+local monitor            -- the program that tells of changes, nil without one
+local watched            -- the backend that it was started for
+local ended = {}         -- when the monitor of a backend ended, by its name
+
+-- Something changed: look now, not only at the next turn
+local function notice()
+    if noticed then
+        return
+    end
+    noticed = tiny.after(NOTICE_AFTER, function()
+        noticed = nil
+        -- a look that runs may have read what was before the change
+        if waiting then
+            return notice()
+        end
+        -- the monitor tells of the changes of the plugin too; when the last of
+        -- them ends, a look is asked for anyway
+        if running == 0 then
+            look(function() end)
+        end
+    end)
+end
+
+-- Runs the monitor of the backend in use, where it has one
+local function follow()
+    if monitor and watched == backend then
+        return
+    end
+    if monitor then
+        monitor:stop()
+        monitor = nil
+    end
+    local use = backend
+    if not use or not use.watch or os.time() - (ended[use.name] or 0) < WATCH_AGAIN then
+        return
+    end
+    local argv, changed = use.watch()
+    watched = use
+    monitor = tiny.watch(argv, function(line)
+        if changed(line) then
+            notice()
+        end
+    end, function()
+        monitor, ended[use.name] = nil, os.time()
+    end)
+    if not monitor then
+        ended[use.name] = os.time()
+    end
+end
+
 local function render_panel()
     local panel = view.panel(master, options)
     widget:set_icon(panel.icon, panel.under)
@@ -107,7 +163,7 @@ end
 
 -- One look at a time; what is asked for meanwhile gets the same answer. An
 -- answer that is older than a change of the user is thrown away.
-local function look(done)
+function look(done)
     if waiting and os.time() - looking_since < STALE then
         waiting[#waiting + 1] = done
         return
@@ -126,6 +182,7 @@ local function look(done)
             return -- forgotten
         end
         waiting = nil
+        follow()
         render_panel()
         refresh_window()
         local function tell()

@@ -44,6 +44,7 @@ using namespace std::chrono_literals;
 constexpr const char* widget_meta = "tiny.widget";
 constexpr const char* dock_meta = "tiny.dock_button";
 constexpr const char* timer_meta = "tiny.timer";
+constexpr const char* watch_meta = "tiny.watch";
 //! A function that runs longer than this is stopped
 constexpr auto time_limit = 2s;
 constexpr int hook_every = 100000; //!< VM instructions between the checks
@@ -742,6 +743,83 @@ int exec_impl(lua_State* L)
 int l_exec(lua_State* L)
 {
     return finish(L, exec_impl(L));
+}
+
+// ---- programs that go on ----
+
+//! The functions of `tiny.watch`, freed with the program that calls them
+struct WatchRefs {
+    lua_State* L;
+    int line;
+    int end;
+
+    WatchRefs(lua_State* state, int line_ref, int end_ref):
+        L(state), line(line_ref), end(end_ref)
+    {}
+    WatchRefs(const WatchRefs&) = delete;
+    WatchRefs& operator=(const WatchRefs&) = delete;
+    ~WatchRefs()
+    {
+        luaL_unref(L, LUA_REGISTRYINDEX, line);
+        luaL_unref(L, LUA_REGISTRYINDEX, end);
+    }
+};
+
+int watch_impl(lua_State* L)
+{
+    Plugin& plugin = self(L);
+    if (!lua_isfunction(L, 2)) {
+        return fail(L, "the second argument is a function");
+    }
+    if (!lua_isnoneornil(L, 3) && !lua_isfunction(L, 3)) {
+        return fail(L, "the third argument is a function");
+    }
+    std::vector<std::string> argv;
+    if (!string_list(L, 1, argv)) {
+        return -1;
+    }
+    lua_settop(L, 3);
+    const int end_ref = luaL_ref(L, LUA_REGISTRYINDEX); // LUA_REFNIL for none
+    lua_pushvalue(L, 2);
+    const int line_ref = luaL_ref(L, LUA_REGISTRYINDEX);
+    const auto refs = std::make_shared<WatchRefs>(plugin.L, line_ref, end_ref);
+
+    Plugin* const p = &plugin;
+    const unsigned long id = plugin.runner->watch(
+            argv,
+            [p, refs](const std::string& line) {
+                lua_pushlstring(p->L, line.data(), line.size());
+                call_ref(*p, refs->line, 1);
+            },
+            [p, refs](const RunResult&) {
+                if (refs->end != LUA_REFNIL) {
+                    call_ref(*p, refs->end);
+                }
+            });
+    if (id == 0) {
+        const int error = errno;
+        lua_pushnil(L);
+        lua_pushstring(L, strerror(error));
+        return 2;
+    }
+    auto* handle = static_cast<unsigned long*>(
+            lua_newuserdata(L, sizeof(unsigned long)));
+    *handle = id;
+    luaL_setmetatable(L, watch_meta);
+    return 1;
+}
+
+int l_watch(lua_State* L)
+{
+    return finish(L, watch_impl(L));
+}
+
+int l_watch_stop(lua_State* L)
+{
+    const auto id =
+            *static_cast<unsigned long*>(luaL_checkudata(L, 1, watch_meta));
+    self(L).runner->stop(id);
+    return 0;
 }
 
 // ---- timers ----
@@ -1872,6 +1950,7 @@ const luaL_Reg tiny_functions[] = {{"log", l_log},
                                    {"after", l_after},
                                    {"every", l_every},
                                    {"exec", l_exec},
+                                   {"watch", l_watch},
                                    {"launch", l_launch},
                                    {"read_file", l_read_file},
                                    {"list_dir", l_list_dir},
@@ -1883,6 +1962,8 @@ const luaL_Reg tiny_functions[] = {{"log", l_log},
 
 const luaL_Reg timer_methods[] = {{"cancel", l_timer_cancel},
                                   {nullptr, nullptr}};
+
+const luaL_Reg watch_methods[] = {{"stop", l_watch_stop}, {nullptr, nullptr}};
 
 const luaL_Reg dock_methods[] = {{"set", l_dock_set},
                                  {"on_click", l_dock_on_click},
@@ -1918,6 +1999,7 @@ void make_module(Plugin& plugin)
     register_class(L, widget_meta, widget_methods);
     register_class(L, dock_meta, dock_methods);
     register_class(L, timer_meta, timer_methods);
+    register_class(L, watch_meta, watch_methods);
 
     luaL_newlib(L, tiny_functions);
     lua_pushinteger(L, api_level);

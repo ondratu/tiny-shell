@@ -128,6 +128,38 @@ function wp.parse(objects)
     return state
 end
 
+-- `pw-mon` writes "added:", "changed:" or "removed:" with the id and the type
+-- of the object below (no type for a removed one). The programs of the plugin
+-- are objects too (clients), so only the nodes and the cards count. A change of
+-- the default device is not there: the next look sees it.
+function wp.watch()
+    local event, id
+    local shown = {}
+    return {"pw-mon", "--no-colors", "--hide-props", "--hide-params"}, function(line)
+        local word = line:match("^(%a+):$")
+        if word then
+            event, id = word, nil
+            return false
+        end
+        local number = line:match("^%s+id: (%d+)$")
+        if number then
+            id = number
+            if event ~= "removed" then
+                return false
+            end
+            local was = shown[id] == true
+            shown[id] = nil
+            return was
+        end
+        local kind = line:match("^%s+type: PipeWire:Interface:(%a+)")
+        if id and (kind == "Node" or kind == "Device") then
+            shown[id] = true
+            return true
+        end
+        return false
+    end
+end
+
 function wp.quick(done)
     model.run({"wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"}, function(output, why)
         if not output then

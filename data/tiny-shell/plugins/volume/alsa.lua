@@ -120,6 +120,14 @@ function alsa.read(done)
     end)
 end
 
+-- `alsactl monitor` writes a line "node hw:0, #1 (...) VALUE" for a change of
+-- the card; it is often in a directory that is not in PATH
+function alsa.watch()
+    return {tiny.which("alsactl") or "/usr/sbin/alsactl", "monitor"}, function(line)
+        return line:find("^node ") ~= nil
+    end
+end
+
 function alsa.quick(done)
     alsa.read(function(state, why)
         done(state and state.output, why)
