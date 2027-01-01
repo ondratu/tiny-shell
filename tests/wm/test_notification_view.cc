@@ -12,6 +12,16 @@ using Strings = std::vector<std::string>;
 
 namespace {
 
+//! The size of a font in pixels; the height of its line can differ between the
+//! weights of one size
+double pixel_size(const XftFont* font)
+{
+    double size = 0;
+    EXPECT_EQ(FcPatternGetDouble(font->pattern, FC_PIXEL_SIZE, 0, &size),
+              FcResultMatch);
+    return size;
+}
+
 //! A click on a button
 void click(const tiny::Widget& button)
 {
@@ -258,8 +268,9 @@ TEST_F(NotificationViewTest, the_summary_is_bold_and_the_text_is_not)
     EXPECT_EQ(&toasts.body(0)->get_style(),
               &tiny::wm::shell_theme.panel_widgets);
     // the same size of the font, only the weight is not
-    EXPECT_EQ(tiny::wm::shell_theme.panel_title.get_font()->height,
-              tiny::wm::shell_theme.panel_widgets.get_font()->height);
+    EXPECT_DOUBLE_EQ(
+            pixel_size(tiny::wm::shell_theme.panel_title.get_font()),
+            pixel_size(tiny::wm::shell_theme.panel_widgets.get_font()));
 }
 
 TEST_F(NotificationViewTest, the_pictures_are_asked_for_and_shown)
