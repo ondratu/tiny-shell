@@ -1,6 +1,7 @@
 -- The sound of NetBSD: the program mixerctl (the controls of the card, from 0
--- to 255). The cards are listed by audiocfg; only the administrator changes the
--- one in use.
+-- to 255). The cards are listed by audiocfg, which also changes the one in use
+-- when the user may (the administrator only, as a rule); mixerctl then has the
+-- controls of that one.
 
 local model = require("model")
 
@@ -101,6 +102,7 @@ function netbsd.parse(output, cards)
     local list, known = read_controls(output)
     local state = {outputs = netbsd.parse_cards(cards or ""), inputs = {}, streams = {}, controls = {},
         can_select = false}
+    state.can_select = #state.outputs > 1
     local main, input = pick(known, OUTPUTS), pick(known, INPUTS)
     if main then
         state.output = device(main, "sink", "Output")
@@ -130,7 +132,9 @@ function netbsd.read(done)
         end
         model.run({"audiocfg", "list"}, function(cards)
             local state = netbsd.parse(output, cards)
-            if not state.output and not state.input then
+            -- with more cards the list is kept: one without a volume may be
+            -- the one in use, and another one must stay to be chosen
+            if not state.output and not state.input and not state.can_select then
                 return done(nil, "No sound card with a volume")
             end
             done(state)
@@ -145,6 +149,12 @@ function netbsd.quick(done)
 end
 
 netbsd.master = netbsd.quick
+
+function netbsd.set_default(dev, _, done)
+    model.run({"audiocfg", "default", dev.id}, function(output)
+        done(not output and "Only the administrator may change the device" or nil)
+    end)
+end
 
 -- mixerctl ends with the status 0 also for a value that it does not take; what
 -- it did it writes as "name: old -> new"

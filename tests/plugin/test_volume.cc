@@ -502,8 +502,27 @@ local old = netbsd.parse("inputs.dac=192 volume delta=32\nrecord.record=128 volu
 eq(old.output.id, "inputs.dac", "a card without outputs")
 eq(old.input.id, "record.record", "what records")
 eq(#state.outputs, 2, "two cards")
-eq(state.can_select, false, "only listed")
+eq(state.can_select, true, "one of the two cards")
+eq(netbsd.parse("outputs.master=1 volume\n", "0: [*] audio0 @ x\n").can_select, false, "one card")
 eq(netbsd.parse("", nil).output, nil, "nothing")
+-- a card in use that has no volume: the others can still be chosen
+local cards = fixture("audiocfg.txt")
+local silent = netbsd.parse("", cards)
+eq(silent.output, nil, "no volume")
+eq(silent.can_select, true, "but a choice")
+local rows = view.popup(silent, nil, {balance_of = function() end, on = {}}).sections
+eq(rows[#rows].heading, "Output device", "the cards are listed")
+yes(rows[#rows].rows[2].on_click, "and the other one can be chosen")
+local model = require("model")
+model.run = function(argv, answer) answer(argv[1] == "audiocfg" and cards or "") end
+netbsd.read(function(read, why)
+    eq(why, nil, "no error")
+    eq(#read.outputs, 2, "the list is kept")
+end)
+model.run = function(argv, answer) answer(argv[1] == "audiocfg" and "0: [*] audio0 @ x\n" or "") end
+netbsd.read(function(_, why)
+    eq(why, "No sound card with a volume", "a single card without one")
+end)
 done()
 )LUA"));
 }
@@ -544,6 +563,9 @@ TEST_F(VolumeTest, the_changes_on_the_bsd_systems)
                         "  *) echo 'x: 0 -> 1' ;;\n"
                         "esac\n");
     program("sndioctl", "");
+    program("audiocfg", "case \"$*\" in\n"
+                        "  *9) exit 1 ;;\n"
+                        "esac\n");
     const EnvVar path("PATH", with_first(bin));
     EXPECT_TRUE(run(R"LUA(
 local mixer, sndio, netbsd = require("mixer"), require("sndio"), require("netbsd")
@@ -561,6 +583,7 @@ local steps = {
     function(d) sndio.set_default({id = "1"}, nil, d) end,
     function(d) netbsd.set_volume(master, {1, 0.5}, d) end,
     function(d) netbsd.set_mute(master, true, d) end,
+    function(d) netbsd.set_default({id = "1"}, nil, d) end,
     -- a step of the wheel that is smaller than the one of the card
     function(d) netbsd.set_volume({id = "coarse", raw = {192}, delta = 32}, {205 / 255}, d) end,
     function(d) netbsd.set_volume({id = "coarse", raw = {192}, delta = 32}, {180 / 255}, d) end,
@@ -570,7 +593,10 @@ local steps = {
             eq(why, "Only the administrator may change the device", "not the administrator")
             netbsd.set_mute({id = "bogus"}, true, function(problem)
                 eq(problem, "mixerctl did not change it", "a refused value")
-                d()
+                netbsd.set_default({id = "9"}, nil, function(refused)
+                    eq(refused, "Only the administrator may change the device", "audiocfg")
+                    d()
+                end)
             end)
         end)
     end,
@@ -595,8 +621,8 @@ nexts()
           "sndioctl -q output.level=0.500\n", "sndioctl -q output.mute=0\n",
           "sndioctl -q server.device=1\n",
           "mixerctl -w outputs.master=255,128\n",
-          "mixerctl -w outputs.master.mute=on\n", "mixerctl -w coarse=224\n",
-          "mixerctl -w coarse=160\n"}) {
+          "mixerctl -w outputs.master.mute=on\n", "audiocfg default 1\n",
+          "mixerctl -w coarse=224\n", "mixerctl -w coarse=160\n"}) {
         EXPECT_NE(log.find(wanted), std::string::npos) << wanted << log;
     }
 }
