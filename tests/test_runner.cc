@@ -369,7 +369,7 @@ TEST(RunnerTest, a_watched_program_dies_with_a_shell_that_did_not_stop_it)
     close(fds[0]);
     waitpid(shell, nullptr, 0);
     ASSERT_GT(got, 0);
-    const pid_t monitor = static_cast<pid_t>(std::strtol(text, nullptr, 10));
+    const auto monitor = static_cast<pid_t>(std::strtol(text, nullptr, 10));
     ASSERT_GT(monitor, 0);
     // gone, or a zombie that nobody has collected yet
     const auto ended = [monitor] {
