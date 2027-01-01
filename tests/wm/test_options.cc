@@ -95,6 +95,7 @@ TEST(OptionsTest, usage_lists_every_option)
                                "--help", "-V", "-h"}) {
         EXPECT_NE(text.find(option), std::string::npos) << option;
     }
+    EXPECT_NE(text.find("/tiny-shell/configuration.html"), std::string::npos);
 }
 
 TEST(OptionsTest, info_has_the_settings_and_the_directories)

@@ -23,6 +23,7 @@
 #include "app/command_line.h"
 #include "app/lock_auth.h"
 #include "app/lock_protocol.h"
+#include "wm/options.h"
 
 namespace {
 
@@ -33,7 +34,8 @@ void usage()
     fputs("Usage: tiny-lock-auth [--method auto|pam|checker|pwcheck] "
           "[--service name]\n"
           "                      [--checker path] [--pwcheck path] "
-          "[--probe]\n",
+          "[--probe]\n"
+          "Documentation: " TINY_DOC_URL "lock.html\n",
           stderr);
 }
 

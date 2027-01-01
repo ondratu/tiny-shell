@@ -192,6 +192,7 @@ TEST(WallpaperArgsTest, the_usage_names_the_program_and_the_modes)
     const std::string usage = tiny::app::wallpaper_usage("tiny-wallpaper");
     EXPECT_NE(usage.find("Usage: tiny-wallpaper"), std::string::npos);
     EXPECT_NE(usage.find("center"), std::string::npos);
+    EXPECT_NE(usage.find("/tiny-shell/configuration.html"), std::string::npos);
 }
 
 TEST_F(WallpaperTest, the_picture_is_the_background_of_the_root_window)
