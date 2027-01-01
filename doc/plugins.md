@@ -145,8 +145,9 @@ Without sound the icon is dimmed and the mixer says why.
 | OpenBSD | `sndioctl` |
 | NetBSD | `mixerctl`, `audiocfg` |
 
-With `amixer` and the BSD mixers there is no list of programs; the device can be
-chosen only with PulseAudio, PipeWire and `sndiod`.
+With `amixer` and the BSD mixers there is no list of programs. The device can be
+chosen with PulseAudio, PipeWire, `sndiod`, and on FreeBSD and NetBSD when the
+system lets you change its default one (usually only the administrator).
 
 Settings: show the percentage, the step, the keys (change and show, only show,
 or leave them to other programs; on OpenBSD the kernel changes the volume

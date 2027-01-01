@@ -217,9 +217,8 @@ next steps:
     with BlueZ only.
   - The volume plugin, what is left: a change made elsewhere is seen only at the
     next look (`pactl subscribe` and `pw-mon` need a program that runs long,
-    which `tiny.exec` has not), the choice of the card on NetBSD (`audiocfg
-    default` needs root), and a try of `pactl` and of `sndioctl` with a real
-    server and card (their parsers were written after the sources of the
+    which `tiny.exec` has not), and a try of `pactl`, `sndioctl` and `audiocfg
+    default` with a real server and card (written after the sources of the
     programs).
   - The network plugin, what is left: it talks to NetworkManager through
     `nmcli`, which has no way to ask for a password but the standard input, no
