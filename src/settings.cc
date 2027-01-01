@@ -26,13 +26,11 @@
 // The button next to the font opens a list of the fonts of
 // the system (type to search it) with the size and the style of the font and
 // a preview of a text in them. Save writes the values to the configuration
-// file of the user (never the global one) and closes the program; tiny-shell
-// reads the file when it starts, so a change is seen after the next login; for
-// the keyboard, the plugins, the pointer, the icons of programs, the lock
-// before a sleep, the theme of GTK and Qt and the commands of the main menu the
-// shell is asked to read it at once. The rendering of text is also put into the X resources (Xft.*) at once,
-// so the programs that start later use it. Escape and Cancel close the program
-// without writing.
+// file of the user (never the global one) and closes the program; tiny-shell is
+// asked to read the file at once, only the scale and the font of the shell stay
+// until the next login. The rendering of text is also put into the X resources
+// (Xft.*) at once, so the programs that start later use it. Escape and Cancel
+// close the program without writing.
 //
 // The text is drawn by Xft into a pixmap that is copied to the window, so the
 // window does not flicker. What can be decided without X (the fields, the
@@ -95,7 +93,7 @@ constexpr const char* title = "Settings";
 constexpr size_t font_cache_limit = 64;
 
 constexpr const char* hint =
-        "Applies after login; the text options in new programs at once.";
+        "The scale and the font of the shell apply after the next login.";
 
 //! The applications that are installed
 std::vector<tiny::xdg::Application> installed_applications()
