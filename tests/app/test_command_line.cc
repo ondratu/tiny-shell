@@ -113,7 +113,9 @@ TEST(NoArgumentsTest, help_is_written_to_the_output_and_succeeds)
     EXPECT_EQ(no_arguments({"--help"}, "tiny-x", "About x.\n", out.get(),
                            err.get()),
               0);
-    EXPECT_EQ(out.text(), "usage: tiny-x\nAbout x.\n");
+    EXPECT_EQ(out.text(),
+              "usage: tiny-x\nAbout x.\nDocumentation: "
+              "https://ondratu.github.io/tiny-shell/applications.html\n");
     EXPECT_EQ(err.text(), "");
 }
 
@@ -125,7 +127,9 @@ TEST(NoArgumentsTest, another_argument_is_an_error_with_the_same_text)
                            err.get()),
               2);
     EXPECT_EQ(out.text(), "");
-    EXPECT_EQ(err.text(), "usage: tiny-x\nAbout x.\n");
+    EXPECT_EQ(err.text(),
+              "usage: tiny-x\nAbout x.\nDocumentation: "
+              "https://ondratu.github.io/tiny-shell/applications.html\n");
 }
 
 TEST(ArgumentsOfTest, the_name_of_the_program_is_left_out)

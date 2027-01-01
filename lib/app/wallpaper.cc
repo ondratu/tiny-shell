@@ -7,6 +7,7 @@
 #include <X11/extensions/Xrender.h>
 
 #include "image/pixmap.h"
+#include "wm/options.h"
 #include "x_util.h"
 
 namespace tiny::app {
@@ -133,7 +134,9 @@ std::string wallpaper_usage(const char* program)
            "  -m, --mode MODE  fill (default), center or tile\n"
            "  -s, --style STYLE  the style whose wallpaper is the default,\n"
            "                   dark or light (default: [theme] style)\n"
-           "  -h, --help       print this help\n";
+           "  -h, --help       print this help\n"
+           "\n"
+           "Documentation: " TINY_DOC_URL "configuration.html\n";
 }
 
 bool set_root_pixmap(::Display* display, ::Window root,

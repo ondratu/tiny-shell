@@ -1279,14 +1279,11 @@ int main(int argc, char** argv)
 {
     if (const auto rv = tiny::app::no_arguments(
                 tiny::app::arguments_of(argc, argv), argv[0],
-                "Changes the font (its size and style), the "
-                "terminal, the scale of tiny-shell, the rendering of text "
-                "(antialiasing, hinting, subpixel order) and the wallpaper "
-                "(the path of a PNG or JPEG and how it covers the screen).\n"
-                "The settings are written to the configuration file of the "
-                "user and are used\nafter the next login; the rendering of "
-                "text is also used by the programs that start later and the "
-                "wallpaper is drawn at once.\n",
+                "Changes the settings of tiny-shell: the appearance, the "
+                "panel and the dock, the keyboard,\nthe power saving, the "
+                "screen lock, the plugins and more. Save writes the\n"
+                "configuration file of the user; most changes take effect at "
+                "once.\n",
                 stdout, stderr)) {
         return *rv;
     }

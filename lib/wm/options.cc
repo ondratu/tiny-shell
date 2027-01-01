@@ -77,7 +77,9 @@ std::string usage_text(const std::string& program)
            "\n"
            "The settings are read from tiny-shell.ini in $XDG_CONFIG_DIRS\n"
            "(/etc/xdg) and in $XDG_CONFIG_HOME (~/.config), the second one\n"
-           "wins; see --info.\n";
+           "wins; see --info.\n"
+           "\n"
+           "Documentation: " TINY_DOC_URL "configuration.html\n";
 }
 
 namespace {

@@ -13,7 +13,8 @@ namespace tiny::app {
  * @short The command line of a program that takes no arguments.
  *
  * Nothing when there are no arguments (the program runs). `--help` prints
- * `usage: <program>` and the description to `out` and gives 0; any other
+ * `usage: <program>`, the description and the address of the documentation to
+ * `out` and gives 0; any other
  * argument prints the same to `err` and gives 2. The description ends with a
  * new line.
  */

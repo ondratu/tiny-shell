@@ -37,6 +37,7 @@
 #include "display.h"
 #include "theme.h"
 #include "wm/config.h"
+#include "wm/options.h"
 
 namespace {
 
@@ -62,7 +63,7 @@ void usage(const char* program)
 {
     fprintf(stderr,
             "usage: %s [--probe]\nLocks the screen until the password of "
-            "the user is typed.\n",
+            "the user is typed.\nDocumentation: " TINY_DOC_URL "lock.html\n",
             program);
 }
 

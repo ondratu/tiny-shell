@@ -1,5 +1,7 @@
 #include "app/command_line.h"
 
+#include "wm/options.h"
+
 #include <cstdlib>
 
 namespace tiny::app {
@@ -12,7 +14,9 @@ std::optional<int> no_arguments(const std::vector<std::string>& args,
         return std::nullopt;
     }
     const bool help = args.front() == "--help";
-    fprintf(help ? out : err, "usage: %s\n%s", program, description);
+    fprintf(help ? out : err,
+            "usage: %s\n%sDocumentation: " TINY_DOC_URL "applications.html\n",
+            program, description);
     return help ? EXIT_SUCCESS : 2;
 }
 

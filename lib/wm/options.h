@@ -7,6 +7,9 @@
 
 namespace tiny::wm {
 
+//! The web site of the documentation, what the helps of the programs point to
+#define TINY_DOC_URL "https://ondratu.github.io/tiny-shell/"
+
 //! What the command line asks tiny-shell to do
 struct Options {
     enum class Action { Run, Help, Version, Info, Reload, Error };
