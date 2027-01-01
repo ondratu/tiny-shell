@@ -28,8 +28,9 @@ OPTIONS
 =======
 
 -m MODE, --mode MODE
-    **fill** (the default) scales the picture to cover the screen,
-    **center** draws it in the middle without scaling, **tile** repeats it.
+    **fill** scales the picture to cover the screen, **center** draws it in the
+    middle without scaling, **tile** repeats it. Without this option the
+    *[wallpaper] mode* setting is used, else **fill**.
 
 -s STYLE, --style STYLE
     The style whose wallpaper is the default, **dark** or **light**. Without

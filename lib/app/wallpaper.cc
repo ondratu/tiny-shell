@@ -99,7 +99,7 @@ WallpaperRequest parse_wallpaper_args(const std::vector<std::string>& args)
             } else if (!wm::valid_wallpaper_mode(args[++i])) {
                 request.error = "the mode must be fill, center or tile";
             } else {
-                request.mode = args[i] == "fill" ? "" : args[i];
+                request.mode = args[i];
             }
         } else if (arg == "-s" || arg == "--style") {
             Variant variant{};
@@ -131,7 +131,8 @@ std::string wallpaper_usage(const char* program)
            "uses the [wallpaper] file and mode of tiny-shell.ini; when the\n"
            "file is not there, the wallpaper of the style.\n"
            "\n"
-           "  -m, --mode MODE  fill (default), center or tile\n"
+           "  -m, --mode MODE  fill, center or tile (default: [wallpaper]\n"
+           "                   mode, else fill)\n"
            "  -s, --style STYLE  the style whose wallpaper is the default,\n"
            "                   dark or light (default: [theme] style)\n"
            "  -h, --help       print this help\n"

@@ -165,7 +165,7 @@ TEST(WallpaperArgsTest, arguments)
     EXPECT_TRUE(r.error.empty());
 
     r = parse_wallpaper_args({"--mode", "fill", "-"});
-    EXPECT_TRUE(r.mode.empty()); // fill is the default
+    EXPECT_EQ(r.mode, "fill"); // it wins over the mode of the settings
     EXPECT_EQ(r.file, "-");
 
     r = parse_wallpaper_args({"-s", "light"});
